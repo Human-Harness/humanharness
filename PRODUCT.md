@@ -80,7 +80,7 @@ Sources: `site/index.html`, `README.md`, `docs/architecture/replaceable-parts.md
 - Engines today: Claude (official `claude` CLI), Codex and OpenCode (both over ACP).
 - Plugins add sources, panels, attention items and prepared tasks. Their code is treated as hostile and runs in a sandbox.
 
-Sources: `README.md`, `docs/architecture/engines.md`, `docs/architecture/history.md`, `docs/architecture/language.md`, `docs/architecture/plugins.md`.
+Sources: `README.md`, `docs/architecture/engines.md`, `docs/architecture/history.md`, `packages/mods/language/README.md`, `docs/architecture/plugins.md`.
 
 ## Capabilities and Constraints
 

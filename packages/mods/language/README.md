@@ -1,8 +1,20 @@
 # Language on demand
 
+The app in the person's language, translated on demand by their own engine. This mod holds the whole feature: the run,
+the cache, the Language row in Settings › General, the picker, the offer on Home, the setup line and the saved
+language's texts at launch.
+
+Language is a core mod: it ships with the app and is off unless the harness declares it, with `mods: { language: {} }`
+in its manifest. The person can also turn it on or off in Settings › Mods. With it off there is none of what this page
+describes: the screens are in English, Settings › General has no Language row, Home has no offer, the folder step has no
+language line, nothing reads or writes the translation cache, and main's own words (the engine go-back dialog) are in
+English. The core keeps the saved language (`config.json` → `language`), which the AI writes to the person in.
+
 Spec: `docs/superpowers/specs/2026-10-25-language-on-demand-design.md` ("§" below). Plans: `2026-10-25-05a-english-core.md` (5a) and `2026-10-28-language-on-demand.md` (5b).
 
 ## What it is
+
+With the mod on:
 
 - The app ships in English. Core and harness strings are one English `en.json` each.
 - A person picks a language once the app is set up. After a notice, their own engine translates the screens. The translation is checked, cached and shown live.
@@ -25,7 +37,7 @@ A language with no complete translation changes nothing until its run completes.
 
 ## The run
 
-- The main side is the `language` core mod (`packages/mods/language`, off unless a harness declares `mods.language` or the person turns it on). Its `TranslationService` (`src/main/translation.ts`) plans the run, checks every save, writes the cache and pushes its state to its ui as `changed`. The handlers are in `src/main/language-ipc.ts`; the mod's ui reaches them through the mod's own calls (`mods.language.*`: `src/api.ts`, `useLanguage` in `src/ui/language-control.ts`).
+- Its `TranslationService` (`src/main/translation.ts`) plans the run, checks every save, writes the cache and pushes its state to its ui as `changed`. The handlers are in `src/main/language-ipc.ts`; the mod's ui reaches them through the mod's own calls (`mods.language.*`: `src/api.ts`, `useLanguage` in `src/ui/language-control.ts`).
 - `runSystemSession` (`packages/runtime/src/system-session.ts`) opens one engine session in an empty folder under `<userData>/translate-work/`, removed afterwards. Permissions are `{ edit: "none", exec: false, web: false }`, and its only MCP server is `translate` (`packages/blocks/src/translate-server.ts`), with one tool, `save_translation`. Claude's other built-ins are refused too (`mcpOnly`): Read, Glob, Grep, TodoWrite, Task, Agent, LS, NotebookRead, NotebookEdit, Skill, SlashCommand, WebFetch and WebSearch.
 - The model is the light tier (`resolveProfile` through the model policy, with the key `_translate`, which is not in Settings › Models).
 - Batches hold 100 keys, one turn each, in the same session (Claude resumes with `--resume`). Each turn has a 4-minute timeout. A run sends at most 5000 keys in at most 60 batches, retries included.
@@ -80,6 +92,18 @@ Each turn appends a `phase: "translate"` line (with `language` and `batch`, numb
 
 `TaskManager` records the language when a task begins (`languageOf`). Its mode switch, phase changes, resume, wrap-up and answer display use it. `AGENTS.md` is rewritten at the next task. A below-tier mode switch that starts a new task starts it in the new language.
 
+## For agents
+
+- `mod.json`: id `language`, a `main` part and a `ui` part.
+- `src/main.ts` runs only with `ctx.app` (`humanharness run` has none). It builds the service, answers the calls in
+  `LANGUAGE_CALLS` (`state`, `choose`, `translate`, `cancel`, `strings`) with `ctx.ipc`, pushes the state as `changed`,
+  stops a run when the engine changes or the mod goes, and gives main's own words in the person's language with
+  `ctx.app.strings.provide`.
+- `src/ui.tsx` draws in the core-only places `general.first`, `home.offer`, `setup.folderIntro` and `app.always`
+  (`LanguageHost`, one language control per window), and has the app wait for the saved language's texts with
+  `ctx.bootStrings`.
+- The texts of its screens (`language.*`, `setupFlow.languageLater`) stay in the core `en.json`.
+
 ## Testing
 
 - `fake-claude`'s `pseudoTranslate` step (`packages/fake-agent/src/pseudo.ts`) reads the batch in the prompt and saves `[xx] English` for every key, keeping placeholders and tags. `breakKeys` drops a placeholder, to test validation.
@@ -95,6 +119,6 @@ Each turn appends a `phase: "translate"` line (with `language` and `batch`, numb
 - Escape while a pick is still pending can close the chooser and still switch, if the answer is "switched".
 - The stopped row doesn't name the language when the run's language differs from the saved one.
 - If the state can't be read, the Language row stays read-only.
-- Mock mode never translates (see `mock-mode.md`).
+- Mock mode never translates (see `docs/architecture/mock-mode.md`).
 - Codex's read-only mode may read files without asking, so the refusal covers only the reads it asks about. Material's sessions keep their read tools.
 - Claude's own session record of a run lands in the engine's store, since turns must resume. The app never reads it.

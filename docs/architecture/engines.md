@@ -59,7 +59,7 @@ Source: `docs/spikes/2026-10-28-parallel-tasks.md`.
 
 Settings → Engine walks the steps in order; `engineProblem` (`packages/ui/src/client.ts`) picks the first one left from the status check (`detectEngine` in `packages/shell/src/main/engine-status.ts`): the legal notice, install (the official installer), update when below `minVersion`, sign in (the tool's own login, in the browser), and a tiny test prompt (`engine-check.ts`). The app finds the tool through the login shell's `PATH` (`engine-command.ts`), then in the folders official installers use (`~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, and `~/.opencode/bin` for OpenCode's installer, searched only for `opencode`); Codex runs from the copy bundled with the adapter. `~/.humanharness/engines.json` (`shared-config.ts`) keeps the accepted notice, the version and the last successful test, never credentials.
 
-The legal notice's texts (its title, content and the accept checkbox) are `legal.engine.*` keys in the core `en.json`. They are never translated and always render in English, followed by "Legal texts are shown in English." when the screen is in another language (`docs/architecture/language.md`). The `engine.terms` and `engine.privacy` link labels stay translatable: they name a document.
+The legal notice's texts (its title, content and the accept checkbox) are `legal.engine.*` keys in the core `en.json`. They are never translated and always render in English, followed by "Legal texts are shown in English." when the screen is in another language (`packages/mods/language/README.md`). The `engine.terms` and `engine.privacy` link labels stay translatable: they name a document.
 
 ### OpenCode's setup
 

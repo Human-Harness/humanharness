@@ -197,7 +197,7 @@ Compliance: the module reads only paths (realpath, stat/lstat), the names in the
 
 - First launch (`FolderStep`) offers the synced places first, as radios with the account under each, then "Only on this computer".
 - Afterwards, with the `move-folder` core mod on (off unless the harness declares it), a quiet notice on Home and in Settings › General offers to move a `local` folder, and Settings › General offers "Move folder…" (`packages/mods/move-folder/README.md`).
-- With or without the mod, Settings › General shows the status row ("Kept in Google Drive", "Kept in a git repository that's copied online", "Only on this computer", "You keep your own copy"). For a `local` folder the person said they keep a copy of (`backupDismissed`), "Remind me again" brings the notice back.
+- With or without the mod, Settings › General shows the status row ("Kept in Google Drive", "Kept in a git repository that's copied online", "Only on this computer", "You keep your own copy"). For a `local` folder the person said they keep a copy of (`backupDismissed`), it also offers "Remind me again", which clears `backupDismissed`; the notice then shows again only with `move-folder` on.
 
 ### Moving the folder
 

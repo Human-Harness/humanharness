@@ -7,7 +7,7 @@ language's texts at launch.
 Language is a core mod: it ships with the app and is off unless the harness declares it, with `mods: { language: {} }`
 in its manifest. The person can also turn it on or off in Settings › Mods. With it off there is none of what this page
 describes: the screens are in English, Settings › General has no Language row, Home has no offer, the folder step has no
-language line, nothing reads or writes the translation cache, and main's own words (the engine go-back dialog) are in
+language line, nothing reads or writes the translation cache, and main's own words (the history go-back confirm dialog) are in
 English. The core keeps the saved language (`config.json` → `language`), which the AI writes to the person in.
 
 Spec: `docs/superpowers/specs/2026-10-25-language-on-demand-design.md` ("§" below). Plans: `2026-10-25-05a-english-core.md` (5a) and `2026-10-28-language-on-demand.md` (5b).

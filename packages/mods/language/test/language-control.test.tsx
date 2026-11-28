@@ -2,8 +2,8 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { createI18n } from "@humanharness/i18n";
-import { applyLanguage, useLanguage } from "../src/language-control";
-import { FakeClient } from "./fake-client";
+import { applyLanguage, useLanguage } from "../src/ui/language-control";
+import { FakeClient } from "../../../ui/test/fake-client";
 
 afterEach(cleanup);
 

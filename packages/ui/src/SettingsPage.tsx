@@ -10,10 +10,6 @@ import { ConnectionsTab } from "./connections/ConnectionsTab";
 import { EngineTab } from "./EngineTab";
 import { trapTab } from "./focus";
 import { HarnessSettingsTab } from "./HarnessSettingsTab";
-import { type Language, languageName } from "@humanharness/harness-sdk/language";
-import { ownName, systemLanguage } from "./language";
-import type { LanguageControl } from "./language-control";
-import { LanguageChooser } from "./LanguageChooser";
 import { useLatestConfig } from "./latest-config";
 import { ModelsTab } from "./ModelsTab";
 import { ModsTab } from "./mods/ModsTab";
@@ -49,7 +45,6 @@ export function SettingsPage({
   onSetup,
   move: shared,
   onStartAction,
-  language,
   focus,
 }: {
   client: HarnessClient;
@@ -69,8 +64,6 @@ export function SettingsPage({
   move?: FolderMove;
   /** Settings › Jobs' Start on a needs-you run: the action starts in the chat on screen; false when it couldn't. */
   onStartAction?: (action: string, scope: string | null) => boolean;
-  /** Language on demand (plan 5b); absent (no `client.language`): the read-only Language row (D0). */
-  language?: LanguageControl;
   /** Search opened the page at this field (§6); `n` changes on each search. */
   focus?: { id: string; n: number };
 }) {
@@ -235,7 +228,7 @@ export function SettingsPage({
             </Rx.Callout.Root>
           )}
           <div id={panelId} role="tabpanel" aria-labelledby={tabId(tab)}>
-            {tab === "general" && <GeneralTab client={client} state={state} onChange={onChange} move={move} language={language} />}
+            {tab === "general" && <GeneralTab client={client} state={state} onChange={onChange} move={move} />}
             {tab !== "general" && !configured && <NotConfigured state={state} onSetup={onSetup} />}
             {tab === "engine" && configured && <EngineTab client={client} state={state} onChange={onChange} setupEngine={running?.engineId} />}
             {tab === "models" && configured && <ModelsTab client={client} state={state} onChange={onChange} {...(focus && focus.id.startsWith("models.") ? { focus: { part: focus.id === "models.levels" ? ("levels" as const) : ("tasks" as const), n: focus.n } } : {})} />}
@@ -269,16 +262,13 @@ export function SettingsPage({
   );
 }
 
-/** English and its variants (en-GB) show the bundled English: nothing to translate. */
-const isEnglish = (tag: string): boolean => tag === "en" || tag.startsWith("en-");
-
 /** A row's small action (DESIGN.md "Settings": Editar, Reactivar, Restaurar todo are quiet buttons). */
-function Quiet(props: Omit<ComponentProps<typeof Rx.Button>, "variant" | "color" | "size">) {
+export function Quiet(props: Omit<ComponentProps<typeof Rx.Button>, "variant" | "color" | "size">) {
   return <Rx.Button variant="ghost" color="gray" size="1" {...props} />;
 }
 
 /** A line under a row: what is happening now, and its one action (DESIGN.md "Status line"). */
-function StatusLine({ text, role, action }: { text: string; role?: "status"; action?: ReactNode }) {
+export function StatusLine({ text, role, action }: { text: string; role?: "status"; action?: ReactNode }) {
   return (
     <Rx.Flex align="center" justify="between" gap="3">
       <Rx.Text size="1" color="gray" role={role}>
@@ -286,93 +276,6 @@ function StatusLine({ text, role, action }: { text: string; role?: "status"; act
       </Rx.Text>
       {action}
     </Rx.Flex>
-  );
-}
-
-/**
- * Settings › General › Language (spec §3, §5, §6): the language by its own name and its English name, Change…, a run's
- * progress and Cancel, Try again after a stopped run (it resumes, Q6), and Translate when texts are missing (new texts,
- * or a saved language with no translation yet). Without a language control (D0): the read-only row of plan 5a.
- */
-function LanguageRow({ state, language }: { state: AppState; language?: LanguageControl }) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState<null | { pick?: Language } | { notice: Language }>(null);
-  const reasonId = useId();
-  const view = language?.view ?? null;
-  const lang = view?.language ?? state.config.language ?? systemLanguage();
-  const run = view?.run ?? null;
-  const running = run?.status === "running";
-  const can = view?.canTranslate === true;
-  const stopped = run && (run.status === "failed" || run.status === "cancelled") ? run : null;
-  const untranslated = view !== null && !isEnglish(lang) && !running && view.missing > 0;
-  const none = untranslated && !view.cached.some((c) => c.tag === lang);
-  // Asking for the state runs an engine check, so only a shown row asks. `language` is new on every render; `load` is stable.
-  const load = language?.load;
-  useEffect(() => load?.(), [load]);
-  // The notice opens only when an engine can translate; a stopped run resumes from it (Q6).
-  const notice = (tag: Language) => {
-    if (can) setOpen({ notice: tag });
-  };
-  const lines = (
-    <>
-      {language && (running || stopped) && (
-        // One line and one live region for a run's progress and its stop, so the change from one to the other is
-        // announced. While the chooser is open its own progress dialog speaks: the line has no role then.
-        <StatusLine
-          text={running ? t("language.progress", { done: run.done, total: run.total }) : stopped?.reason === "quota" ? t("language.stoppedQuota") : t("language.stopped")}
-          {...(open ? {} : { role: "status" as const })}
-          action={
-            running ? (
-              <Rx.Button size="1" variant="outline" color="gray" onClick={() => language.cancel()}>
-                {t("language.cancel")}
-              </Rx.Button>
-            ) : (
-              stopped && (
-                <Rx.Button size="1" variant="outline" color="gray" disabled={!can} aria-describedby={!can ? reasonId : undefined} onClick={() => notice(stopped.tag)}>
-                  {t("language.tryAgain")}
-                </Rx.Button>
-              )
-            )
-          }
-        />
-      )}
-      {language && !stopped && untranslated && (
-        <StatusLine
-          text={none ? t("language.notYet", { language: ownName(lang) }) : t("language.newTexts")}
-          action={
-            <Rx.Button size="1" variant="outline" color="gray" disabled={!can} aria-describedby={!can ? reasonId : undefined} onClick={() => notice(lang)}>
-              {t("language.translate")}
-            </Rx.Button>
-          }
-        />
-      )}
-      {language && view && !can && (stopped || untranslated) && (
-        <Rx.Text as="p" size="1" color="gray" id={reasonId} mt="2">
-          {t("language.needsEngine")}
-        </Rx.Text>
-      )}
-    </>
-  );
-  const hasLines = language !== undefined && (running || stopped !== null || untranslated);
-  return (
-    <>
-      <Row label={t("settings.language")} hint={t("settings.languageHint")} data-setting="general.language" {...(hasLines ? { below: lines } : {})}>
-        <Rx.Text size="2">
-          <span lang={lang}>{ownName(lang)}</span>
-          {!isEnglish(lang) && (
-            <Rx.Text size="1" color="gray" lang="en" ml="2">
-              {languageName(lang)}
-            </Rx.Text>
-          )}
-        </Rx.Text>
-        {language && view && (
-          <Quiet onClick={() => setOpen({})} disabled={running}>
-            {t("language.change")}
-          </Quiet>
-        )}
-      </Row>
-      {language && open && <LanguageChooser control={language} start={open} harnessName={state.harness.name} onClose={() => setOpen(null)} />}
-    </>
   );
 }
 
@@ -386,13 +289,11 @@ function GeneralTab({
   state,
   onChange,
   move,
-  language,
 }: {
   client: HarnessClient;
   state: AppState;
   onChange: (s: AppState) => void;
   move: FolderMove;
-  language?: LanguageControl;
 }) {
   const { t } = useTranslation();
   const placesId = useId();
@@ -432,7 +333,6 @@ function GeneralTab({
       <GuideSectionHead line={t("settings.line.general")} />
       <Group>
         {place("general.first")}
-        <LanguageRow state={state} language={language} />
         <Row label={t("settings.appearance")} data-setting="general.appearance">
           <Rx.SegmentedControl.Root value={state.config.appearance ?? "system"} onValueChange={(v) => void save({ appearance: v as Appearance })} aria-label={t("settings.appearance")}>
             <Rx.SegmentedControl.Item value="system">{t("settings.appearanceSystem")}</Rx.SegmentedControl.Item>

@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { LanguageState } from "../src/client";
-import { LanguageChooser } from "../src/LanguageChooser";
-import type { LanguageControl } from "../src/language-control";
+import type { LanguageState } from "../../../ui/src/client";
+import { LanguageChooser } from "../src/ui/LanguageChooser";
+import type { LanguageControl } from "../src/ui/language-control";
 import { I18nextProvider } from "react-i18next";
-import { renderIn } from "./render";
+import { renderIn } from "../../../ui/test/render";
 
 const view: LanguageState = { language: "en", cached: [], missing: 0, canTranslate: true, engineName: "Claude Code", run: null };
 

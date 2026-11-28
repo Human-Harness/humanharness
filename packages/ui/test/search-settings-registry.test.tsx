@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import fs from "node:fs";
 import path from "node:path";
+import type { ReactElement } from "react";
 import { cleanup, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { SEARCHABLE_SETTINGS } from "@humanharness/protocol";
@@ -8,9 +9,15 @@ import type { AppState, ModelsView, SearchSettingsTab } from "../src/client";
 import { SettingsPage } from "../src/SettingsPage";
 import { FakeClient } from "./fake-client";
 import { renderIn } from "./render";
-import { usageRegistry, withUsage } from "./usage-mod";
+import { usageRegistry } from "./usage-mod";
+import { ModBlocksProvider } from "../src/layout/registry";
+import { languageRegistry } from "./language-mod";
 
 afterEach(cleanup);
+
+// The core mods whose parts are Settings rows.
+const mods = languageRegistry(usageRegistry());
+const withMods = (ui: ReactElement) => <ModBlocksProvider registry={mods}>{ui}</ModBlocksProvider>;
 
 // The core's sources and the core mods' (a core mod's Settings tab writes its own rows).
 const MODS = path.resolve(__dirname, "../../mods");
@@ -34,7 +41,7 @@ describe("the Settings registry (search spec §6, plan deviation 13)", () => {
   it("General renders its rows for the state given (folder set, no parallel, no profiles)", async () => {
     const client = new FakeClient({ language: "en", folder: "/Users/me/Documents/Demo", engineId: "claude" });
     const state = client.state;
-    await renderIn("en", withUsage(<SettingsPage client={client} state={state} tab="general" onTab={() => {}} onChange={() => {}} onClose={() => {}} onSetup={() => {}} />), { theme: true });
+    await renderIn("en", withMods(<SettingsPage client={client} state={state} tab="general" onTab={() => {}} onChange={() => {}} onClose={() => {}} onSetup={() => {}} />), { theme: true });
     await waitFor(() => expect(shown()).toContain("general.appearance"));
     expect(shown().sort()).toEqual(["general.appearance", "general.folder", "general.language", "general.textSize", ...(state.backup?.status ? ["general.backup"] : [])].sort());
   });
@@ -50,7 +57,7 @@ describe("the Settings registry (search spec §6, plan deviation 13)", () => {
   async function rowsOf(tab: SearchSettingsTab, setup: (c: FakeClient, state: AppState) => void) {
     const client = new FakeClient({ language: "en", folder: "/Users/me/Documents/Demo", engineId: "claude" });
     setup(client, client.state);
-    await renderIn("en", withUsage(<SettingsPage client={client} state={client.state} tab={tab} onTab={() => {}} onChange={() => {}} onClose={() => {}} onSetup={() => {}} />), { theme: true });
+    await renderIn("en", withMods(<SettingsPage client={client} state={client.state} tab={tab} onTab={() => {}} onChange={() => {}} onClose={() => {}} onSetup={() => {}} />), { theme: true });
     return client;
   }
 

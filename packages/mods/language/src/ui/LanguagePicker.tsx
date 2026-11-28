@@ -1,11 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DEFAULT_LANGUAGE, type Language, canonicalLanguage, languageName, offeredLanguage, pickerLanguages } from "@humanharness/harness-sdk/language";
-import type { LanguageState } from "./client";
-import { ownName } from "./language";
-import { useDialogKeys } from "./focus";
-import { Button } from "./guide/Button";
-import { Option, OptionGroup } from "./guide/Option";
+import { Button, type LanguageState, Option, OptionGroup, ownName, useDialogKeys } from "@humanharness/ui";
 
 /** English and its variants (en-GB) need no translation: main answers them with the bundled English. */
 const isEnglish = (tag: Language) => tag === DEFAULT_LANGUAGE || tag.startsWith(`${DEFAULT_LANGUAGE}-`);

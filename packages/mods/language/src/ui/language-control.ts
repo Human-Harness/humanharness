@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { i18n as I18n } from "i18next";
 import type { Language } from "@humanharness/harness-sdk/language";
 import { hasResources, toResources } from "@humanharness/i18n/translate";
-import type { GeneratedStrings, HarnessClient, LanguageState } from "./client";
+import type { GeneratedStrings, HarnessClient, LanguageState } from "@humanharness/ui";
 
 export interface LanguageControl {
   /** The last state asked for or pushed; null until `load()` or a push (and always without `client.language`, D0). */

@@ -297,6 +297,8 @@ function GeneralTab({ client, state, onChange }: { client: HarnessClient; state:
   const registry = useBlocks();
   const place = (at: CorePlace) => corePlace(registry, at, { client, state, onChange });
   const underFolder = place("general.folderBelow");
+  // Taken only by a mod that moves the folder: the hint's line about the app moving it holds only then.
+  const folderActions = place("general.folderAction");
 
   return (
     <div className="hh-tab">
@@ -326,15 +328,19 @@ function GeneralTab({ client, state, onChange }: { client: HarnessClient; state:
               <>
                 {/* Plain hint text (Marco, 2026-11-04): breaks anywhere, no code chip. */}
                 <span className="hh-gd-path">{folder}</span>
-                <br />
-                {t("settings.folderFixed")}
+                {folderActions.length > 0 && (
+                  <>
+                    <br />
+                    {t("settings.folderFixed")}
+                  </>
+                )}
               </>
             }
             data-setting="general.folder"
             {...(underFolder.length > 0 ? { below: <>{underFolder}</> } : {})}
           >
             <Quiet onClick={() => void client.revealFolder()}>{t("settings.reveal")}</Quiet>
-            {place("general.folderAction")}
+            {folderActions}
           </Row>
         )}
         {folder && backup && backupText && (

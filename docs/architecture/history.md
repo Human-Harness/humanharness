@@ -3,7 +3,7 @@
 ## The folder
 
 - The person's folder is visible and theirs. The app prepares it (`prepareFolder` in `packages/workspace/src/folder.ts`), writes the instructions there and keeps its own files under `.harness/`: chats, usage, tasks and notes.
-- The folder is chosen once, at first launch. The only way to change it afterwards is to move it from the app ("Move to …", below), which moves the files and the history together. Settings › General says so: don't move or rename it by hand.
+- The folder is chosen once, at first launch. The only way to change it afterwards is to move it from the app ("Move to …", below), which moves the files and the history together. With the `move-folder` core mod on, Settings › General says so under the folder: don't move or rename it by hand. With it off the line is not shown, since it says the app moves the folder.
 
 ## History
 

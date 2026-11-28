@@ -11,6 +11,7 @@ import { renderIn } from "../../../ui/test/render";
 
 afterEach(cleanup);
 
+const fixed = "Don't move or rename it by hand: the app moves it for you, with its history.";
 const ready = { language: "en" as const, folder: "/Users/me/Documents/Family", engineId: "claude", profile: "sofi" };
 const drive = "/Users/me/Library/CloudStorage/GoogleDrive-me@example.com/My Drive";
 
@@ -84,7 +85,18 @@ describe("the move-folder mod's UI", () => {
     expect(document.activeElement).toBe(toggle);
   });
 
-  it("without the mod there is no way to move the folder", async () => {
+  it("says under the folder that the app moves it, with the Move button or with the backup notice", async () => {
+    for (const status of [{ kind: "synced", provider: "google-drive" }, { kind: "local" }] as const) {
+      const client = family();
+      client.state = { ...client.state, backup: { status, locations: [] } };
+      await app(client);
+      await switcher();
+      expect(within(openSettings()).getByText(fixed, { exact: false })).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it("without the mod there is no way to move the folder, and no line that says the app moves it", async () => {
     await app(family(), false);
     await switcher();
     expect(screen.queryByRole("region", { name: "Backup" })).toBeNull();
@@ -92,5 +104,8 @@ describe("the move-folder mod's UI", () => {
     expect(within(sheet).queryByRole("button", { name: "Move folder…" })).toBeNull();
     expect(within(sheet).queryByRole("button", { name: "Move to Google Drive" })).toBeNull();
     expect(within(sheet).getByRole("button", { name: "Show in Finder" })).toBeTruthy();
+    expect(within(sheet).queryByText(fixed, { exact: false })).toBeNull();
+    // The folder's hint is its path alone, with no empty line left under it.
+    expect(sheet.querySelector('[data-setting="general.folder"] .hh-gd-path')!.nextElementSibling).toBeNull();
   });
 });

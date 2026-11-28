@@ -989,38 +989,9 @@ declare module "@humanharness/ui/_internal/src/guide/settings" {
   }): import("react").JSX.Element;
 }
 
-declare module "@humanharness/ui/_internal/src/language-control" {
-  import type { i18n as I18n } from "i18next";
-  import type { Language } from "@humanharness/harness-sdk/language";
-  import type { GeneratedStrings, HarnessClient, LanguageState } from "@humanharness/ui/_internal/src/client";
-  export interface LanguageControl {
-      /** The last state asked for or pushed; null until `load()` or a push (and always without `client.language`, D0). */
-      view: LanguageState | null;
-      /** Asks main for the state. Only the Language row, the picker and the offer card call it: asking runs an engine check. */
-      load(): void;
-      choose(tag: Language): Promise<"switched" | "needs-translation" | "failed">;
-      /** Starts a run; false when nothing started (including a cancel while it was preparing). */
-      translate(tag: Language): Promise<boolean>;
-      cancel(): void;
-  }
-  /**
-   * Puts `strings` under `tag` in i18next, replacing what it had there, and shows it (English: just switches back).
-   * A non-English set with nothing left after the checks (empty, legal-only) changes nothing and answers false:
-   * switching would turn dates and numbers while every text stays English.
-   */
-  export function applyLanguage(i18n: I18n, tag: Language, strings: GeneratedStrings): Promise<boolean>;
-  /**
-   * Language on demand in the window (spec §3–§6): the state, choosing, translating, and the live switch at a
-   * run's end. It asks main for nothing by itself: the state comes from `load()` or a push. Each switch drops
-   * the answers of the switches before it, so a late answer never puts back a language the person left.
-   */
-  export function useLanguage(client: HarnessClient, i18n: I18n | null, harness: Record<string, unknown>, onSwitched: (tag: Language) => void): LanguageControl;
-}
-
 declare module "@humanharness/ui/_internal/src/layout/app" {
   import type { FolderMove } from "@humanharness/ui/_internal/src/BackupNotice";
   import type { AppState, ChatSearchContext, EngineStatus, HarnessClient, LimitWindow, SetupStepsState } from "@humanharness/ui/_internal/src/client";
-  import type { LanguageControl } from "@humanharness/ui/_internal/src/language-control";
   import type { SearchIntent } from "@humanharness/ui/_internal/src/search/intent";
   /**
    * What a core mod's block gets as `app` (minimal-core step 0b1): what Home needs today. Internal to the core mods;
@@ -1035,7 +1006,6 @@ declare module "@humanharness/ui/_internal/src/layout/app" {
       limits: LimitWindow[] | null;
       steps: SetupStepsState | null;
       move: FolderMove;
-      language: LanguageControl | undefined;
       /** The scope open in the window, or null. */
       openScope: string | null;
       /** The chat's state, read when asked; null when no chat is on screen. */
@@ -1115,7 +1085,7 @@ declare module "@humanharness/ui/_internal/src/layout/registry" {
    * Pick up. `general.folderBelow` keeps room under the row for what is there: take the part away (its disposer) while
    * it has nothing to show.
    */
-  export type CorePlace = "general.first" | "general.folderAction" | "general.folderBelow" | "general.notice" | "home.offer" | "home.notice";
+  export type CorePlace = "general.first" | "general.folderAction" | "general.folderBelow" | "general.notice" | "home.offer" | "home.notice" | "setup.folderIntro" | "app.always";
   /** What a core-only place's part gets: the app's client and state, and the way to say the state changed. */
   export interface CorePlaceProps extends SettingsAppProps {
       onChange(state: AppState): void;
@@ -1123,6 +1093,8 @@ declare module "@humanharness/ui/_internal/src/layout/registry" {
       ready?: boolean;
       /** `home.offer` only: puts focus on Start. */
       focusStart?(): void;
+      /** `app.always` only: the harness's English strings. */
+      harnessStrings?: Record<string, unknown>;
   }
   /** What a setup step kind's body gets: the app, its step, and the harness's block components for a chat. */
   export interface SetupStepKindProps {
@@ -1320,7 +1292,7 @@ declare module "@humanharness/ui/_internal/src/layout/registry" {
       /** Core only: the app's generated texts, awaited before its first words; the first one counts. */
       bootStrings: {
           mod: string;
-          strings(language: string, english: Record<string, unknown>): Promise<Record<string, string>>;
+          strings(language: string, english: Record<string, unknown>, client: HarnessClient): Promise<Record<string, string>>;
       };
   }
   export type SlotKind = keyof Slots;

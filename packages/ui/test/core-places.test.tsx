@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import home from "../../mods/home/src/ui";
+import language from "../../mods/language/src/ui";
 import { Home } from "../../mods/home/src/Home";
 import type { AppState, ModsView } from "../src/client";
 import { HarnessApp } from "../src/HarnessApp";
@@ -48,7 +49,8 @@ function withMod(ui: (ctx: CoreUiCtx) => void) {
       ui(c);
     },
   };
-  startModLoader({ client: stub.client, registry, core: [home, words] });
+  // The language mod's row is Settings' own here; it comes after the test mod's parts and boot strings.
+  startModLoader({ client: stub.client, registry, core: [home, words, language] });
   return { registry, stub, ctx: () => ctx };
 }
 
@@ -205,7 +207,7 @@ describe("ctx.bootStrings", () => {
     const { registry } = withMod((ctx) => void ctx.bootStrings(boot));
     const c = new FakeClient({ ...ready, language: "es" });
     await app(c, registry);
-    await waitFor(() => expect(boot).toHaveBeenCalledWith("es", { title: "Notes" }));
+    await waitFor(() => expect(boot).toHaveBeenCalledWith("es", { title: "Notes" }, c));
     expect(screen.queryByRole("button")).toBeNull();
     await act(async () => answer({ "core:home.start": "Empezar {{name}}" }));
     expect(await screen.findByRole("button", { name: "Empezar Demo" })).toBeTruthy();

@@ -1,5 +1,7 @@
 import { Group, IconButton, Row, SecondaryPage, SectionHead } from "./guide";
 import { Toggle } from "./guide/Toggle";
+import { useDialogKeys } from "./focus";
+import { Quiet, StatusLine } from "./SettingsPage";
 export * from "./client";
 export * from "./state";
 export * from "./usage";
@@ -12,10 +14,6 @@ export { PhaseStepper } from "./PhaseStepper";
 export { HarnessApp, type HarnessAppProps } from "./HarnessApp";
 // Mods' blocks the layout places (minimal-core spec §5.2); `app` is typed for core mods only until step 0b2.
 export { type BlockComponent, type BlockProps as ModBlockProps, type BlockRegistry, ModBlocksProvider, blockFor, createBlockRegistry, registerBlock } from "./layout/registry";
-export { LanguagePicker } from "./LanguagePicker";
-export { TranslateNotice } from "./TranslateNotice";
-export { LanguageChooser } from "./LanguageChooser";
-export { type LanguageControl, useLanguage } from "./language-control";
 // A harness's own legal blocks (keys under `legal.`, Decision 13) use these: lang="en" and the "shown in English" line.
 export { LegalInEnglish, useLegalLang } from "./EngineOnboarding";
 export { MaterialPanel, type MaterialPanelProps, useMaterial } from "./MaterialPanel";
@@ -45,7 +43,9 @@ export { Hidden, Icon, Rx } from "./guide";
 // The History entry labels and day grouping the file timeline also uses; the History panel (a core mod) builds with them.
 export { byDay, entryLabel, sameDay } from "./history-labels";
 // Core-only guide pieces for the core mods (not in hh.d.ts).
-export { Button, ICON_NAMES, type IconName, Segmented } from "./task-view/pieces";
+export { Button, ICON_NAMES, type IconName, Option, OptionGroup, Segmented } from "./task-view/pieces";
+// The language mod's Settings row and dialogs (mods step 5): imported, then exported, so they stay core-only.
+export { Quiet, StatusLine, useDialogKeys };
 // The History panel's page shell: imported, then exported, so it stays out of hh.d.ts like Settings' pieces below.
 export { IconButton, SecondaryPage };
 // A core mod's Settings tab builds with Settings' own pieces: imported, then exported, so hh-dts (which publishes only

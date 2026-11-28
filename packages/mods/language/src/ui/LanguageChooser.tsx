@@ -1,12 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Language } from "@humanharness/harness-sdk/language";
-import type { LanguageRun } from "./client";
+import { Button, type LanguageRun, useDialogKeys } from "@humanharness/ui";
 import type { LanguageControl } from "./language-control";
 import { LanguagePicker } from "./LanguagePicker";
-import { useDialogKeys } from "./focus";
 import { TranslateNotice } from "./TranslateNotice";
-import { Button } from "./guide/Button";
 
 /**
  * Picking a language (spec §3–§4): the picker, then, only for a language with no complete translation, the notice;

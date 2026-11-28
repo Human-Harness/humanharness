@@ -63,7 +63,9 @@ export function settingRows(t: TFunction, state: AppState, query: string, regist
       hit: (title) => ({ id: `setting:${id}`, kind: "setting", title, context: [{ text: section }], hint: null, target: { kind: "setting", tab, field: id } }),
     };
   };
-  const fixed = SEARCHABLE_SETTINGS.filter((s) => tabs.has(s.tab) && settingAvailable(s, can)).map((s) => row(s.id, s.tab, t(s.label), [...(s.keywords ?? [])]));
+  // The language row is the `language` core mod's: without its part, Settings draws no such row.
+  const drawn = (id: string) => id !== "general.language" || !registry || registry.slot("place").some((p) => p.mod === "language" && p.place === "general.first");
+  const fixed = SEARCHABLE_SETTINGS.filter((s) => tabs.has(s.tab) && settingAvailable(s, can) && drawn(s.id)).map((s) => row(s.id, s.tab, t(s.label), [...(s.keywords ?? [])]));
   const own = can.configured && tabs.has("harness") ? (state.settings?.fields ?? []).map((f) => row(`harness:${f.name}`, "harness", f.label, f.help ? [f.help] : [])) : [];
   return matched(query, [...fixed, ...own]);
 }

@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { LanguageState } from "../src/client";
-import { LanguagePicker, readyLanguage } from "../src/LanguagePicker";
-import { renderIn } from "./render";
+import type { LanguageState } from "../../../ui/src/client";
+import { LanguagePicker, readyLanguage } from "../src/ui/LanguagePicker";
+import { renderIn } from "../../../ui/test/render";
 
 const view: LanguageState = { language: "en", cached: [{ tag: "fr", complete: true }], missing: 0, canTranslate: true, run: null };
 const radioText = (r: HTMLElement) => r.textContent ?? "";

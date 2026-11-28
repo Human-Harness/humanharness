@@ -55,7 +55,7 @@ export interface RowOptions {
  * Pick up. `general.folderBelow` keeps room under the row for what is there: take the part away (its disposer) while
  * it has nothing to show.
  */
-export type CorePlace = "general.first" | "general.folderAction" | "general.folderBelow" | "general.notice" | "home.offer" | "home.notice";
+export type CorePlace = "general.first" | "general.folderAction" | "general.folderBelow" | "general.notice" | "home.offer" | "home.notice" | "setup.folderIntro" | "app.always";
 /** What a core-only place's part gets: the app's client and state, and the way to say the state changed. */
 export interface CorePlaceProps extends SettingsAppProps {
   onChange(state: AppState): void;
@@ -63,6 +63,8 @@ export interface CorePlaceProps extends SettingsAppProps {
   ready?: boolean;
   /** `home.offer` only: puts focus on Start. */
   focusStart?(): void;
+  /** `app.always` only: the harness's English strings. */
+  harnessStrings?: Record<string, unknown>;
 }
 /** What a setup step kind's body gets: the app, its step, and the harness's block components for a chat. */
 export interface SetupStepKindProps {
@@ -197,7 +199,7 @@ export interface Slots {
   /** Core only: while one is there, the folder is busy (Home's profile switcher is off). */
   folderBusy: { mod: string };
   /** Core only: the app's generated texts, awaited before its first words; the first one counts. */
-  bootStrings: { mod: string; strings(language: string, english: Record<string, unknown>): Promise<Record<string, string>> };
+  bootStrings: { mod: string; strings(language: string, english: Record<string, unknown>, client: HarnessClient): Promise<Record<string, string>> };
 }
 export type SlotKind = keyof Slots;
 

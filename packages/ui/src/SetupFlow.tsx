@@ -8,6 +8,7 @@ import { EngineTab } from "./EngineTab";
 import { FolderStep } from "./FolderStep";
 import { systemLanguage } from "./language";
 import { setupStepKind } from "./layout/core-step-kinds";
+import { corePlace } from "./layout/CorePlace";
 import { useBlocks } from "./layout/registry";
 import type { BlockProps } from "./Message";
 import { ProfileStep } from "./ProfileStep";
@@ -420,9 +421,7 @@ export function SetupFlow({ client, state, onChange, onCancel, onSettings, onSta
                   intro={
                     <>
                       <Intro>{t("setupFlow.folderIntro", { name })}</Intro>
-                      <Rx.Text as="p" size="1" color="gray">
-                        {t("setupFlow.languageLater")}
-                      </Rx.Text>
+                      {corePlace(registry, "setup.folderIntro", { client, state, onChange })}
                     </>
                   }
                 />

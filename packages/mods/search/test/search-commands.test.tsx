@@ -8,6 +8,7 @@ import type { SearchHitView } from "../../../ui/src/client";
 import { commandRows, settingRows } from "../src/local";
 import { FakeClient } from "../../../ui/test/fake-client";
 import { usageRegistry } from "../../../ui/test/usage-mod";
+import { languageRegistry } from "../../../ui/test/language-mod";
 
 afterEach(cleanup);
 
@@ -130,5 +131,9 @@ describe("the order of the window's rows", () => {
     // "usage" is in neither label: both by section, in the table's order.
     expect(ids("usage")).toEqual(["setting:usage.plan", "setting:usage.actions"]);
     expect(ids("zzz")).toEqual([]);
+    // The language row is the `language` core mod's: listed only when its part is registered.
+    const language = (registry: ReturnType<typeof usageRegistry>) => settingRows(i18n.t, client.state, "locale", registry).map((r) => r.id);
+    expect(language(usageRegistry())).toEqual([]);
+    expect(language(languageRegistry(usageRegistry()))).toEqual(["setting:general.language"]);
   });
 });

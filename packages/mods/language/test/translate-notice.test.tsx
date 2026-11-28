@@ -3,8 +3,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createI18n } from "@humanharness/i18n";
-import { TranslateNotice } from "../src/TranslateNotice";
-import { renderIn } from "./render";
+import { TranslateNotice } from "../src/ui/TranslateNotice";
+import { renderIn } from "../../../ui/test/render";
 
 afterEach(cleanup);
 

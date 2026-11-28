@@ -941,7 +941,7 @@ ul.hh-gd-list { padding: 0; }
 .hh-ctxp-meter:focus-visible { outline: 2px solid var(--hh-muted); outline-offset: 1px; }
 @media (max-width: 899px) { .hh-ctxp { position: fixed; inset: 52px 0 0 0; z-index: 5; border-left: 0; } }
 /* Language on demand (plan 5b): picker, notice, offer card, Settings row, legal line. Own classes only (D0). */
-.hh-langpick-backdrop, .hh-langnotice-backdrop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: var(--hh-backdrop); }
+.hh-langpick-backdrop, .hh-langnotice-backdrop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: var(--hh-backdrop); text-align: start; }
 .hh-langpick { display: flex; flex-direction: column; gap: 10px; width: min(var(--hh-dialog-w), 100%); max-height: min(560px, 90vh); padding: 16px; border-radius: 12px; background: var(--hh-surface); border: 1px solid var(--hh-line); }
 .hh-langpick h2 { margin: 0; font-size: 20px; }
 /* Only the list gives up room when the modal hits its max height; the search box keeps its 40px. */

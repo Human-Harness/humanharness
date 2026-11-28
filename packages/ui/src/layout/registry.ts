@@ -48,6 +48,22 @@ export type RowProps = SettingsAppProps & Partial<Pick<ModelsRowProps, "taskRow"
 export interface RowOptions {
   shown?(props: RowProps): boolean;
 }
+/**
+ * The core-only places a core mod's `place` draws in (mods step 5), each where the core's own piece is today:
+ * Settings › General's first row (a row: it always draws), the folder row's actions after Reveal, under that row, and
+ * a notice between Profiles and About; Home's offer between the one-step-missing callout and Start, and a notice after
+ * Pick up. `general.folderBelow` keeps room under the row for what is there: take the part away (its disposer) while
+ * it has nothing to show.
+ */
+export type CorePlace = "general.first" | "general.folderAction" | "general.folderBelow" | "general.notice" | "home.offer" | "home.notice";
+/** What a core-only place's part gets: the app's client and state, and the way to say the state changed. */
+export interface CorePlaceProps extends SettingsAppProps {
+  onChange(state: AppState): void;
+  /** `home.offer` only: Home is ready (set up, the engine connected, Start offered). */
+  ready?: boolean;
+  /** `home.offer` only: puts focus on Start. */
+  focusStart?(): void;
+}
 /** Where a mod's `row` goes: Settings › Models' task rows, or Settings › Usage's lines apart from the tasks. */
 export type RowPlace = "models" | "usage";
 /** A mod's piece in the task bar: the open task's id, or null. */
@@ -153,6 +169,12 @@ export interface Slots {
   openPanel: { mod: string; Component: ComponentType<PanelProps>; props: unknown; close(): void };
   /** Holds the task view quiet while it is there. */
   quiet: { mod: string; end(): void };
+  /** A core mod's part in one of the core-only places; `key` tells two of one mod apart. */
+  place: { mod: string; key: string; place: CorePlace; Component: ComponentType<CorePlaceProps> };
+  /** Core only: while one is there, the folder is busy (Home's profile switcher is off). */
+  folderBusy: { mod: string };
+  /** Core only: the app's generated texts, awaited before its first words; the first one counts. */
+  bootStrings: { mod: string; strings(language: string, english: Record<string, unknown>): Promise<Record<string, string>> };
 }
 export type SlotKind = keyof Slots;
 
@@ -173,7 +195,7 @@ export interface BlockRegistry {
 
 export function createBlockRegistry(): BlockRegistry {
   const blocks = new Map<string, BlockComponent>();
-  const slots: { [K in SlotKind]: Slots[K][] } = { settingsTab: [], row: [], taskBar: [], taskOverlay: [], composer: [], taskPage: [], opener: [], openPanel: [], quiet: [] };
+  const slots: { [K in SlotKind]: Slots[K][] } = { settingsTab: [], row: [], taskBar: [], taskOverlay: [], composer: [], taskPage: [], opener: [], openPanel: [], quiet: [], place: [], folderBusy: [], bootStrings: [] };
   const listeners = new Set<() => void>();
   let version = 0;
   const key = (modId: string, name: string) => `${modId}/${name}`;

@@ -114,6 +114,51 @@ export interface CoreReviewRound {
   tier: Tier;
 }
 
+/** One of the harness's setup steps, as the manifest declares it. A kind a mod serves may carry its own keys. */
+export interface CoreSetupStep {
+  readonly id: string;
+  readonly kind: string;
+  readonly label: string;
+  /** The action the step's task runs, if it runs one. */
+  readonly action?: string;
+  /** The collection the step's record goes to, if it writes one. */
+  readonly writes?: string;
+  readonly [key: string]: unknown;
+}
+
+/** What `view` reads: the step's action as the manifest declares it, if the step has one. */
+export interface CoreSetupStepViewServices {
+  readonly action?: { readonly label: string; readonly cost: string };
+}
+
+/** What `complete` reads of the app. */
+export interface CoreSetupStepServices extends CoreSetupStepViewServices {
+  /** The step's action is the open task's. */
+  taskOpen(): Promise<boolean>;
+  /** A valid record is in the collection the step writes. */
+  written(): Promise<boolean>;
+}
+
+/** `open`: its task is still open. `incomplete`: what it must produce isn't there. `unknown`: nothing can say. */
+export type CoreSetupStepAnswer = { ok: true } | { ok: false; reason: "open" | "incomplete" | "unknown" };
+
+/** A setup step kind a core mod provides. */
+export interface CoreSetupStepKind {
+  /** Whether the step may be recorded as done. */
+  complete(step: CoreSetupStep, services: CoreSetupStepServices): CoreSetupStepAnswer | Promise<CoreSetupStepAnswer>;
+  /** What the window draws it with, beside its id, kind, label, description and `required`, which the app sets. */
+  view(step: CoreSetupStep, services: CoreSetupStepViewServices): Record<string, unknown>;
+}
+
+/** What `on.afterBrief` is told of a new task. */
+export interface CoreAfterBriefInfo {
+  action: string;
+  /** The app's language, as the brief takes it. */
+  language: string;
+  /** The harness's setup step that runs this action, if one does. */
+  step?: CoreSetupStep;
+}
+
 /** The app's own services a core mod needs (Sidekick's main, moved out of the core). */
 export interface CoreApp {
   readonly harness: {
@@ -231,6 +276,11 @@ export interface CoreApp {
   };
   /** `fn` runs when the engine changes or its set-up is reset, before either is done, while the mod is on. */
   onEngineChange(fn: () => void | Promise<void>): Disposer;
+  /**
+   * Serves the harness's setup steps of `kind` while the mod is on: when one is done, and what the window draws it
+   * with. One mod per kind: another's registration throws. A throw is a strike and completes nothing.
+   */
+  setupStep(kind: string, provider: CoreSetupStepKind): Disposer;
   /** Test mock mode: no real engine runs. */
   readonly mock: boolean;
   /** The set-up engine's id when a run could use it now (its notice accepted), else null; `fresh` checks it again. */
@@ -341,6 +391,11 @@ export type CoreMainCtx<C = undefined> = MainCtx<C> & {
      * its budget; null or a throw adds nothing (a throw counts a strike).
      */
     firstMessage(fn: (task: TaskRef) => FirstMessageSection | null | Promise<FirstMessageSection | null>): Disposer;
+    /**
+     * A section right after a new task's brief (never a resumed task's), with no budget and no context item. Null or
+     * empty adds nothing; a throw too, and counts a strike. It needs no `ctx.app`.
+     */
+    afterBrief(fn: (info: CoreAfterBriefInfo) => string | null | Promise<string | null>): Disposer;
     /**
      * The base's data changed: a write to one of the harness's collections (`collection` is its name), or a plugin's
      * data or on/off state (`collection` null). A burst of writes is a burst of calls; the mod debounces.

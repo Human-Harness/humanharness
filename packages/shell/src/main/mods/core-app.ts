@@ -118,6 +118,7 @@ export function coreAppFor(p: CoreAppParts, id: string): CoreApp {
     // The host replaces both with its own hook registrations (mods/host.ts), as `onContextChanged`.
     strings: { provide: () => () => {} },
     onEngineChange: () => () => {},
+    setupStep: () => () => {},
     mock: p.services?.mock ?? false,
     engineReady: async (fresh) => (await services().engineReady(fresh))?.id ?? null,
     configuredEngine: async () => services().configuredEngine(),

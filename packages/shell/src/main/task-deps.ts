@@ -31,6 +31,7 @@ import { toTurnEnd } from "./mods/wiring";
 import type { PluginsController } from "./plugins";
 import type { LinkedInstructions, ScopeAccess } from "./scope-access";
 import type { SettingsController } from "./settings";
+import { afterBriefWith } from "./setup-steps";
 import type { SharedConfigStore } from "./shared-config";
 import type { PhaseMoved, TaskDeps, TaskManager, TurnEnd } from "./task-manager";
 import { TaskStore, emptyTasks } from "./task-store";
@@ -250,6 +251,10 @@ export function createTaskDeps(d: TaskDepsDeps): TaskDeps {
         const r = await mods.firstMessage(task);
         return r ? { text: r.text, items: r.items as unknown as ContextItem[], excluded: r.excluded } : null;
       };
+    },
+    // The core mods' `on.afterBrief` sections, right after a new task's brief. A getter: undefined while no mod registered it (D0).
+    get afterBrief() {
+      return afterBriefWith(d.modHost(), d.harness().setup);
     },
     // The agent's working folder: the engine's read paths become folder paths (spec §3.2).
     folder: async () => {

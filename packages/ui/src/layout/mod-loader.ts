@@ -1,6 +1,6 @@
 import type { HarnessClient, ModRow, ModsView } from "../client";
 import { endQuiet } from "../open-file";
-import type { BlockComponent, BlockRegistry, ComposerReviewer, CorePlace, FileTarget, RowOptions, RowPlace, SettingsTabOptions, Slots, TaskPageOptions } from "./registry";
+import type { BlockComponent, BlockRegistry, ComposerReviewer, CorePlace, FileTarget, RowOptions, RowPlace, SettingsTabOptions, SetupStepKind, Slots, TaskPageOptions } from "./registry";
 
 const CORE_PLACES: readonly CorePlace[] = ["general.first", "general.folderAction", "general.folderBelow", "general.notice", "home.offer", "home.notice"];
 /** Tells one `place` entry from another (a render's key). */
@@ -32,13 +32,15 @@ export interface UiCtx {
   panel(component: unknown): { open(props?: unknown): void; close(): void };
   /** The task view's quiet mode: the panel alone, with the chat's notices held back. */
   readonly taskView: { quiet(on: boolean): void };
-  // Core mods only, as the three below (not in mod-sdk's `UiCtx` nor hh.d.ts); another mod's call throws.
+  // Core mods only, as the four below (not in mod-sdk's `UiCtx` nor hh.d.ts); another mod's call throws.
   /** Draws `component` in a core-only place (`CorePlace` says where each is); it gets `CorePlaceProps`. */
   place(place: CorePlace, component: unknown): () => void;
   /** Says the folder is busy (it is moving), until `false`: Home's profile switcher is off. */
   folderBusy(on: boolean): void;
   /** The app's generated texts for a language that isn't English, awaited before its first words. */
   bootStrings(fn: Slots["bootStrings"]["strings"]): () => void;
+  /** Draws the setup steps of `kind`: their body, and what their Next does and waits for (`SetupStepKind`). */
+  setupStep(kind: string, entry: SetupStepKind): () => void;
 }
 /** A built `ui.js`: its default export is the mod's definition. */
 export interface ModModule {
@@ -186,6 +188,10 @@ function uiRun(id: string, mods: Mods, registry: BlockRegistry, core: boolean) {
     bootStrings: (strings) => {
       coreOnly("bootStrings");
       return slot("bootStrings", { mod: id, strings });
+    },
+    setupStep: (kind, entry) => {
+      coreOnly("setupStep");
+      return slot("setupStep", { mod: id, kind, ...entry });
     },
     call: (name, payload) => mods.call(id, name, payload),
     on: (name, fn) => add(() => mods.on(id, name, fn)),

@@ -386,6 +386,9 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
     d.setupCtl = new SetupSteps({
       steps: harness.setup,
       data: harness.data,
+      actions: harness.actions,
+      // The host starts later: each kind is looked up when the step is completed.
+      kind: (kind) => d.modHost?.setupStep(kind),
       ...(harness.settings ? { settings: harness.settings } : {}),
       base: async () => {
         const c = await validConfig();

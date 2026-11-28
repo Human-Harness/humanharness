@@ -371,6 +371,7 @@ const appState = createAppState({
   setLastAppState: (state) => {
     lastAppState = state;
   },
+  modHost: () => appMods.state.modHost,
 });
 
 /** The saved config, only when it is complete and valid (and, with profiles, names the active profile). */

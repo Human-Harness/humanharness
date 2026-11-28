@@ -19,7 +19,7 @@ export default defineMod({
     const { app } = ctx;
     if (!app) return;
     // Spec 3d §2: refused while a turn or a restore runs; turns and restores are held off until it is over.
-    ctx.handle("hh:moveFolder", async (to: unknown): Promise<MoveResult> => {
+    void ctx.ipc("move", async (to: unknown): Promise<MoveResult> => {
       if (app.folder.quitting()) throw new Error("The app is closing");
       if (typeof to !== "string" || !path.isAbsolute(to) || to.length > 1000 || to.includes("\0")) return { ok: false, error: "unsuitable" };
       const result = await app.folder.exclusive(async (from, tools) => ({ ...(await moveFolder(from, to, moveDeps(tools, app.userData))), to }), {

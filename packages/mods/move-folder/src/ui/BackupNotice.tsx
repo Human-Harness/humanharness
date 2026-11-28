@@ -1,6 +1,7 @@
 import { type ReactNode, type RefObject, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { type AppState, type HarnessClient, type MoveError, Rx, type SyncLocationView } from "@humanharness/ui";
+import type { MoveApi } from "../api";
 
 /** The folder's own name (its last path segment): it keeps it when it moves. */
 const folderName = (folder: string) => folder.replace(/\/+$/, "").split("/").pop() || folder;
@@ -62,7 +63,7 @@ function publish(store: Store, change: Partial<Store["view"]>) {
   for (const heard of store.listeners) heard();
 }
 
-export function useFolderMove(client: HarnessClient, onChange: (s: AppState) => void): FolderMove {
+export function useFolderMove(client: HarnessClient, api: MoveApi, onChange: (s: AppState) => void): FolderMove {
   const store = storeFor(client);
   const view = useSyncExternalStore(
     (heard) => {
@@ -86,7 +87,7 @@ export function useFolderMove(client: HarnessClient, onChange: (s: AppState) => 
     trigger.current = from;
     publish(store, { moving: true, error: null, moved: null });
     try {
-      const result = await client.moveFolder(to);
+      const result = await api.move(to);
       if (result.ok) {
         publish(store, {
           moved: {
@@ -164,9 +165,9 @@ const inert = (el: Element) => el.closest("[inert]") !== null;
  * running, where the folder is now and what stayed behind. Each failed move shows its own message; the
  * folder stays where it was.
  */
-export function BackupNotice({ client, state, onChange }: { client: HarnessClient; state: AppState; onChange: (s: AppState) => void }) {
+export function BackupNotice({ client, api, state, onChange }: { client: HarnessClient; api: MoveApi; state: AppState; onChange: (s: AppState) => void }) {
   const { t } = useTranslation();
-  const move = useFolderMove(client, onChange);
+  const move = useFolderMove(client, api, onChange);
   const [dismissFailed, setDismissFailed] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const statusRef = useRef<HTMLParagraphElement>(null);

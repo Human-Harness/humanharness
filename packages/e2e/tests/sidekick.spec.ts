@@ -72,6 +72,8 @@ test("a vague prompt gets a card; Send suggested sends the rewrite; the turn is 
   const { app, page } = await launch(s, { claude: sidekickScript });
   try {
     const box = await start(page);
+    // Sending cancels a running after-reply turn, which then logs no usage: let the opening reply's turn finish.
+    await expect.poll(() => readJsonl<UsageLine>(usageFile(s)).filter((r) => r.moment === "after").length).toBe(1);
     await box.fill("make it better");
     await box.press("Enter");
     const card = page.getByRole("region", { name: "Before you send" });

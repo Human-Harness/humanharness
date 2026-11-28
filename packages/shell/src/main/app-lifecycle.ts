@@ -1,4 +1,4 @@
-import { APP_SCOPE, MAIN_SCOPE, flushFileIndexes, noteSlug, notesPrefix, readNotes, tasksFile, writeNote } from "@humanharness/workspace";
+import { APP_SCOPE, MAIN_SCOPE, flushFileIndexes, moveJournal, noteSlug, notesPrefix, readNotes, recoverMove, tasksFile, writeNote } from "@humanharness/workspace";
 import { BrowserWindow, Notification, app, dialog, ipcMain, nativeImage, nativeTheme, powerMonitor, protocol, session, shell, type WebContents } from "electron";
 import { CORE_MODS } from "./mods/core-mods";
 import type { CoreAppParts } from "./mods/core-app";
@@ -40,11 +40,11 @@ import { engineCommand, loginShellPath, resolveBinary } from "./engine-command";
 import { promises as fs } from "node:fs";
 import { getEngine } from "@humanharness/engines";
 import { harnessLayer, writeLayers } from "./mods/home-folder";
+import { folderExclusive } from "./folder-exclusive";
 import { hostMode } from "./board-host";
 import { isPublicHost } from "./material-fetch";
 import { jobOriginKnown } from "./jobs/jobs-host";
 import { manualFiles } from "./mods/manual";
-import { moveJournal, recoverMove } from "./move-folder";
 import os from "node:os";
 import path from "node:path";
 import { registerConnectionsIpc } from "./secrets/connections-ipc";
@@ -96,7 +96,35 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
     if (!d.historyRestores) throw new Error("The app's IPC is not registered yet");
     return d.historyRestores;
   };
+  // Built per run, from the app as it is then; `d.moving` is shared with `hh:moveFolder`'s own.
+  const exclusive = () =>
+    folderExclusive({
+      quitting: () => d.quitting,
+      profilesCtl: () => d.profilesCtl,
+      pluginsCtl: () => d.pluginsCtl,
+      backend: () => d.backend,
+      host: () => d.host,
+      tasks: () => d.tasks,
+      moving: () => d.moving,
+      setMoving: (run) => (d.moving = run),
+      setHistoryHeld: (held) => (d.historyHeld = held),
+      guards: d.guards,
+      folderBusy: hold.folderBusy,
+      plainTasks: d.plainTasks,
+      restores: d.restores,
+      events,
+      validConfig,
+      flushTurns: d.flushTurns,
+      flushFileIndexes,
+      closeRuntime: d.closeRuntime,
+      pluginLog,
+      rebasePlugins: d.rebasePlugins,
+      backendRebase: d.backendRebase,
+      appState: d.appState,
+      dropDataStoresUnder: d.dropDataStoresUnder,
+    });
   const core: CoreAppParts = {
+    folder: { exclusive: (work, options) => exclusive()(work, options) },
     harness: { name: harness.name, ...(harness.tagline ? { tagline: harness.tagline } : {}), ...(harness.tone ? { tone: harness.tone } : {}), ...(harness.mods ? { mods: harness.mods } : {}) },
     services: coreServices({ userData: app.getPath("userData"), mock: hooks.mock === true, here, config: () => d.config, translateEngine, pickProfile, validConfig, baseOf }),
     phases: (action) => (action && Object.hasOwn(harness.actions, action) ? (harness.actions[action].phases ?? []) : []),

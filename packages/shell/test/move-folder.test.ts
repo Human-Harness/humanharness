@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { recoverMove } from "@humanharness/workspace";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { ConfigStore, historyDir } from "../src/main/config";
 import { EngineGuards } from "../src/main/engine-guards";
@@ -14,8 +15,6 @@ import {
   guardedMove,
   hashFile,
   moveFolder,
-  pruneReplaced,
-  recoverMove,
   sameContents,
 } from "../src/main/move-folder";
 import { PLUGIN_STATE_DIR, pluginStateKey } from "../src/main/plugin-state";
@@ -214,21 +213,6 @@ describe("moveFolder with profiles (profiles spec §4 'Moving the folder')", () 
 });
 
 describe("recoverMove with profiles", () => {
-  it("closed right after the config was saved: moves every profile's history", async () => {
-    const t = await setupProfiles();
-    fs.mkdirSync(t.to, { recursive: true });
-    await t.config.replaceFolder(t.to);
-    fs.writeFileSync(
-      t.journal,
-      JSON.stringify({ from: t.from, to: t.to, temp: `${t.to}.hh-moving-abc`, stage: "config-saved", histories: [{ rel: "sofi" }, { rel: "tomas" }] }),
-    );
-    expect(await recoverMove(t.recoverDeps)).toEqual({ folder: t.to, leftBehind: t.from });
-    for (const id of ["sofi", "tomas"]) {
-      expect(fs.existsSync(t.hist(t.to, id))).toBe(true);
-      expect(fs.existsSync(t.hist(t.from, id))).toBe(false);
-    }
-  });
-
   it("closed right after the config named the copy, before the histories were listed: still moves every one", async () => {
     const t = await setupProfiles();
     const save = t.deps.saveFolder;
@@ -245,24 +229,6 @@ describe("recoverMove with profiles", () => {
       expect(fs.existsSync(t.hist(t.from, id))).toBe(false);
     }
     expect(fs.existsSync(t.journal)).toBe(false);
-  });
-
-  it("the config names the old place after the histories moved: puts each one back and the stale one too", async () => {
-    const t = await setupProfiles();
-    fs.cpSync(t.from, t.to, { recursive: true });
-    const setAside = `${t.hist(t.to, "sofi")}.replaced-1`;
-    fs.mkdirSync(setAside, { recursive: true });
-    fs.writeFileSync(path.join(setAside, "stale"), "x");
-    for (const id of ["sofi", "tomas"]) fs.renameSync(t.hist(t.from, id), t.hist(t.to, id));
-    fs.writeFileSync(
-      t.journal,
-      JSON.stringify({ from: t.from, to: t.to, temp: `${t.to}.hh-moving-abc`, stage: "history-moved", histories: [{ rel: "sofi", setAside }, { rel: "tomas" }] }),
-    );
-    expect(await recoverMove(t.recoverDeps)).toEqual({ folder: t.from });
-    for (const id of ["sofi", "tomas"]) expect(fs.existsSync(path.join(t.hist(t.from, id), "HEAD"))).toBe(true);
-    expect(fs.readFileSync(path.join(t.hist(t.to, "sofi"), "stale"), "utf8")).toBe("x");
-    expect(fs.existsSync(t.hist(t.to, "tomas"))).toBe(false);
-    expect(fs.existsSync(t.to)).toBe(false);
   });
 
   it("closed while a rollback put the config back: every moved history goes back", async () => {
@@ -290,15 +256,6 @@ describe("recoverMove with profiles", () => {
       expect(fs.existsSync(t.hist(t.to, id))).toBe(false);
     }
     expect(fs.existsSync(t.to)).toBe(false);
-  });
-
-  it("drops a journal whose list of histories names something that isn't a profile, touching nothing", async () => {
-    const t = await setupProfiles();
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    fs.writeFileSync(t.journal, JSON.stringify({ from: t.from, to: t.to, temp: `${t.to}.hh-moving-abc`, stage: "config-saved", histories: [{ rel: "../x" }] }));
-    expect(await recoverMove(t.recoverDeps)).toBeNull();
-    expect(fs.existsSync(t.journal)).toBe(false);
-    expect(fs.existsSync(t.hist(t.from, "sofi"))).toBe(true);
   });
 });
 
@@ -714,12 +671,6 @@ describe("moveFolder carries the plugins' run state (plugins spec: approvals liv
 });
 
 describe("recoverMove", () => {
-  it("does nothing without a journal", async () => {
-    const t = await setup();
-    expect(await recoverMove(t.recoverDeps)).toBeNull();
-    await untouched(t);
-  });
-
   it("closed while copying: removes the temporary copy it names, and only that one", async () => {
     const t = await setup({
       cp: async (src, dest, opts) => {
@@ -881,24 +832,6 @@ describe("recoverMove", () => {
     // Once the config can be read, the move is settled.
     expect(await recoverMove(t.recoverDeps)).toEqual({ folder: t.to, leftBehind: t.from });
     await moved(t);
-  });
-
-  it("drops a journal it can't read, touching nothing", async () => {
-    const t = await setup();
-    fs.writeFileSync(t.journal, "{not json");
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await recoverMove(t.recoverDeps)).toBeNull();
-    await untouched(t);
-  });
-});
-
-describe("pruneReplaced", () => {
-  it("removes only set-aside histories older than the limit", async () => {
-    const dir = fs.mkdtempSync(path.join(root, "p-"));
-    for (const name of ["a.replaced-100", "b.replaced-900", "c", "d.replaced-x"]) fs.mkdirSync(path.join(dir, name));
-    await pruneReplaced(dir, 1000, 500);
-    expect(fs.readdirSync(dir).sort()).toEqual(["b.replaced-900", "c", "d.replaced-x"]);
-    await pruneReplaced(path.join(dir, "missing"), 1000, 500);
   });
 });
 

@@ -84,6 +84,7 @@ function parts() {
       restoreFile: rec("restoreFile", Promise.resolve({ ok: true })),
     },
     documents: {} as never,
+    folder: {} as never,
   };
   return { p, calls, session };
 }

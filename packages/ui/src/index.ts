@@ -1,5 +1,8 @@
 import { Group, IconButton, Row, SecondaryPage, SectionHead } from "./guide";
 import { Toggle } from "./guide/Toggle";
+import { useDialogKeys } from "./focus";
+import { ChatView } from "./ChatView";
+import { Quiet, StatusLine } from "./SettingsPage";
 export * from "./client";
 export * from "./state";
 export * from "./usage";
@@ -12,10 +15,6 @@ export { PhaseStepper } from "./PhaseStepper";
 export { HarnessApp, type HarnessAppProps } from "./HarnessApp";
 // Mods' blocks the layout places (minimal-core spec §5.2); `app` is typed for core mods only until step 0b2.
 export { type BlockComponent, type BlockProps as ModBlockProps, type BlockRegistry, ModBlocksProvider, blockFor, createBlockRegistry, registerBlock } from "./layout/registry";
-export { LanguagePicker } from "./LanguagePicker";
-export { TranslateNotice } from "./TranslateNotice";
-export { LanguageChooser } from "./LanguageChooser";
-export { type LanguageControl, useLanguage } from "./language-control";
 // A harness's own legal blocks (keys under `legal.`, Decision 13) use these: lang="en" and the "shown in English" line.
 export { LegalInEnglish, useLegalLang } from "./EngineOnboarding";
 export { MaterialPanel, type MaterialPanelProps, useMaterial } from "./MaterialPanel";
@@ -31,18 +30,25 @@ export { type AppValue, useApp } from "./layout/app";
 // The window runs the ui part of each on, non-core mod (minimal-core 0b2).
 export { type ModLoader, type ModLoaderOptions, type UiCtx as CoreUiCtx, startModLoader } from "./layout/mod-loader";
 export type { FileTarget, PanelProps } from "./layout/registry";
+// Core-only places (mods step 5): Home draws its own with the same helper Settings uses.
+export { corePlace } from "./layout/CorePlace";
+export type { CorePlace, CorePlaceProps } from "./layout/registry";
 // A core mod's task-view pieces (minimal-core step 1b): the open task view they act on, and what a reviewer may add.
 export { type TaskViewValue, useTaskView } from "./task-view/context";
 export type { TaskReviewer } from "./task-view/review";
 export type { ModelsRowProps, OverlayButtonProps, OverlayPanelProps, RowProps, SettingsAppProps, SettingsTabProps, TaskBarProps, UsageRowProps } from "./layout/registry";
 export type { AnswerHold } from "./InputForm";
-export { BackupNotice, type FolderMove } from "./BackupNotice";
 export { AppFooter, HHLogo, SettingsGear, Tag, type TagTone, TopBar } from "./chrome";
 export { Hidden, Icon, Rx } from "./guide";
 // The History entry labels and day grouping the file timeline also uses; the History panel (a core mod) builds with them.
 export { byDay, entryLabel, sameDay } from "./history-labels";
 // Core-only guide pieces for the core mods (not in hh.d.ts).
-export { Button, ICON_NAMES, type IconName, Segmented } from "./task-view/pieces";
+export { Button, ICON_NAMES, type IconName, Option, OptionGroup, Segmented } from "./task-view/pieces";
+// A core mod's setup step kind (mods step 5): its types, and the chat its body may draw (core-only, as above).
+export type { SetupStepKind, SetupStepKindProps } from "./layout/registry";
+export { ChatView };
+// The language mod's Settings row and dialogs (mods step 5): imported, then exported, so they stay core-only.
+export { Quiet, StatusLine, useDialogKeys };
 // The History panel's page shell: imported, then exported, so it stays out of hh.d.ts like Settings' pieces below.
 export { IconButton, SecondaryPage };
 // A core mod's Settings tab builds with Settings' own pieces: imported, then exported, so hh-dts (which publishes only

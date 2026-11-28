@@ -58,7 +58,8 @@ const LOADERS: Record<string, (harness: LoadedHarness, folder: string) => Promis
     await host.start(mods.map(fromSource));
     return host;
   },
-  "humanharness run": (harness, folder) => startRunMods({ harness, folder, warn: (text) => expect.fail(text), running: async () => TASK, coreMods: documents() }),
+  // As the app side (`declared: undefined`): only the documents mod, whatever else the harness declares.
+  "humanharness run": (harness, folder) => startRunMods({ harness: { ...harness, mods: undefined }, folder, warn: (text) => expect.fail(text), running: async () => TASK, coreMods: documents() }),
 };
 
 async function open(side: string, config: string) {

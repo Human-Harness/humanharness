@@ -5,6 +5,7 @@
 export { ChatLog } from "./chat-log";
 export { createCommandDeps } from "./command-deps";
 export * from "./data-requests";
+export { afterBriefWith } from "./setup-steps";
 export { type CommandDeps, engineCommand } from "./engine-command";
 export { detectEngine, hasAcceptedNotice } from "./engine-status";
 export { nearestTier, nextFallback, pinnedBudget, resolveProfile } from "./models";

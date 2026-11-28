@@ -8,10 +8,10 @@ import { ScopePicker } from "./ScopePicker";
 import { type ChatPage, ChatView, type SendFn, type ShellBridge } from "./ChatView";
 import { Rail, SettingsGear, TopBar } from "./chrome";
 import { type AppState, type ChatSearchContext, type EngineStatus, type HarnessClient, type Layout, type LimitWindow, type SetupStepProps, type SetupStepsState, engineProblem, followLayout, isConfigured } from "./client";
-import { useFolderMove } from "./BackupNotice";
 import { BackendCard } from "./hatches/BackendCard";
 import { type AppValue, AppProvider } from "./layout/app";
 import { LayoutOverlay, LayoutView } from "./layout/LayoutView";
+import { corePlace } from "./layout/CorePlace";
 import { useBlocks } from "./layout/registry";
 import { AttentionInbox } from "./plugins/AttentionInbox";
 import { useAttention } from "./plugins/usePlugins";
@@ -23,7 +23,6 @@ import { TaskSwitcher } from "./task-view/TaskSwitcher";
 import { WorkingLine } from "./task-view/WorkingLine";
 import { useFocusEpoch, useTasks } from "./parallel/useTasks";
 import { shownLanguage, systemLanguage } from "./language";
-import { type LanguageControl, useLanguage } from "./language-control";
 import type { MaterialPanelProps } from "./MaterialPanel";
 import type { BlockProps } from "./Message";
 import { type SettingsTab, SettingsPage } from "./SettingsPage";
@@ -79,7 +78,8 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
   /** A rail pick of the task's Notes or History: each pick is a new number the chat watches. */
   const [taskPage, setTaskPage] = useState<{ page: "notes" | "history"; n: number } | null>(null);
   /** The History page a mod registered (`ctx.taskPage`): the rail's task History entry shows its icon and label. */
-  const historyPage = useBlocks().slot("taskPage").find((e) => e.name === "history");
+  const registry = useBlocks();
+  const historyPage = registry.slot("taskPage").find((e) => e.name === "history");
   const [settings, setSettings] = useState<SettingsTab | null>(null);
   /** Search opened Settings at a field (§6); `n` makes each search a new focus. */
   const [settingsFocus, setSettingsFocus] = useState<{ id: string; n: number } | null>(null);
@@ -207,8 +207,6 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
   /** The plugins' attention inbox, the top bar's bell (plugins spec §6): only with `state.plugins`, on the work screen (D0). */
   const attention = useAttention(client, state?.plugins !== undefined && screen === "work");
   const draftKeep = useRef<string | null>(null);
-  /** Moving the folder: kept here so a move outlives Settings closing or a tab change. */
-  const move = useFolderMove(client, setState);
   // Read through a ref so inline `locales` objects don't re-run the load.
   const localesRef = useRef(locales);
   localesRef.current = locales;
@@ -219,9 +217,10 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
       try {
         const s = await client.getState();
         const lang = s.config.language ?? systemLanguage();
-        // Plan 5b: the saved language's cached translation; English and its variants ask for nothing (D0).
+        // English and its variants ask for nothing (D0); another language takes a core mod's texts, when one gives them.
         const english = lang === "en" || lang.startsWith("en-");
-        const strings = !english && client.language ? await client.language.strings(lang, localesRef.current?.en ?? {}).catch(() => ({})) : {};
+        const boot = registry.slot("bootStrings")[0];
+        const strings = !english && boot ? await (async () => boot.strings(lang, localesRef.current?.en ?? {}, client))().catch(() => ({})) : {};
         const instance = await createI18n(lang, localesRef.current, strings);
         if (cancelled) return;
         setI18n(instance);
@@ -250,22 +249,6 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
       i18n.off("languageChanged", apply);
     };
   }, [i18n]);
-
-  /** Language on demand (plan 5b): asks main for nothing until the Language row, the picker or the offer card loads it. */
-  // Main also saves `languageOffered` when a non-English language is chosen or its run starts; the window's copy follows,
-  // so Home's offer card stays answered (and stops asking for the state) without a reload.
-  const english = (tag: string) => tag === "en" || tag.startsWith("en-");
-  const control = useLanguage(client, i18n, locales?.en ?? {}, (tag) =>
-    setState((s) => s && { ...s, config: { ...s.config, language: tag, ...(english(tag) ? {} : { languageOffered: true }) } }),
-  );
-  const language: LanguageControl = {
-    ...control,
-    translate: async (tag) => {
-      const ok = await control.translate(tag);
-      if (ok) setState((s) => s && { ...s, config: { ...s.config, languageOffered: true } });
-      return ok;
-    },
-  };
 
   // ⌘+, ⌘− and ⌘0 change the text size in the main process: Settings shows the new one.
   useEffect(() => client.onTextSize((textSize) => setState((s) => s && { ...s, config: { ...s.config, textSize } })), [client]);
@@ -464,8 +447,6 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
     checkFailed,
     limits,
     steps,
-    move,
-    language: client.language ? language : undefined,
     openScope,
     chatContext: () => (screen === "work" ? (searchContextRef.current?.() ?? null) : null),
     notice: setSearchNotice,
@@ -683,7 +664,6 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
             setSettingsFocus(null);
             openSetup(step ? { step, only: true, back } : {});
           }}
-          move={move}
           {...(state.jobs && screen === "work"
             ? {
                 onStartAction: (action: string, scope: string | null) => {
@@ -696,7 +676,6 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
                 },
               }
             : {})}
-          language={client.language ? language : undefined}
           {...(settingsFocus ? { focus: settingsFocus } : {})}
         />
       )}
@@ -705,6 +684,8 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
           {searchNotice}
         </p>
       )}
+      {/* What core mods keep running whatever is on screen (mods step 5). */}
+      {corePlace(registry, "app.always", { client, state, onChange: setState, harnessStrings: locales?.en })}
       {/* Safe mode (minimal-core 0b2): outside the screen, so it shows over Settings too. */}
       <SafeNotice client={client} />
       {/* The layout's overlay (minimal-core step 3): outside the screen, so a mod's block shows over Settings too. */}

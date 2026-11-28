@@ -7,10 +7,11 @@ import { ConnectStep } from "./connections/ConnectStep";
 import { EngineTab } from "./EngineTab";
 import { FolderStep } from "./FolderStep";
 import { systemLanguage } from "./language";
+import { corePlace } from "./layout/CorePlace";
+import { useBlocks } from "./layout/registry";
 import type { BlockProps } from "./Message";
 import { ProfileStep } from "./ProfileStep";
 import { useProfiles } from "./ProfileSwitcher";
-import { SetupInterviewStep } from "./SetupInterviewStep";
 import { SetupStepForm } from "./SetupStepForm";
 import { Rx } from "./guide";
 
@@ -70,7 +71,7 @@ export interface SetupFlowProps {
   newProfile?: boolean;
   /** The harness's own step components (`component` steps), by the name the manifest gives. */
   components?: Record<string, ComponentType<SetupStepProps>>;
-  /** The harness's block components and state-only blocks, for an interview's chat. */
+  /** The harness's block components and state-only blocks, for a step kind's body (a chat). */
   blocks?: Record<string, ComponentType<BlockProps>>;
   stateBlocks?: string[];
 }
@@ -124,11 +125,14 @@ export function SetupFlow({ client, state, onChange, onCancel, onSettings, onSta
     unready.current = null;
     connectNext.current?.focus();
   }, [connectReady]);
-  const hasInterview = harnessSteps.some((s) => s.kind === "interview");
-  /** The open task, for an interview's Next (it closes the interview's task first). */
+  /** Core mods' step kinds: what a step of such a kind draws and what its Next does; the first one counts. */
+  const registry = useBlocks();
+  const kindOf = (name: string) => registry.slot("setupStep").find((e) => e.kind === name);
+  const hasKind = harnessSteps.some((s) => kindOf(s.kind) !== undefined);
+  /** The open task, for such a step's Next (it may wait for the step's task, or close it first). */
   const [tasks, setTasks] = useState<TaskView | null>(null);
   useEffect(() => {
-    if (!hasInterview) return;
+    if (!hasKind) return;
     let live = true;
     let seen = false;
     const off = client.onTasks((v) => {
@@ -145,7 +149,7 @@ export function SetupFlow({ client, state, onChange, onCancel, onSettings, onSta
       live = false;
       off();
     };
-  }, [client, hasInterview]);
+  }, [client, hasKind]);
   const headingId = useId();
   const folderFormId = useId();
   const stepFormId = useId();
@@ -188,6 +192,7 @@ export function SetupFlow({ client, state, onChange, onCancel, onSettings, onSta
   }, [step]);
 
   const current: SetupStepView | undefined = step.startsWith("step:") ? harnessSteps.find((s) => stepOf(s.id) === step) : undefined;
+  const kind = current ? kindOf(current.kind) : undefined;
   /** The run's steps; while they load, the one opened at. */
   const run = queue ?? (opened ? [opened] : []);
   /** After harness step `id`: the next one, else All set (or back, for a single step). */
@@ -219,13 +224,6 @@ export function SetupFlow({ client, state, onChange, onCancel, onSettings, onSta
   };
   const skip = (id: string) => void settle(id, () => client.setupSteps.skip(id));
   const complete = (id: string) => void settle(id, () => client.setupSteps.complete(id));
-  /** An interview's Next (spec §3): its open task closes with the core closing turn, then the step completes. */
-  const finishInterview = (s: SetupStepView) =>
-    void settle(s.id, async () => {
-      // A stopped closing turn leaves the task open: "didn't go through", and Next can be pressed again.
-      if (tasks?.current?.action === s.action && !(await client.finishTask())) return { ok: false, reason: "open" };
-      return client.setupSteps.complete(s.id);
-    });
 
   /** The profile exists and is active: this run goes on with its harness steps not done (its own setup.json). */
   const created = async (next: AppState) => {
@@ -391,7 +389,7 @@ export function SetupFlow({ client, state, onChange, onCancel, onSettings, onSta
                   />
                 )}
                 {current.kind === "connect" && <ConnectStep client={client} step={current} onReady={(ready) => onConnectReady(current.id, ready)} />}
-                {current.kind === "interview" && <SetupInterviewStep client={client} state={state} step={current} blocks={blocks} stateBlocks={stateBlocks} />}
+                {kind && <kind.Body client={client} state={state} step={current} blocks={blocks} stateBlocks={stateBlocks} />}
                 {stepError && (
                   <Problem>{t(stepError === "failed" ? "setupSteps.failed" : current.kind === "connect" ? "connections.stepIncomplete" : "setupSteps.incomplete")}</Problem>
                 )}
@@ -423,9 +421,7 @@ export function SetupFlow({ client, state, onChange, onCancel, onSettings, onSta
                   intro={
                     <>
                       <Intro>{t("setupFlow.folderIntro", { name })}</Intro>
-                      <Rx.Text as="p" size="1" color="gray">
-                        {t("setupFlow.languageLater")}
-                      </Rx.Text>
+                      {corePlace(registry, "setup.folderIntro", { client, state, onChange })}
                     </>
                   }
                 />
@@ -487,11 +483,11 @@ export function SetupFlow({ client, state, onChange, onCancel, onSettings, onSta
                       {t("setupFlow.next")}
                     </Rx.Button>
                   )}
-                  {/* An interview's Next waits while its task is busy (a turn, the closing turn). */}
-                  {current.kind === "interview" && (
+                  {/* A step kind says when its Next waits and what it does. */}
+                  {kind && (
                     <Rx.Button
-                      disabled={waiting || (tasks?.current?.action === current.action && tasks?.current?.status !== "waiting")}
-                      onClick={() => finishInterview(current)}
+                      disabled={waiting || kind.busy({ step: current, tasks })}
+                      onClick={() => void settle(current.id, () => kind.next({ client, step: current, tasks }))}
                     >
                       {t("setupFlow.next")}
                     </Rx.Button>

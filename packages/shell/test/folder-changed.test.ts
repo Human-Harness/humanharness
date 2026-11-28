@@ -1,8 +1,8 @@
 // The core mods' `folderChanged` and `windowClosed` (minimal core step 4): said where the documents mod must close the
-// reader's watches (a folder move or change, a window closed or reloaded). The profile switch is in scope-stores-refresh.
+// reader's watches (a folder change, a window closed or reloaded). A folder move is in folder-exclusive, the profile switch in
+// scope-stores-refresh.
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../src/main/move-folder", async (original) => ({ ...(await original<object>()), guardedMove: async () => ({ ok: false, error: "failed" }) }));
 vi.mock("../src/main/validate", async (original) => ({ ...(await original<object>()), configProblem: async () => null }));
 const windows = vi.hoisted(() => [] as { window: Map<string, () => void>; contents: Map<string, () => void> }[]);
 vi.mock("electron", () => ({
@@ -27,7 +27,6 @@ vi.mock("electron", () => ({
   },
 }));
 
-const { folderIpc } = await import("../src/main/folder-ipc");
 const { settingsIpc } = await import("../src/main/settings-ipc");
 const { createWindow } = await import("../src/main/window");
 
@@ -38,30 +37,6 @@ function recorder() {
 }
 
 describe("folderChanged", () => {
-  it("a folder move says it, moved or not", async () => {
-    const r = recorder();
-    const ipc = folderIpc({
-      events: r.events,
-      quitting: () => false,
-      validConfig: async () => ({ folder: "/old", engineId: "claude" }) as never,
-      userData: () => "/nowhere",
-      profilesCtl: () => null,
-      pluginStateRoot: () => null,
-      moving: () => null,
-      setMoving: () => {},
-      host: () => null,
-      appState: async () => ({}) as never,
-      baseOf: (c: { folder: string }) => c.folder,
-      guards: {},
-      restores: {},
-      plainTasks: {},
-      shell: {},
-      dialog: {},
-    } as never);
-    expect(await ipc["hh:moveFolder"]("/new")).toMatchObject({ ok: false, error: "failed" });
-    expect(r.order).toEqual(["folderChanged"]);
-  });
-
   async function save(patch: object) {
     const r = recorder();
     const ipc = settingsIpc({

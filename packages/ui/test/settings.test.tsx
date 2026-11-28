@@ -3,14 +3,19 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppState, LanguageState } from "../src/client";
-import type { LanguageControl } from "../src/language-control";
+import type { LanguageControl } from "../../mods/language/src/ui/language-control";
+import { ModBlocksProvider } from "../src/layout/registry";
 import { type SettingsTab, SettingsPage } from "../src/SettingsPage";
 import { ownName, systemLanguage } from "../src/language";
 import { FakeClient } from "./fake-client";
 import { renderIn } from "./render";
-import { withUsage } from "./usage-mod";
+import { usageRegistry } from "./usage-mod";
+import { languageParts, languageRegistry } from "./language-mod";
 
 afterEach(cleanup);
+
+/** The Usage and Language mods' parts, as the app has them. */
+const mods = languageRegistry(usageRegistry());
 
 function Sheet({
   client,
@@ -27,7 +32,13 @@ function Sheet({
 }) {
   const [state, setState] = useState<AppState>(client.state);
   const [tab, setTab] = useState<SettingsTab>(initialTab);
-  return withUsage(<SettingsPage client={client} state={state} tab={tab} onTab={setTab} onChange={setState} onClose={onClose} onSetup={onSetup} language={language} />);
+  // A language control the test gives takes the place of the window's own.
+  const [registry] = useState(() => (language ? languageParts(language, usageRegistry()) : mods));
+  return (
+    <ModBlocksProvider registry={registry}>
+      <SettingsPage client={client} state={state} tab={tab} onTab={setTab} onChange={setState} onClose={onClose} onSetup={onSetup} />
+    </ModBlocksProvider>
+  );
 }
 
 const ready = { language: "en" as const, folder: "/Users/me/Documents/Demo", engineId: "claude" };
@@ -177,7 +188,8 @@ describe("SettingsSheet", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Dark" }));
     await waitFor(() => expect(client.state.config.appearance).toBe("dark"));
     expect(screen.getByText("/Users/me/Documents/Demo")).toBeTruthy();
-    expect(screen.getByText("Don't move or rename it by hand: the app moves it for you, with its history.")).toBeTruthy();
+    // No move-folder mod here, so nothing says the app moves the folder (the mod's own tests cover that line).
+    expect(screen.queryByText(/the app moves it for you/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Show in Finder" }));
     await waitFor(() => expect(client.revealed).toBe(1));
     expect(screen.getByText("Version 0.1.0")).toBeTruthy();

@@ -38,6 +38,8 @@ const topic = (id: string, label: string, description: string, tier: Tier = "sta
 
 export default defineHarness({
   id: "demo",
+  // Translating the app is the language mod, moving the work folder the move-folder one (both off unless declared).
+  mods: { language: {}, "move-folder": {} },
   name: "Demo",
   core: "^0.1.0",
   engines: ["claude", "codex", "opencode"],

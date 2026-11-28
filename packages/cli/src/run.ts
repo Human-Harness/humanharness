@@ -28,7 +28,6 @@ import {
   hasTools,
   inputBlocks,
   inputSpecs,
-  interviewCollections,
   loadHarness,
   modeSentences,
   resolveInHarness,
@@ -41,6 +40,7 @@ import { type ErrorCode, createRuntime } from "@humanharness/runtime";
 import {
   ChatLog,
   type CommandDeps,
+  afterBriefWith,
   agentDataRequest,
   SharedConfigStore,
   TaskManager,
@@ -391,7 +391,6 @@ export async function runTask(o: RunOptions): Promise<RunReport> {
       await recorder?.turnEnded(meta, { failed: !!entry.error }).catch((err) => out.write(`Warning: could not record a turn: ${err instanceof Error ? err.message : String(err)}\n`));
     },
   });
-  const interviews = interviewCollections(harness);
   const tasks: TaskManager = new TaskManager({
     store,
     turns,
@@ -471,8 +470,8 @@ export async function runTask(o: RunOptions): Promise<RunReport> {
     },
     taskTurn: (n) => view.taskTurn(n, phasesOf(taskAction).find((p) => p.id === n.phase)?.label),
     ...(o.minuteMs ? { minuteMs: o.minuteMs } : {}),
-    // As the app wires them: an interview's task gets the core's interview section; undefined without one (setup-steps D0).
-    ...(Object.keys(interviews).length > 0 ? { interviews } : {}),
+    // As the app wires them: the mods' sections after a new task's brief; undefined while none registered one (D0).
+    afterBrief: afterBriefWith(mods, harness.setup),
     // An action's pre-steps, as the app wires them: only with tools and an action that declares them (D0).
     ...(ready && hasPre(harness) ? { prepare: (p: { action: string; scope: string; task: string; phase?: string }) => toolsRun!.prepare(p) } : {}),
   });

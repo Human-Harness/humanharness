@@ -1,0 +1,436 @@
+import { createHash, randomBytes } from "node:crypto";
+import { createReadStream, promises as fs } from "node:fs";
+import path from "node:path";
+import type { FolderProblem, MoveError } from "@humanharness/protocol";
+import { type MoveJournal, type MoveStage, TEMP_MARK, clearJournal, copyIn, isProfileId, pruneReplaced, relativizeNoteFiles, writeJournal } from "@humanharness/workspace";
+
+/** A move that failed with the reason the window shows. The old folder is untouched and still the app's folder. */
+export class MoveFailed extends Error {
+  /** How the core knows it (guarded-move.ts): the mod is bundled apart, so not by class. */
+  override name = "MoveFailed";
+  constructor(
+    readonly code: MoveError,
+    cause?: unknown,
+  ) {
+    super(`The folder could not be moved: ${code}`, { cause });
+  }
+}
+
+/** The file operations a move uses (tests make each one fail or stop). */
+export interface MoveOps {
+  cp: typeof fs.cp;
+  rm: typeof fs.rm;
+  rename: typeof fs.rename;
+  mkdir: typeof fs.mkdir;
+  /** Free bytes on the disk that holds `dir`; null when unknown. */
+  freeBytes(dir: string): Promise<number | null>;
+  /** Puts a file or folder in the system Trash (Electron's `shell.trashItem`; the main process passes it). */
+  trash(p: string): Promise<void>;
+  /** The SHA-256 of a file's bytes (`hashFile`). */
+  hash(file: string): Promise<string>;
+}
+
+/** The SHA-256 of a file, read as a stream so a large file never sits in memory whole. */
+export function hashFile(file: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const h = createHash("sha256");
+    createReadStream(file)
+      .on("error", reject)
+      .on("data", (chunk) => h.update(chunk))
+      .on("end", () => resolve(h.digest("hex")));
+  });
+}
+
+const realOps: MoveOps = {
+  cp: (...args) => fs.cp(...args),
+  rm: (...args) => fs.rm(...args),
+  rename: (...args) => fs.rename(...args),
+  mkdir: ((...args: Parameters<typeof fs.mkdir>) => fs.mkdir(...args)) as typeof fs.mkdir,
+  freeBytes: async (dir) => {
+    try {
+      const s = await fs.statfs(dir);
+      return s.bavail * s.bsize;
+    } catch {
+      return null;
+    }
+  },
+  // Never a permanent delete in its place: without a Trash the old folder stays where it is.
+  trash: async () => Promise.reject(new Error("No Trash to put the old folder in")),
+  hash: hashFile,
+};
+
+export interface MoveDeps {
+  /** Why the new place can't be the folder (`checkFolder`, as at first launch); null when it can. */
+  check(folder: string): Promise<FolderProblem | null>;
+  /** The files the history tracks, relative to the folder: their bytes are compared after the copy. */
+  tracked(): Promise<string[]>;
+  /** Saves `folder` as the app's folder (`ConfigStore.replaceFolder`). */
+  saveFolder(folder: string): Promise<void>;
+  /** Where the hidden history of a folder lives (`historyDir`). */
+  historyDir(folder: string): string;
+  /**
+   * The folders inside the folder that keep a history of their own, relative (a harness with profiles: each profile's
+   * id). Absent: the folder itself keeps the one history, as before (profiles D4).
+   */
+  subfolders?(): Promise<string[]>;
+  /** The move journal in the app's data folder (`moveJournal`): `recoverMove` finishes or undoes a move cut short. */
+  journal: string;
+  /**
+   * `<appDir>/plugin-state`: each base's plugin run state (approvals) is kept there under its real path's key, so it
+   * follows the folder to the new key. Absent (no plugins, D0): nothing there is touched.
+   */
+  pluginStateRoot?: string;
+  /** A base's key under `pluginStateRoot`, from its real path (the shell's). */
+  pluginStateKey(realBase: string): string;
+  ops?: Partial<MoveOps>;
+  now?: () => number;
+}
+
+export interface MoveDone {
+  /** False when the old folder was kept: it changed after the copy, or it couldn't go to the Trash. */
+  oldRemoved: boolean;
+  /**
+   * False when the history couldn't follow and the config couldn't be put back either: the copy is the
+   * app's folder now, the old folder is kept, and the next start moves the history (the journal stays).
+   */
+  historyMoved: boolean;
+}
+
+/** Free space kept beyond the folder's size: 5 %, and at least 100 MB. */
+const headroom = (bytes: number) => Math.max(bytes * 0.05, 100 * 1024 * 1024);
+// macOS file systems are usually case-insensitive and keep names as typed (NFC or NFD): compare without either.
+const key = (p: string) => p.normalize("NFC").toLowerCase();
+const isInside = (child: string, parent: string) => {
+  const c = key(child);
+  const p = key(parent);
+  return c === p || c.startsWith(p + path.sep);
+};
+const exists = (p: string) => fs.lstat(p).then(() => true, () => false);
+
+/** `p` with links resolved, for the part of it that exists (the rest is appended as written). */
+async function realOf(p: string): Promise<string> {
+  const rest: string[] = [];
+  let d = p;
+  while (!(await exists(d)) && path.dirname(d) !== d) {
+    rest.unshift(path.basename(d));
+    d = path.dirname(d);
+  }
+  return path.join(await fs.realpath(d).catch(() => d), ...rest);
+}
+
+/** The reason the window shows for a failed file operation. */
+export function failureOf(err: unknown, fallback: MoveError = "failed"): MoveError {
+  const code = (err as NodeJS.ErrnoException | undefined)?.code;
+  if (code === "ENOSPC" || code === "EDQUOT") return "no-space";
+  if (code === "EACCES" || code === "EPERM" || code === "EROFS") return "no-permission";
+  if (code === "EEXIST" || code === "ERR_FS_CP_EEXIST") return "exists";
+  return fallback;
+}
+
+interface Item {
+  size: number;
+  mtime: number;
+  /** A link's target; null for a file. */
+  link: string | null;
+}
+
+/** Every file and link under `dir`, by relative path (Finder's `.DS_Store` files left out). */
+async function listing(dir: string): Promise<Map<string, Item>> {
+  const out = new Map<string, Item>();
+  const walk = async (rel: string): Promise<void> => {
+    for (const entry of await fs.readdir(path.join(dir, rel), { withFileTypes: true })) {
+      if (entry.name === ".DS_Store") continue;
+      const child = rel ? path.join(rel, entry.name) : entry.name;
+      const full = path.join(dir, child);
+      if (entry.isDirectory()) await walk(child);
+      else {
+        const s = await fs.lstat(full);
+        out.set(child, { size: s.size, mtime: s.mtimeMs, link: entry.isSymbolicLink() ? await fs.readlink(full) : null });
+      }
+    }
+  };
+  await walk("");
+  return out;
+}
+
+/** Same relative files, sizes, times and link targets: nothing was written since `before` was taken. */
+function unchanged(before: Map<string, Item>, after: Map<string, Item>): boolean {
+  if (before.size !== after.size) return false;
+  for (const [rel, a] of before) {
+    const b = after.get(rel);
+    if (!b || b.size !== a.size || b.mtime !== a.mtime || b.link !== a.link) return false;
+  }
+  return true;
+}
+
+/**
+ * Same relative files with the same sizes (and links with the same targets), and the same bytes for the
+ * tracked files. A tracked file that can't be read rejects (a failure, not a mismatch).
+ */
+export async function sameContents(from: string, to: string, tracked: string[], hash: (file: string) => Promise<string> = hashFile): Promise<boolean> {
+  const [a, b] = await Promise.all([listing(from), listing(to)]);
+  if (a.size !== b.size) return false;
+  for (const [rel, item] of a) {
+    const other = b.get(rel);
+    if (!other || other.size !== item.size || other.link !== item.link) return false;
+  }
+  for (const rel of tracked) {
+    // A tracked path that is a link is compared by its target above. One the listing names differently
+    // (NFC in the history, NFD on disk) is hashed directly.
+    if (a.get(path.normalize(rel))?.link) continue;
+    if ((await hash(path.join(from, rel))) !== (await hash(path.join(to, rel)))) return false;
+  }
+  return true;
+}
+
+async function nearestExisting(dir: string): Promise<string> {
+  let d = dir;
+  while (!(await exists(d)) && path.dirname(d) !== d) d = path.dirname(d);
+  return d;
+}
+
+/** The folder's listing, taken by the refusals: what is copied, and what the old folder must still be before it goes. */
+export interface Checked {
+  source: string;
+  target: string;
+  before: Map<string, Item>;
+}
+
+/**
+ * The refusals of a move, touching nothing (spec 3d §2): a place inside the folder or containing it (also
+ * through links), a folder that is a link, a place that exists or `checkFolder` refuses, too little space.
+ * Cheap: `guardedMove` runs them before the checkpoint turn, and `moveFolder` again.
+ */
+export async function precheckMove(from: string, to: string, d: Pick<MoveDeps, "check" | "journal" | "ops">): Promise<Checked> {
+  const ops: MoveOps = { ...realOps, ...d.ops };
+  const source = path.resolve(from);
+  const target = path.resolve(to);
+  if (isInside(target, source) || isInside(source, target)) throw new MoveFailed("inside");
+  // An earlier move cut short is settled at the next start; until then nothing moves.
+  if (await exists(d.journal)) throw new MoveFailed("failed");
+  // The folder itself a link: moving it would move what it points to and leave the link.
+  const stat = await fs.lstat(source).catch(() => null);
+  if (!stat?.isDirectory()) throw new MoveFailed("failed");
+  const [realSource, realTarget] = await Promise.all([realOf(source), realOf(target)]);
+  if (isInside(realTarget, realSource) || isInside(realSource, realTarget)) throw new MoveFailed("inside");
+  if (await exists(target)) throw new MoveFailed("exists");
+  if (await d.check(target)) throw new MoveFailed("unsuitable");
+  const before = await listing(source).catch((err: unknown) => {
+    throw new MoveFailed("failed", err);
+  });
+  const need = [...before.values()].reduce((n, item) => n + item.size, 0);
+  const free = await ops.freeBytes(await nearestExisting(path.dirname(target)));
+  if (free !== null && free < need + headroom(need)) throw new MoveFailed("no-space");
+  return { source, target, before };
+}
+
+/**
+ * Moves the person's folder to `to` with its history (spec 3d §2): refuse; copy into a temporary place next
+ * to `to` and verify it there; rename it to `to`; save the config; move the history; put the old folder in
+ * the Trash. A failure before the history has moved undoes what was done (removing only what this move
+ * made), so `from` stays as it was and stays the app's folder. Each step is written to the journal first, so
+ * a quit or crash on the way is finished or undone at the next start (`recoverMove`). The old folder is kept
+ * when anything in it changed after the copy, or when it can't go to the Trash.
+ * The caller refuses it while a turn or a restore runs and holds both off meanwhile.
+ */
+export async function moveFolder(from: string, to: string, d: MoveDeps): Promise<MoveDone> {
+  const ops: MoveOps = { ...realOps, ...d.ops };
+  const now = d.now ?? Date.now;
+  const { source, target, before } = await precheckMove(from, to, d);
+  // The folders whose histories follow: each profile's, or the folder itself (D0).
+  let rels: string[];
+  try {
+    rels = d.subfolders ? (await d.subfolders()).filter((rel) => isProfileId(rel)) : [""];
+  } catch (err) {
+    throw new MoveFailed("failed", err);
+  }
+  // Each base's plugin state key, taken while the old folder is still there (its real path).
+  const stateKeys = d.pluginStateRoot ? await Promise.all(rels.map((rel) => fs.realpath(path.join(source, rel)).then(d.pluginStateKey, () => null))) : [];
+  const temp = `${target}${TEMP_MARK}${randomBytes(6).toString("hex")}`;
+  const copy = copyIn(temp, target);
+  // With profiles the journal names every history from the start, so a crash before "config-saved" (after the config
+  // named the copy) still moves them all at the next start. D0: the journal is as before.
+  const journal: MoveJournal = { from: source, to: target, temp, stage: "copying", ...(d.subfolders ? { histories: rels.map((rel) => ({ rel })) } : {}) };
+  const step = async (stage: MoveStage, extra: Partial<MoveJournal> = {}) => writeJournal(d.journal, Object.assign(journal, { stage }, extra));
+
+  try {
+    await step("copying");
+  } catch (err) {
+    throw new MoveFailed("failed", err);
+  }
+
+  // The parent folders this move creates, deepest first: removed again (when empty) if it fails.
+  const created: string[] = [];
+  const removeParents = async () => {
+    for (const dir of created) await fs.rmdir(dir).catch(() => undefined);
+  };
+  const removeTemp = () => ops.rm(temp, { recursive: true, force: true }).catch((err: unknown) => console.error("Could not remove the temporary copy", err));
+  /** Undoes a failure before the copy is in place: only the temporary copy and the parents are ours. */
+  const abandon = async (err: MoveFailed): Promise<never> => {
+    await removeTemp();
+    await removeParents();
+    await clearJournal(d.journal);
+    throw err;
+  };
+
+  // 2. Copy into a temporary place made here (never an existing one), keeping timestamps; links stay links.
+  try {
+    const parent = path.dirname(target);
+    const first = await ops.mkdir(parent, { recursive: true });
+    if (first) for (let dir = parent; ; dir = path.dirname(dir)) {
+      created.push(dir);
+      if (dir === first || path.dirname(dir) === dir) break;
+    }
+    await ops.mkdir(temp);
+  } catch (err) {
+    // The temporary place exists already: not ours, so it is left alone.
+    await removeParents();
+    await clearJournal(d.journal);
+    throw new MoveFailed(failureOf(err) === "exists" ? "failed" : failureOf(err), err);
+  }
+  try {
+    await ops.cp(source, copy, { recursive: true, preserveTimestamps: true, errorOnExist: true, force: false, verbatimSymlinks: true });
+  } catch (err) {
+    // Inside the temporary copy a clash is two names the disk takes as one (case, NFC/NFD), not a place that exists.
+    const reason = failureOf(err);
+    return abandon(new MoveFailed(reason === "exists" ? "failed" : reason, err));
+  }
+
+  // 3. Verify in the temporary place; then the notes stop naming the old place.
+  try {
+    if (!(await sameContents(source, copy, await d.tracked(), ops.hash))) return await abandon(new MoveFailed("mismatch"));
+    for (const rel of rels) await relativizeNoteFiles(path.join(copy, rel), path.join(source, rel));
+  } catch (err) {
+    if (err instanceof MoveFailed) throw err;
+    return abandon(new MoveFailed("failed", err));
+  }
+
+  // The copy goes in place, unless something else took the place meanwhile.
+  if (await exists(target)) return abandon(new MoveFailed("exists"));
+  try {
+    await step("renaming");
+    await ops.rename(copy, target);
+    await step("copied");
+    await fs.rmdir(temp).catch((err: unknown) => console.error("Could not remove the temporary place", err));
+  } catch (err) {
+    // Either the rename didn't happen (the temporary copy is still there) or the copy is at `target`.
+    if (!(await exists(copy)) && (await exists(target))) await ops.rm(target, { recursive: true, force: true }).catch(() => undefined);
+    return abandon(new MoveFailed(failureOf(err) === "exists" ? "failed" : failureOf(err), err));
+  }
+
+  const removeCopy = async () => {
+    await ops.rm(target, { recursive: true, force: true }).catch((err: unknown) => console.error("Could not remove the copy", err));
+    await removeParents();
+    await clearJournal(d.journal);
+  };
+
+  // 4. The app's folder.
+  try {
+    await d.saveFolder(target);
+  } catch (err) {
+    await removeCopy();
+    throw new MoveFailed("failed", err);
+  }
+
+  // 5. Each history follows its folder (the folder's own, or one per profile); a history a new place already had is set
+  // aside. A failure puts every one of them back (profiles spec §4).
+  const histories = rels.map((rel) => ({
+    rel,
+    from: d.historyDir(path.join(source, rel)),
+    to: d.historyDir(path.join(target, rel)),
+    setAside: null as string | null,
+    has: false,
+    renamed: false,
+  }));
+  try {
+    for (const h of histories) {
+      h.has = await exists(h.from);
+      if (await exists(h.to)) h.setAside = `${h.to}.replaced-${now()}`;
+    }
+    // D0: without profiles the journal is written as before, with one `setAside`.
+    const recorded = d.subfolders
+      ? { histories: histories.map((h) => ({ rel: h.rel, ...(h.setAside ? { setAside: h.setAside } : {}) })) }
+      : histories[0].setAside
+        ? { setAside: histories[0].setAside }
+        : {};
+    await step("config-saved", recorded);
+    for (const h of histories) {
+      if (h.setAside) await ops.rename(h.to, h.setAside);
+      if (h.has) {
+        await ops.rename(h.from, h.to);
+        h.renamed = true;
+      }
+    }
+    await step("history-moved");
+  } catch (err) {
+    const restored = await d.saveFolder(source).then(
+      () => true,
+      (e: unknown) => {
+        console.error("Could not put the folder back in the config", e);
+        return false;
+      },
+    );
+    if (restored) {
+      for (const h of histories) {
+        // A history that moved but the journal couldn't say so goes back first, so it isn't left under the copy.
+        if (h.renamed && !(await exists(h.from))) {
+          await ops.rename(h.to, h.from).catch((e: unknown) => console.error("Could not put the history back", e));
+        }
+        if (h.setAside && (await exists(h.setAside)) && !(await exists(h.to))) {
+          await ops.rename(h.setAside, h.to).catch((e: unknown) => console.error("Could not put the old history back", e));
+        }
+      }
+      await removeCopy();
+      throw new MoveFailed("failed", err);
+    }
+    // The config still names the copy: it stays the folder and the old one is kept. The journal stays, so the next
+    // start moves the histories after it (those that didn't get there already).
+    // D0: one history, moved or not (as before). Profiles: every history that existed has moved.
+    const moved = d.subfolders ? histories.every((h) => h.renamed || !h.has) : histories[0].renamed;
+    if (moved) {
+      console.error("The move couldn't be recorded; the folder and its history are at the new place", err);
+      return { oldRemoved: false, historyMoved: true };
+    }
+    console.error("The folder moved without its history; the next start moves it", err);
+    return { oldRemoved: false, historyMoved: false };
+  }
+  await pruneReplaced(path.dirname(d.historyDir(target)), now());
+  if (d.pluginStateRoot) await carryPluginState(d.pluginStateRoot, rels, stateKeys, target, ops, d.pluginStateKey);
+
+  // 6. The old folder goes to the Trash, only if nothing in it changed since the copy. The move is done either way.
+  try {
+    if (!unchanged(before, await listing(source))) {
+      console.error("The old folder changed after the copy; it is kept");
+      return { oldRemoved: false, historyMoved: true };
+    }
+    await ops.trash(source);
+    return { oldRemoved: true, historyMoved: true };
+  } catch (err) {
+    console.error("Could not put the old folder in the Trash", err);
+    return { oldRemoved: false, historyMoved: true };
+  } finally {
+    await clearJournal(d.journal);
+  }
+}
+
+/**
+ * After the move: each base's plugin state folder is renamed to the new base's key, so approvals survive it. A state
+ * folder the new place already has is kept (the old one stays, and is logged). Never fails the move.
+ */
+async function carryPluginState(root: string, rels: string[], oldKeys: (string | null)[], target: string, ops: MoveOps, pluginStateKey: MoveDeps["pluginStateKey"]): Promise<void> {
+  for (const [i, rel] of rels.entries()) {
+    const oldKey = oldKeys[i];
+    try {
+      if (!oldKey || !(await exists(path.join(root, oldKey)))) continue;
+      const newKey = pluginStateKey(await fs.realpath(path.join(target, rel)));
+      if (newKey === oldKey) continue;
+      if (await exists(path.join(root, newKey))) {
+        console.error("The new place has plugin state already; it is kept, and the old one stays", path.join(root, oldKey));
+        continue;
+      }
+      await ops.rename(path.join(root, oldKey), path.join(root, newKey));
+    } catch (err) {
+      console.error("Could not carry the plugin state to the new place", err);
+    }
+  }
+}

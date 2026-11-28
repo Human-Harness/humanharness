@@ -8,6 +8,8 @@ import { documentsRegistry } from "../../../ui/test/documents-mod";
 import { usageRegistry } from "../../../ui/test/usage-mod";
 import { contextPanelRegistry } from "../../../ui/test/context-panel-mod";
 import { searchRegistry } from "../../../ui/test/search-mod";
+import { languageRegistry } from "../../../ui/test/language-mod";
+import { moveFolderRegistry } from "../../../ui/test/move-folder-mod";
 
 // The tests here render HarnessApp, which draws Home from the layout's `home/home` block: their renders go inside a
 // ModBlocksProvider whose registry holds the block, registered as the shell's renderer entry does (minimal-core 0b1).
@@ -18,6 +20,8 @@ usageRegistry(registry);
 contextPanelRegistry(registry);
 searchRegistry(registry);
 documentsRegistry(registry);
+languageRegistry(registry);
+moveFolderRegistry(registry);
 
 const withHome = ({ children }: { children: ReactNode }) => createElement(ModBlocksProvider, { registry, children });
 

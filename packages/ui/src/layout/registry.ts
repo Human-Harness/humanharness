@@ -1,5 +1,5 @@
 import { type ComponentType, type ReactNode, createContext, createElement, useContext, useSyncExternalStore } from "react";
-import type { ActionOption, AppState, HarnessClient, HistoryFileChange, UsageSummary } from "../client";
+import type { ActionOption, AppState, HarnessClient, HistoryFileChange, SetupStepResult, SetupStepView, TaskView, UsageSummary } from "../client";
 import type { IconName } from "../guide/icons";
 import type { AppValue } from "./app";
 
@@ -47,6 +47,45 @@ export type RowProps = SettingsAppProps & Partial<Pick<ModelsRowProps, "taskRow"
 /** A mod's row, besides its component: `shown` says whether it has something to draw (default: always). */
 export interface RowOptions {
   shown?(props: RowProps): boolean;
+}
+/**
+ * The core-only places a core mod's `place` draws in (mods step 5), each where the core's own piece is today:
+ * Settings › General's first row (a row: it always draws), the folder row's actions after Reveal, under that row, and
+ * a notice between Profiles and About; Home's offer between the one-step-missing callout and Start, and a notice after
+ * Pick up. `general.folderBelow` keeps room under the row for what is there: take the part away (its disposer) while
+ * it has nothing to show.
+ */
+export type CorePlace = "general.first" | "general.folderAction" | "general.folderBelow" | "general.notice" | "home.offer" | "home.notice" | "setup.folderIntro" | "app.always";
+/** What a core-only place's part gets: the app's client and state, and the way to say the state changed. */
+export interface CorePlaceProps extends SettingsAppProps {
+  onChange(state: AppState): void;
+  /** `home.offer` only: Home is ready (set up, the engine connected, Start offered). */
+  ready?: boolean;
+  /** `home.offer` only: puts focus on Start. */
+  focusStart?(): void;
+  /** `app.always` only: the harness's English strings. */
+  harnessStrings?: Record<string, unknown>;
+}
+/** What a setup step kind's body gets: the app, its step, and the harness's block components for a chat. */
+export interface SetupStepKindProps {
+  client: HarnessClient;
+  state: AppState;
+  step: SetupStepView;
+  /**
+   * The chat's block components (`Message`'s own `BlockProps`), for the body to hand on as they are. Untyped here:
+   * naming that type would put the whole chat in hh.d.ts, which declares this file.
+   */
+  blocks: Record<string, ComponentType<any>>;
+  stateBlocks: string[];
+}
+/**
+ * A core mod's setup step kind on the setup screen (mods step 5): the step's `Body` under its head, and its Next.
+ * `busy` says Next waits; `next` is what Next does, and an ok answer moves the setup on. Both get the open tasks.
+ */
+export interface SetupStepKind {
+  Body: ComponentType<SetupStepKindProps>;
+  busy(o: { step: SetupStepView; tasks: TaskView | null }): boolean;
+  next(o: { step: SetupStepView; client: HarnessClient; tasks: TaskView | null }): Promise<SetupStepResult>;
 }
 /** Where a mod's `row` goes: Settings › Models' task rows, or Settings › Usage's lines apart from the tasks. */
 export type RowPlace = "models" | "usage";
@@ -153,6 +192,14 @@ export interface Slots {
   openPanel: { mod: string; Component: ComponentType<PanelProps>; props: unknown; close(): void };
   /** Holds the task view quiet while it is there. */
   quiet: { mod: string; end(): void };
+  /** A core mod's part in one of the core-only places; `key` tells two of one mod apart. */
+  place: { mod: string; key: string; place: CorePlace; Component: ComponentType<CorePlaceProps> };
+  /** Core only: what draws a setup step of `kind`; the first one counts. */
+  setupStep: { mod: string; kind: string } & SetupStepKind;
+  /** Core only: while one is there, the folder is busy (Home's profile switcher is off). */
+  folderBusy: { mod: string };
+  /** Core only: the app's generated texts, awaited before its first words; the first one counts. */
+  bootStrings: { mod: string; strings(language: string, english: Record<string, unknown>, client: HarnessClient): Promise<Record<string, string>> };
 }
 export type SlotKind = keyof Slots;
 
@@ -173,7 +220,7 @@ export interface BlockRegistry {
 
 export function createBlockRegistry(): BlockRegistry {
   const blocks = new Map<string, BlockComponent>();
-  const slots: { [K in SlotKind]: Slots[K][] } = { settingsTab: [], row: [], taskBar: [], taskOverlay: [], composer: [], taskPage: [], opener: [], openPanel: [], quiet: [] };
+  const slots: { [K in SlotKind]: Slots[K][] } = { settingsTab: [], row: [], taskBar: [], taskOverlay: [], composer: [], taskPage: [], opener: [], openPanel: [], quiet: [], place: [], folderBusy: [], bootStrings: [], setupStep: [] };
   const listeners = new Set<() => void>();
   let version = 0;
   const key = (modId: string, name: string) => `${modId}/${name}`;

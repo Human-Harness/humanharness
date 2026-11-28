@@ -114,7 +114,7 @@ export function settingsIpc(d: SettingsIpcDeps) {
         // Set up now, or another folder: the plugins follow the base, even when something above threw after the save.
         if (d.pluginsCtl() && (await currentBase().catch(() => null)) !== baseBefore) await rebasePlugins();
       }
-      // Set up now (or in a new folder): its setup.json is on file before the window can start a task (the interview's).
+      // Set up now (or in a new folder): its setup.json is on file before the window can start a task (a setup step's).
       await recordSetup(d.setupCtl(), async () => (await validConfig()) !== null);
       // Set up for the first time in this process: the jobs' start runs (Decision 7). Without jobs, nothing.
       void jobsReady().catch((err: unknown) => console.error("Could not start the jobs", err));

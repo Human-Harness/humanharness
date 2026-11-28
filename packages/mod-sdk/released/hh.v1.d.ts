@@ -451,55 +451,6 @@ declare module "@humanharness/mod-sdk/_internal/src/types" {
   export {};
 }
 
-declare module "@humanharness/ui/_internal/src/BackupNotice" {
-  import { type ReactNode, type RefObject } from "react";
-  import type { AppState, HarnessClient, MoveError } from "@humanharness/ui/_internal/src/client";
-  /** The notice shows when the folder is only on this computer and the person hasn't said they keep a copy. */
-  export function needsBackupNotice(state: AppState): boolean;
-  /** Why a move didn't happen: what the main process said, or the place picker didn't open ("pick"). */
-  export type MoveProblem = MoveError | "pick";
-  /**
-   * Moving the folder (spec 3d §2), kept by the app (HarnessApp) so a move in progress, its failure and how it
-   * ended survive a change of view: closing Settings, another tab, Home.
-   */
-  export interface FolderMove {
-      moving: boolean;
-      error: MoveProblem | null;
-      /** The last move that worked: where the folder is now, and what stayed behind. */
-      moved: {
-          folder: string;
-          leftBehind?: string;
-          historyLeftBehind: boolean;
-      } | null;
-      /** Counts failed moves: focus goes back once the buttons are enabled again. */
-      failures: number;
-      /** The control that started the last move. */
-      trigger: RefObject<HTMLElement | null>;
-      move(to: string): Promise<void>;
-      /** The person picks the place; the folder goes inside it with its own name (the main process checks the place). */
-      chooseAnother(folder: string): Promise<void>;
-  }
-  export function useFolderMove(client: HarnessClient, onChange: (s: AppState) => void): FolderMove;
-  /** The places the folder can move to: each synced place (but one it is anywhere inside) and "Choose another place…". */
-  export function MovePlaces({ state, move, children }: {
-      state: AppState;
-      move: FolderMove;
-      children?: ReactNode;
-  }): import("react").JSX.Element | null;
-  /**
-   * The quiet backup notice (spec 3d §2): move the folder to a synced place or another place the person picks,
-   * or say there is already a copy. Its status line is always there (screen readers hear it change): a move
-   * running, where the folder is now and what stayed behind. Each failed move shows its own message; the
-   * folder stays where it was. `move` is the app's (HarnessApp); without it the notice keeps its own.
-   */
-  export function BackupNotice({ client, state, onChange, move: shared }: {
-      client: HarnessClient;
-      state: AppState;
-      onChange: (s: AppState) => void;
-      move?: FolderMove;
-  }): import("react").JSX.Element | null;
-}
-
 declare module "@humanharness/ui/_internal/src/client" {
   import type { AnswerPart, ChatEntry, EngineStatus, HarnessClient, LayoutView } from "@humanharness/protocol";
   export * from "@humanharness/protocol";
@@ -989,38 +940,8 @@ declare module "@humanharness/ui/_internal/src/guide/settings" {
   }): import("react").JSX.Element;
 }
 
-declare module "@humanharness/ui/_internal/src/language-control" {
-  import type { i18n as I18n } from "i18next";
-  import type { Language } from "@humanharness/harness-sdk/language";
-  import type { GeneratedStrings, HarnessClient, LanguageState } from "@humanharness/ui/_internal/src/client";
-  export interface LanguageControl {
-      /** The last state asked for or pushed; null until `load()` or a push (and always without `client.language`, D0). */
-      view: LanguageState | null;
-      /** Asks main for the state. Only the Language row, the picker and the offer card call it: asking runs an engine check. */
-      load(): void;
-      choose(tag: Language): Promise<"switched" | "needs-translation" | "failed">;
-      /** Starts a run; false when nothing started (including a cancel while it was preparing). */
-      translate(tag: Language): Promise<boolean>;
-      cancel(): void;
-  }
-  /**
-   * Puts `strings` under `tag` in i18next, replacing what it had there, and shows it (English: just switches back).
-   * A non-English set with nothing left after the checks (empty, legal-only) changes nothing and answers false:
-   * switching would turn dates and numbers while every text stays English.
-   */
-  export function applyLanguage(i18n: I18n, tag: Language, strings: GeneratedStrings): Promise<boolean>;
-  /**
-   * Language on demand in the window (spec §3–§6): the state, choosing, translating, and the live switch at a
-   * run's end. It asks main for nothing by itself: the state comes from `load()` or a push. Each switch drops
-   * the answers of the switches before it, so a late answer never puts back a language the person left.
-   */
-  export function useLanguage(client: HarnessClient, i18n: I18n | null, harness: Record<string, unknown>, onSwitched: (tag: Language) => void): LanguageControl;
-}
-
 declare module "@humanharness/ui/_internal/src/layout/app" {
-  import type { FolderMove } from "@humanharness/ui/_internal/src/BackupNotice";
   import type { AppState, ChatSearchContext, EngineStatus, HarnessClient, LimitWindow, SetupStepsState } from "@humanharness/ui/_internal/src/client";
-  import type { LanguageControl } from "@humanharness/ui/_internal/src/language-control";
   import type { SearchIntent } from "@humanharness/ui/_internal/src/search/intent";
   /**
    * What a core mod's block gets as `app` (minimal-core step 0b1): what Home needs today. Internal to the core mods;
@@ -1034,8 +955,6 @@ declare module "@humanharness/ui/_internal/src/layout/app" {
       checkFailed: boolean;
       limits: LimitWindow[] | null;
       steps: SetupStepsState | null;
-      move: FolderMove;
-      language: LanguageControl | undefined;
       /** The scope open in the window, or null. */
       openScope: string | null;
       /** The chat's state, read when asked; null when no chat is on screen. */
@@ -1061,7 +980,7 @@ declare module "@humanharness/ui/_internal/src/layout/app" {
 
 declare module "@humanharness/ui/_internal/src/layout/registry" {
   import { type ComponentType, type ReactNode } from "react";
-  import type { ActionOption, AppState, HarnessClient, HistoryFileChange, UsageSummary } from "@humanharness/ui/_internal/src/client";
+  import type { ActionOption, AppState, HarnessClient, HistoryFileChange, SetupStepResult, SetupStepView, TaskView, UsageSummary } from "@humanharness/ui/_internal/src/client";
   import type { IconName } from "@humanharness/ui/_internal/src/guide/icons";
   import type { AppValue } from "@humanharness/ui/_internal/src/layout/app";
   /** What a mod's block gets: the `props` the layout gives it and the app (minimal-core spec §5.2). */
@@ -1107,6 +1026,52 @@ declare module "@humanharness/ui/_internal/src/layout/registry" {
   /** A mod's row, besides its component: `shown` says whether it has something to draw (default: always). */
   export interface RowOptions {
       shown?(props: RowProps): boolean;
+  }
+  /**
+   * The core-only places a core mod's `place` draws in (mods step 5), each where the core's own piece is today:
+   * Settings › General's first row (a row: it always draws), the folder row's actions after Reveal, under that row, and
+   * a notice between Profiles and About; Home's offer between the one-step-missing callout and Start, and a notice after
+   * Pick up. `general.folderBelow` keeps room under the row for what is there: take the part away (its disposer) while
+   * it has nothing to show.
+   */
+  export type CorePlace = "general.first" | "general.folderAction" | "general.folderBelow" | "general.notice" | "home.offer" | "home.notice" | "setup.folderIntro" | "app.always";
+  /** What a core-only place's part gets: the app's client and state, and the way to say the state changed. */
+  export interface CorePlaceProps extends SettingsAppProps {
+      onChange(state: AppState): void;
+      /** `home.offer` only: Home is ready (set up, the engine connected, Start offered). */
+      ready?: boolean;
+      /** `home.offer` only: puts focus on Start. */
+      focusStart?(): void;
+      /** `app.always` only: the harness's English strings. */
+      harnessStrings?: Record<string, unknown>;
+  }
+  /** What a setup step kind's body gets: the app, its step, and the harness's block components for a chat. */
+  export interface SetupStepKindProps {
+      client: HarnessClient;
+      state: AppState;
+      step: SetupStepView;
+      /**
+       * The chat's block components (`Message`'s own `BlockProps`), for the body to hand on as they are. Untyped here:
+       * naming that type would put the whole chat in hh.d.ts, which declares this file.
+       */
+      blocks: Record<string, ComponentType<any>>;
+      stateBlocks: string[];
+  }
+  /**
+   * A core mod's setup step kind on the setup screen (mods step 5): the step's `Body` under its head, and its Next.
+   * `busy` says Next waits; `next` is what Next does, and an ok answer moves the setup on. Both get the open tasks.
+   */
+  export interface SetupStepKind {
+      Body: ComponentType<SetupStepKindProps>;
+      busy(o: {
+          step: SetupStepView;
+          tasks: TaskView | null;
+      }): boolean;
+      next(o: {
+          step: SetupStepView;
+          client: HarnessClient;
+          tasks: TaskView | null;
+      }): Promise<SetupStepResult>;
   }
   /** Where a mod's `row` goes: Settings › Models' task rows, or Settings › Usage's lines apart from the tasks. */
   export type RowPlace = "models" | "usage";
@@ -1257,12 +1222,31 @@ declare module "@humanharness/ui/_internal/src/layout/registry" {
           mod: string;
           end(): void;
       };
+      /** A core mod's part in one of the core-only places; `key` tells two of one mod apart. */
+      place: {
+          mod: string;
+          key: string;
+          place: CorePlace;
+          Component: ComponentType<CorePlaceProps>;
+      };
+      /** Core only: what draws a setup step of `kind`; the first one counts. */
+      setupStep: {
+          mod: string;
+          kind: string;
+      } & SetupStepKind;
+      /** Core only: while one is there, the folder is busy (Home's profile switcher is off). */
+      folderBusy: {
+          mod: string;
+      };
+      /** Core only: the app's generated texts, awaited before its first words; the first one counts. */
+      bootStrings: {
+          mod: string;
+          strings(language: string, english: Record<string, unknown>, client: HarnessClient): Promise<Record<string, string>>;
+      };
   }
   export type SlotKind = keyof Slots;
   /** The blocks mods registered, by mod id and block name, and the parts they put in the core's slots. */
   export interface BlockRegistry {
-      /** With no `opener` registered, the chat opens files itself (its own reader). */
-      readonly coreOpener: boolean;
       /** Registers `Component` as `modId`'s block `name`; the disposer takes it away again (only if it is still that one). */
       register(modId: string, name: string, Component: BlockComponent): () => void;
       get(modId: string, name: string): BlockComponent | undefined;
@@ -1275,9 +1259,7 @@ declare module "@humanharness/ui/_internal/src/layout/registry" {
       /** A number that changes on each change (for `useSyncExternalStore`). */
       version(): number;
   }
-  export function createBlockRegistry({ coreOpener }?: {
-      coreOpener?: boolean;
-  }): BlockRegistry;
+  export function createBlockRegistry(): BlockRegistry;
   /** The app's own registry: the one the screen uses unless a `ModBlocksProvider` gives another. */
   export const appRegistry: BlockRegistry;
   /** Registers a block in the app's registry; returns the disposer. */

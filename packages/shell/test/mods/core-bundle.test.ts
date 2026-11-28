@@ -77,11 +77,24 @@ describe("the documents mod in the built app", () => {
   }, 60000);
 });
 
+describe.each(["language", "move-folder"])("the %s mod in the built app", (mod) => {
+  it("builds, and every npm package its main imports is one of the app's dependencies", async () => {
+    const repo = path.resolve(__dirname, "../../..");
+    await buildCoreMods(path.join(repo, "mods"), tmp, [mod]);
+    const built = await fs.readFile(path.join(tmp, mod, "main.js"), "utf8");
+    const specs = [...built.matchAll(/^(?:import|export)\s[^;]*?from\s*"([^"]+)";|^import\s*"([^"]+)";/gm)].map((m) => m[1] ?? m[2]!);
+    const outside = [...new Set(specs.filter((s) => !s.startsWith("node:") && !builtinModules.includes(s) && !s.startsWith(".")))].sort();
+    const app = JSON.parse(await fs.readFile(path.join(repo, "shell/package.json"), "utf8")) as { dependencies: Record<string, string> };
+    const name = (s: string) => s.split("/").slice(0, s.startsWith("@") ? 2 : 1).join("/");
+    expect(outside.filter((s) => !(name(s) in app.dependencies))).toEqual([]);
+  }, 60000);
+});
+
 describe("the core does not import a core mod", () => {
   const repo = path.resolve(import.meta.dirname, "../../..");
   const PACKAGES = ["shell", "protocol", "runtime", "workspace", "harness-sdk", "ui"];
   /** The one exception: the window draws Home from its static ui import (minimal-core 0b1). */
-  const ALLOWED = new Set(["shell/src/renderer/main.tsx → @humanharness/mod-home", "shell/src/renderer/main.tsx → @humanharness/mod-history-view", "shell/src/renderer/main.tsx → @humanharness/mod-sidekick", "shell/src/renderer/main.tsx → @humanharness/mod-usage", "shell/src/renderer/main.tsx → @humanharness/mod-context-panel", "shell/src/renderer/main.tsx → @humanharness/mod-search", "shell/src/renderer/main.tsx → @humanharness/mod-documents"]);
+  const ALLOWED = new Set(["shell/src/renderer/main.tsx → @humanharness/mod-home", "shell/src/renderer/main.tsx → @humanharness/mod-history-view", "shell/src/renderer/main.tsx → @humanharness/mod-sidekick", "shell/src/renderer/main.tsx → @humanharness/mod-usage", "shell/src/renderer/main.tsx → @humanharness/mod-context-panel", "shell/src/renderer/main.tsx → @humanharness/mod-search", "shell/src/renderer/main.tsx → @humanharness/mod-documents", "shell/src/renderer/main.tsx → @humanharness/mod-language", "shell/src/renderer/main.tsx → @humanharness/mod-setup-interview", "shell/src/renderer/main.tsx → @humanharness/mod-move-folder"]);
   const IMPORT = /(?:from\s+|import\s*\(\s*|import\s+|require\s*\(\s*)["'](@humanharness\/mod-[a-z0-9-]+)/g;
 
   async function sources(dir: string): Promise<string[]> {

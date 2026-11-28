@@ -107,7 +107,7 @@ export async function configProblem(c: AppConfig, ctx: ValidationContext): Promi
   if (c.engineId !== undefined && (typeof c.engineId !== "string" || !ctx.engineIds.includes(c.engineId))) {
     return "engine-unavailable";
   }
-  // Any language: saved in canonical form so the translation cache (plan 5b) has one name per language.
+  // Any language: saved in canonical form so the language mod's cache (plan 5b) has one name per language.
   if (c.language !== undefined && (typeof c.language !== "string" || canonicalLanguage(c.language) !== c.language)) {
     return "language-unavailable";
   }

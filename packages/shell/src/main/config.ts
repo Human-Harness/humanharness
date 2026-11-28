@@ -127,7 +127,7 @@ export class ConfigStore {
   }
 
   /**
-   * Moving the folder (moveFolder) is the one way the fixed folder changes; queued with the other saves.
+   * A folder move is the one way the fixed folder changes; queued with the other saves.
    * It stores `folder` as given: callers must validate it first (checkFolder).
    */
   replaceFolder(folder: string): Promise<AppConfig> {

@@ -23,3 +23,4 @@ export * from "./file-timeline";
 export * from "./file-index";
 export * from "./diff-view";
 export * from "./folder-files";
+export * from "./move-journal";

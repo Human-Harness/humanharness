@@ -41,7 +41,6 @@ import type {
   HistoryItem,
   HistoryTaskView,
   LanguageChoose,
-  LanguageClient,
   LanguageStart,
   LanguageState,
   MaterialAddResult,
@@ -102,6 +101,8 @@ import type {
   TimelineEntry,
   UsageSummary,
 } from "../src/client";
+import type { LanguageApi } from "../../mods/language/src/api";
+import type { MoveApi } from "../../mods/move-folder/src/api";
 // prettier-ignore
 import type { SidekickApproveCheck, SidekickDraftDef, SidekickImportInput, SidekickImportResult, SidekickInScope, SidekickInfo, SidekickOriginal, SidekickPlaceAnswer, SidekickPreset, SidekickLearned, SidekickOutcome, SidekickReview, SidekickSetResult, SidekickSettingsPatch, SidekickState, SidekickView } from "../../mods/sidekick/src/types";
 import { type Mock, vi } from "vitest";
@@ -234,10 +235,17 @@ export class FakeClient implements HarnessClient {
   testResult: TestResult & { error?: EngineError } = { ok: true };
   usage: UsageSummary = { limits: null, estimates: {}, tokens: {} };
   revealed = 0;
-  /** Places moveFolder was asked to move to. */
+  /** Places the move-folder mod's main was asked to move to. */
   moved: string[] = [];
-  /** What moveFolder answers; default: success with the current state. */
+  /** What a move answers; default: success with the current state. */
   moveResult: MoveResult | null = null;
+  /** The move-folder mod's main; `./move-folder-mod` answers the mod's call with it. */
+  folderMove: MoveApi = {
+    move: async (to) => {
+      this.moved.push(to);
+      return this.moveResult ?? { ok: true, state: this.state };
+    },
+  };
   private taskView: TaskView = { current: null, actions: {}, notes: [] };
   /** What `tasks.list` answers (parallel spec §9.1); `tasks.set` changes it. */
   tasksState: TasksState = { tasks: [], caps: { tasks: 1, jobs: 1 } };
@@ -571,10 +579,6 @@ export class FakeClient implements HarnessClient {
   }
   async revealFolder() {
     this.revealed++;
-  }
-  async moveFolder(to: string) {
-    this.moved.push(to);
-    return this.moveResult ?? { ok: true as const, state: this.state };
   }
   emitTasks(view: TaskView) {
     this.taskView = view;
@@ -1712,7 +1716,7 @@ export class FakeClient implements HarnessClient {
     },
   };
 
-  /** client.language (plan 5b): what state() answers, calls made, and listeners. Every answer is data. */
+  /** The language mod's calls as its ui sees them (`languageApi`): state()'s answer, calls made, listeners. */
   languageState: LanguageState = { language: "en", cached: [], missing: 0, canTranslate: true, engineName: "Claude Code", run: null };
   languageStrings: Record<string, GeneratedStrings> = {};
   languageCalls: { op: string; args: unknown[] }[] = [];
@@ -1725,7 +1729,7 @@ export class FakeClient implements HarnessClient {
     this.languageState = { ...this.languageState, ...s };
     for (const l of this.languageListeners) l(this.languageState);
   }
-  language: LanguageClient = {
+  language: LanguageApi = {
     state: async (harness) => {
       this.languageCalls.push({ op: "state", args: [harness] });
       const answer = this.languageState;

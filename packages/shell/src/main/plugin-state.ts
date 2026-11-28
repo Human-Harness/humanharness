@@ -166,7 +166,7 @@ function cleanError(raw: unknown): PluginErrorLine | null {
 /** The folder in the app's per-harness folder that holds each base's run state (`<appDir>/plugin-state/<key>/`). */
 export const PLUGIN_STATE_DIR = "plugin-state";
 
-/** A base's run-state folder name: the SHA-256 of its real path, 32 hex chars (moving the folder carries it, move-folder). */
+/** A base's run-state folder name: the SHA-256 of its real path, 32 hex chars (a folder move carries it). */
 export const pluginStateKey = (realBase: string): string => createHash("sha256").update(realBase).digest("hex").slice(0, 32);
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);

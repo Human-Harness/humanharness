@@ -1,4 +1,4 @@
-import { APP_SCOPE, MAIN_SCOPE, flushFileIndexes, noteSlug, notesPrefix, readNotes, tasksFile, writeNote } from "@humanharness/workspace";
+import { APP_SCOPE, MAIN_SCOPE, flushFileIndexes, moveJournal, noteSlug, notesPrefix, readNotes, recoverMove, tasksFile, writeNote } from "@humanharness/workspace";
 import { BrowserWindow, Notification, app, dialog, ipcMain, nativeImage, nativeTheme, powerMonitor, protocol, session, shell, type WebContents } from "electron";
 import { CORE_MODS } from "./mods/core-mods";
 import type { CoreAppParts } from "./mods/core-app";
@@ -30,7 +30,6 @@ import { buildBoardHost } from "./board-host-wiring";
 import { buildJobsHost, buildSingleJobs } from "./jobs/jobs-wiring";
 import { buildMaterial, buildMaterialJobs } from "./material-wiring";
 import { buildTaskAttention, keepNotification } from "./task-attention";
-import { buildTranslation } from "./translation";
 import { cleanModels, pinnedBudget } from "./models";
 import { createToolsHost, slotTaskOf } from "./tools/tools-host";
 import defaultLayoutJson from "./mods/default-layout.json";
@@ -40,11 +39,12 @@ import { engineCommand, loginShellPath, resolveBinary } from "./engine-command";
 import { promises as fs } from "node:fs";
 import { getEngine } from "@humanharness/engines";
 import { harnessLayer, writeLayers } from "./mods/home-folder";
+import { folderExclusive } from "./folder-exclusive";
+import { folderTools } from "./folder-tools";
 import { hostMode } from "./board-host";
 import { isPublicHost } from "./material-fetch";
 import { jobOriginKnown } from "./jobs/jobs-host";
 import { manualFiles } from "./mods/manual";
-import { moveJournal, recoverMove } from "./move-folder";
 import os from "node:os";
 import path from "node:path";
 import { registerConnectionsIpc } from "./secrets/connections-ipc";
@@ -53,6 +53,7 @@ import { runFile } from "./plugin-exec";
 import { runningPlugins } from "./plugin-running";
 import { safeAtStart } from "./mods/safe";
 import { saveAppChange } from "./app-change";
+import { coreServices } from "./mods/core-services";
 import { shownLayout } from "./mods/layout";
 import { startControl } from "./mods/control";
 import { stopSetupProcess } from "./setup-runner";
@@ -95,8 +96,51 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
     if (!d.historyRestores) throw new Error("The app's IPC is not registered yet");
     return d.historyRestores;
   };
+  // Built per run, from the app as it is then.
+  const exclusive = () =>
+    folderExclusive({
+      tools: (c) =>
+        folderTools(
+          {
+            config: () => d.config,
+            userData: () => app.getPath("userData"),
+            profilesCtl: () => d.profilesCtl,
+            pluginStateRoot: () => d.pluginStateRoot,
+            trash: (p) => shell.trashItem(p),
+            baseOf,
+            standaloneHistory: d.standaloneHistory,
+            openHistory: d.openHistory,
+          },
+          c,
+        ),
+      quitting: () => d.quitting,
+      profilesCtl: () => d.profilesCtl,
+      pluginsCtl: () => d.pluginsCtl,
+      backend: () => d.backend,
+      host: () => d.host,
+      tasks: () => d.tasks,
+      moving: () => d.moving,
+      setMoving: (run) => (d.moving = run),
+      setHistoryHeld: (held) => (d.historyHeld = held),
+      guards: d.guards,
+      folderBusy: hold.folderBusy,
+      plainTasks: d.plainTasks,
+      restores: d.restores,
+      events,
+      validConfig,
+      flushTurns: d.flushTurns,
+      flushFileIndexes,
+      closeRuntime: d.closeRuntime,
+      pluginLog,
+      rebasePlugins: d.rebasePlugins,
+      backendRebase: d.backendRebase,
+      appState: d.appState,
+      dropDataStoresUnder: d.dropDataStoresUnder,
+    });
   const core: CoreAppParts = {
-    harness: { name: harness.name, ...(harness.tagline ? { tagline: harness.tagline } : {}), ...(harness.mods ? { mods: harness.mods } : {}) },
+    folder: { quitting: () => d.quitting, exclusive: (work, options) => exclusive()(work, options) },
+    harness: { name: harness.name, ...(harness.tagline ? { tagline: harness.tagline } : {}), ...(harness.tone ? { tone: harness.tone } : {}), ...(harness.mods ? { mods: harness.mods } : {}) },
+    services: coreServices({ userData: app.getPath("userData"), mock: hooks.mock === true, here, config: () => d.config, translateEngine, pickProfile, validConfig, baseOf }),
     phases: (action) => (action && Object.hasOwn(harness.actions, action) ? (harness.actions[action].phases ?? []) : []),
     phaseBrief: (action, phase) => readPhaseBrief(action, phase).catch(() => null),
     dataTables: () =>
@@ -384,6 +428,9 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
     d.setupCtl = new SetupSteps({
       steps: harness.setup,
       data: harness.data,
+      actions: harness.actions,
+      // The host starts later: each kind is looked up when the step is completed.
+      kind: (kind) => d.modHost?.setupStep(kind),
       ...(harness.settings ? { settings: harness.settings } : {}),
       base: async () => {
         const c = await validConfig();
@@ -453,19 +500,6 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
   d.materialJobs = d.materialSvc
     ? buildMaterialJobs(d.materialSvc, () => !d.quitting && d.moving === null && !d.tasks.isBusy() && hold.turnBlocked() === null && !hold.folderBusy())
     : null;
-  d.translation = buildTranslation({
-    userData: app.getPath("userData"),
-    ...(harness.tone ? { tone: harness.tone } : {}),
-    config: () => d.config,
-    mock: hooks.mock === true,
-    translateEngine,
-    command: async (engine) => hooks.engines?.[engine.id] ?? (await engineCommand(engine, commandDeps, { sharedPath: hasEnginePresets(harness) }).catch(() => null)),
-    pickProfile,
-    validConfig,
-    baseOf,
-    serverEntry: path.join(here, "translate-server.js"),
-    send: (state) => sendToWindow("hh:language", state),
-  });
 }
 
 /** The primary instance (it holds the single-instance lock): "ready", the window, and the quit. */
@@ -701,8 +735,6 @@ export function onPrimary(d: LifecycleDeps): void {
       d.toolsHost?.stop();
       // The backend stops for good (SIGTERM, SIGKILL after 3 s) before the agent goes; nothing starts it again.
       await d.backend?.stop({ quit: true }).catch((err: unknown) => console.error("Could not stop the backend", err));
-      // A translation run stops; the batches it saved stay.
-      await d.translation?.stop().catch((err: unknown) => console.error("Could not stop the translation", err));
       try {
         if (boardClosed) await boardClosed;
         await (d.host ? closeRuntime() : dropRuntime());

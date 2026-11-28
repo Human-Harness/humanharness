@@ -9,8 +9,9 @@ async function host() {
   return h;
 }
 
-// The reader's five, reviews' nine and the file timeline's three are the documents mod's. The context panel's seven and search's two left the app
-// channels for their mods' own ipc (context-cleanup, search-cleanup).
+// The reader's five, reviews' nine and the file timeline's three are the documents mod's. The context panel's seven, search's two,
+// language's five and the folder move left the app channels for their mods' own ipc (context-cleanup, search-cleanup,
+// language-channels, folder-channels).
 const READER = ["hh:readDocument", "hh:readImage", "hh:documentsExist", "hh:watchDocument", "hh:unwatchDocument"];
 const WRITES = ["Answer", "Comment", "EditDraft", "Reopen", "Send", "Approve", "ApprovedText"].map((n) => `hh:review${n}`);
 const FILES = ["hh:fileTimeline", "hh:fileDiff", "hh:fileRestore"];
@@ -23,7 +24,7 @@ function wired(h: ModHost) {
 }
 
 describe("app channels a core mod answers", () => {
-  it("lists the reader's, reviews' and the file timeline's channels, and registers each", async () => {
+  it("lists the reader's, reviews', the file timeline's channels, and registers each", async () => {
     const h = await host();
     const handle = vi.fn();
     expect(MOD_APP_CHANNELS).toEqual(ALL);

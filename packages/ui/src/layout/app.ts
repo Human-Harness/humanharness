@@ -1,7 +1,5 @@
 import { createContext, useContext } from "react";
-import type { FolderMove } from "../BackupNotice";
 import type { AppState, ChatSearchContext, EngineStatus, HarnessClient, LimitWindow, SetupStepsState } from "../client";
-import type { LanguageControl } from "../language-control";
 import type { SearchIntent } from "../search/intent";
 
 /**
@@ -16,8 +14,6 @@ export interface AppValue {
   checkFailed: boolean;
   limits: LimitWindow[] | null;
   steps: SetupStepsState | null;
-  move: FolderMove;
-  language: LanguageControl | undefined;
   /** The scope open in the window, or null. */
   openScope: string | null;
   /** The chat's state, read when asked; null when no chat is on screen. */

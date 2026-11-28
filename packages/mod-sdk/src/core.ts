@@ -114,6 +114,78 @@ export interface CoreReviewRound {
   tier: Tier;
 }
 
+/** One of the harness's setup steps, as the manifest declares it. A kind a mod serves may carry its own keys. */
+export interface CoreSetupStep {
+  readonly id: string;
+  readonly kind: string;
+  readonly label: string;
+  /** The action the step's task runs, if it runs one. */
+  readonly action?: string;
+  /** The collection the step's record goes to, if it writes one. */
+  readonly writes?: string;
+  readonly [key: string]: unknown;
+}
+
+/** What `view` reads: the step's action as the manifest declares it, if the step has one. */
+export interface CoreSetupStepViewServices {
+  readonly action?: { readonly label: string; readonly cost: string };
+}
+
+/** What `complete` reads of the app. */
+export interface CoreSetupStepServices extends CoreSetupStepViewServices {
+  /** The step's action is the open task's. */
+  taskOpen(): Promise<boolean>;
+  /** A valid record is in the collection the step writes. */
+  written(): Promise<boolean>;
+}
+
+/** `open`: its task is still open. `incomplete`: what it must produce isn't there. `unknown`: nothing can say. */
+export type CoreSetupStepAnswer = { ok: true } | { ok: false; reason: "open" | "incomplete" | "unknown" };
+
+/** A setup step kind a core mod provides. */
+export interface CoreSetupStepKind {
+  /** Whether the step may be recorded as done. */
+  complete(step: CoreSetupStep, services: CoreSetupStepServices): CoreSetupStepAnswer | Promise<CoreSetupStepAnswer>;
+  /** What the window draws it with, beside its id, kind, label, description and `required`, which the app sets. */
+  view(step: CoreSetupStep, services: CoreSetupStepViewServices): Record<string, unknown>;
+}
+
+/** What `on.afterBrief` is told of a new task. */
+export interface CoreAfterBriefInfo {
+  action: string;
+  /** The app's language, as the brief takes it. */
+  language: string;
+  /** The harness's setup step that runs this action, if one does. */
+  step?: CoreSetupStep;
+}
+
+/** What the shell hands the work running inside `folder.exclusive`, besides the folder. */
+export interface CoreFolderTools {
+  /** A base's key under `<appDir>/plugin-state`, from its real path. */
+  pluginStateKey(realBase: string): string;
+  /** Why `folder` can't be the app's folder (a `FolderProblem`); null when it can. */
+  check(folder: string): Promise<string | null>;
+  /** The files the folder's histories track, relative to it. Read only inside the work: the runtime is closed then. */
+  tracked(): Promise<string[]>;
+  /** With profiles: their folders' names, each with its own history. */
+  subfolders?(): Promise<string[]>;
+  /** Names `folder` as the app's folder in the config. */
+  saveFolder(folder: string): Promise<void>;
+  /** Where the history of `folder` is kept. */
+  historyDir(folder: string): string;
+  /** `<appDir>/plugin-state`; absent without plugins. */
+  pluginStateRoot?: string;
+  /** Puts `path` in the Trash. */
+  trash(path: string): Promise<void>;
+}
+
+/**
+ * How `folder.exclusive` ended: what the work answered and the folder it ran on, or why not (`busy`, or the code of the
+ * error named `MoveFailed` thrown). `state` is the app's state afterwards; a refusal has none when it couldn't be read, or when
+ * another run was already on.
+ */
+export type CoreExclusiveResult<R> = { ok: true; from: string; done: R; state: unknown } | { ok: false; error: string; state?: unknown };
+
 /** The app's own services a core mod needs (Sidekick's main, moved out of the core). */
 export interface CoreApp {
   readonly harness: {
@@ -121,6 +193,8 @@ export interface CoreApp {
     readonly tagline?: string;
     /** The harness's raw `sidekick` key, as Sidekick's config; undefined when it declares none. */
     readonly sidekick?: unknown;
+    /** The harness's `tone`, which a translation keeps. */
+    readonly tone?: string;
     /** The phases of `action`, in order ([] without). */
     phases(action: string | undefined): readonly CorePhase[];
     /** The text of a phase's brief; null when it has none or can't be read. */
@@ -210,6 +284,51 @@ export interface CoreApp {
   };
   /** The app's UI language, by name. */
   uiLanguage(): Promise<string>;
+  /** The app's language as config.json keeps it. */
+  readonly language: {
+    /** `language` is absent until one is saved; `offered`: the offer to translate was answered. */
+    get(): Promise<{ language?: string; offered: boolean }>;
+    /** Saves `config.language`. */
+    save(tag: string): Promise<void>;
+    /** Saves `config.languageOffered`. */
+    answerOffer(): Promise<void>;
+  };
+  readonly strings: {
+    /**
+     * The core's own words in `language`, for what main shows itself (the go-back dialog): `fn` answers them as a
+     * translation keeps them, flat and namespaced ("core:goBack.yes"). Without a provider, or when it throws, the core
+     * uses what it has, else English.
+     */
+    provide(fn: (language: string) => Promise<Record<string, string>>): Disposer;
+  };
+  /** `fn` runs when the engine changes or its set-up is reset, before either is done, while the mod is on. */
+  onEngineChange(fn: () => void | Promise<void>): Disposer;
+  /**
+   * Serves the harness's setup steps of `kind` while the mod is on: when one is done, and what the window draws it
+   * with. One mod per kind: another's registration throws. A throw is a strike and completes nothing.
+   */
+  setupStep(kind: string, provider: CoreSetupStepKind): Disposer;
+  /** Test mock mode: no real engine runs. */
+  readonly mock: boolean;
+  /** The set-up engine's id when a run could use it now (its notice accepted), else null; `fresh` checks it again. */
+  engineReady(fresh?: boolean): Promise<string | null>;
+  /** The set-up engine's id, whether or not it could run now; null when the app isn't set up. A profile isn't needed. */
+  configuredEngine(): Promise<string | null>;
+  /** The engine's CLI as the app starts it; null when it can't be found. */
+  engineCommand(engineId: string): Promise<{ command: string[]; env?: Record<string, string> } | null>;
+  /**
+   * The model `policyId` picks for `input`, with the person's saved models. `policyId` undefined: the saved choice of
+   * policy. `manifestTier` is the tier of `action` when Settings › Models says nothing; `tier` asks for that tier.
+   */
+  pickProfile(policyId: string | undefined, input: { engine: string; action?: string; manifestTier?: Tier; tier?: Tier }): Promise<CoreModelProfile>;
+  /** The app's private data folder, outside every base. */
+  readonly userData: string;
+  /** A built entry beside the app's main one. */
+  mainEntry(name: "translate-server"): string;
+  readonly usage: {
+    /** Adds `line` to the current base's usage log; with no base (not set up, no active profile) nothing is written. */
+    append(line: { at: string; engine: string; phase: string; ok: boolean; readonly [key: string]: unknown }): Promise<void>;
+  };
   dailyInput(base: string, day: string): Promise<CoreDailyInput>;
   /** The system's file picker (text files): paths only, [] when cancelled; nothing is read. */
   pickImportFiles(): Promise<string[]>;
@@ -266,6 +385,22 @@ export interface CoreApp {
     /** A note in `scope`, never over another one, with its history commit. */
     note(o: { scope: string; action?: string; title: string; decision: string }): Promise<void>;
   };
+  /** The person's folder, for a mod that changes where it is. */
+  readonly folder: {
+    /** The app started quitting: nothing on the folder starts. */
+    quitting(): boolean;
+    /**
+     * Runs `work` on the app's folder with nothing else working in it, and answers `busy` while another one, a turn or
+     * a restore runs, or the app quits. `precheck` refuses before the open task's checkpoint turn. The app then holds
+     * turns, restores and history writes and closes the runtime, plugins and backend; `work` answers where the folder
+     * went (`to`) once the config names it. Moved or not, the app opens again on whichever folder is its own; after a
+     * success it drops what was keyed by the old bases (`on.baseGone`). Quit waits for it.
+     */
+    exclusive<R extends { to: string }>(
+      work: (from: string, tools: CoreFolderTools) => Promise<R>,
+      options?: { precheck?(from: string, tools: CoreFolderTools): Promise<unknown> },
+    ): Promise<CoreExclusiveResult<R>>;
+  };
 }
 
 /** What a core mod's `instructions()` and `agentTools()` get. Harness and local mods get `AgentInfo` alone. */
@@ -299,6 +434,11 @@ export type CoreMainCtx<C = undefined> = MainCtx<C> & {
      * its budget; null or a throw adds nothing (a throw counts a strike).
      */
     firstMessage(fn: (task: TaskRef) => FirstMessageSection | null | Promise<FirstMessageSection | null>): Disposer;
+    /**
+     * A section right after a new task's brief (never a resumed task's), with no budget and no context item. Null or
+     * empty adds nothing; a throw too, and counts a strike. It needs no `ctx.app`.
+     */
+    afterBrief(fn: (info: CoreAfterBriefInfo) => string | null | Promise<string | null>): Disposer;
     /**
      * The base's data changed: a write to one of the harness's collections (`collection` is its name), or a plugin's
      * data or on/off state (`collection` null). A burst of writes is a burst of calls; the mod debounces.

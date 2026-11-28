@@ -11,6 +11,8 @@ export default defineHarness({
   instructions: "./agent/AGENTS.md",
   permissions: { edit: "none", exec: false, web: false },
   blocks: {},
+  // The interview step's kind is a core mod's.
+  mods: { "setup-interview": {} },
   actions: {
     conocerte: { label: "Get to know you", prompt: "./agent/tasks/conocerte.md", cost: "medium", tier: "light" },
     practice: { label: "Practice", prompt: "./agent/tasks/practice.md", cost: "light" },

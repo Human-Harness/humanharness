@@ -1,7 +1,7 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { AgentInfo, AgentTool, DailyInfo, Disposer, HoldVerdict, MainCtx, ModDefinition, PhaseMovedInfo, SendInfo, SendVerdict, TaskRef, TurnEndInfo } from "@humanharness/mod-sdk";
-import type { CoreAgentInfo, CoreApp, CoreMainCtx, CoreSender, FirstMessageSection } from "@humanharness/mod-sdk/core";
+import type { CoreAfterBriefInfo, CoreAgentInfo, CoreApp, CoreMainCtx, CoreSender, CoreSetupStepAnswer, CoreSetupStepKind, FirstMessageSection } from "@humanharness/mod-sdk/core";
 import type { ModRow } from "@humanharness/protocol";
 import type { PushChannel } from "@humanharness/protocol/channels";
 import { isLines, modOff, modReloaded, readAgentTools } from "./agent-answers";
@@ -17,7 +17,7 @@ export const BEFORE_SEND_MS = 6_000;
 export const HOOK_MS = 5_000;
 export const STRIKES = 3;
 
-type HookName = "beforeSend" | "turnStart" | "turnEnd" | "taskOpen" | "taskClose" | "betweenTasks" | "phaseMoved" | "daily" | "close" | "instructions" | "agentTools" | "refresh" | "firstMessage" | "contextChanged" | "dataChanged" | "restored" | "baseGone" | "historyCommit" | "windowClosed" | "folderChanged" | "dispose";
+type HookName = "beforeSend" | "turnStart" | "turnEnd" | "taskOpen" | "taskClose" | "betweenTasks" | "phaseMoved" | "daily" | "close" | "instructions" | "agentTools" | "refresh" | "firstMessage" | "contextChanged" | "dataChanged" | "restored" | "baseGone" | "historyCommit" | "windowClosed" | "folderChanged" | "strings" | "engineChange" | "afterBrief" | "dispose";
 const HOOKS: readonly HookName[] = ["beforeSend", "turnStart", "turnEnd", "taskOpen", "taskClose", "betweenTasks", "phaseMoved", "daily", "close", "instructions", "agentTools"];
 /** A local calendar day, YYYY-MM-DD. */
 export const localDay = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -72,12 +72,19 @@ interface Running {
   strikes: number;
   hooks: Map<HookName, Set<Fn>>;
   channels: Map<string, (p: unknown, sender?: CoreSender) => unknown>;
+  /** The setup step kinds a core mod serves (`ctx.app.setupStep`). */
+  kinds: Map<string, CoreSetupStepKind>;
   disposers: Disposer[];
   service?: unknown;
   /** Sends this mod holds, by token: each ends once (resolved, or cancelled). */
   holds: Map<string, { task: string | null; end(v: HoldVerdict): void }>;
   /** The tasks this mod holds in focus. */
   focus: Set<string>;
+}
+
+function isStepAnswer(v: unknown): v is CoreSetupStepAnswer {
+  const a = v as { ok?: unknown; reason?: unknown } | null | undefined;
+  return a?.ok === true || (a?.ok === false && (a.reason === "open" || a.reason === "incomplete" || a.reason === "unknown"));
 }
 
 /** Loads the mods that are on, runs their hooks guarded (try/catch, a timeout), and turns one off after three strikes. */
@@ -89,7 +96,7 @@ export class ModHost {
 
   private entry(mod: ResolvedMod, c: ModsSettings | undefined): Running {
     const failed = c?.failed?.[mod.json.id];
-    const r: Running = { mod, on: false, version: 0, strikes: 0, hooks: new Map(), channels: new Map(), disposers: [], holds: new Map(), focus: new Set(), ...(failed ? { failed } : {}) };
+    const r: Running = { mod, on: false, version: 0, strikes: 0, hooks: new Map(), channels: new Map(), kinds: new Map(), disposers: [], holds: new Map(), focus: new Set(), ...(failed ? { failed } : {}) };
     this.mods.set(mod.json.id, r);
     return r;
   }
@@ -212,8 +219,16 @@ export class ModHost {
   private core(r: Running, add: (name: HookName) => (fn: Fn) => Disposer): Partial<Pick<CoreMainCtx<unknown>, "app" | "onRefresh" | "handle" | "handleFrom">> & { coreOn?: Record<string, unknown> } {
     if (r.mod.shipped !== "core") return {};
     const base = this.d.coreApp?.(r.mod.json.id);
-    // The context-changed listeners live in the host (a restart builds a new one): the mod's registration is a hook.
-    const app = base ? { ...base, tasks: { ...base.tasks, onContextChanged: add("contextChanged") as unknown as CoreApp["tasks"]["onContextChanged"] } } : undefined;
+    // What the app asks or tells a core mod lives in the host (a restart builds a new one): each registration is a hook.
+    const app: CoreApp | undefined = base
+      ? {
+          ...base,
+          tasks: { ...base.tasks, onContextChanged: add("contextChanged") as unknown as CoreApp["tasks"]["onContextChanged"] },
+          strings: { provide: add("strings") as unknown as CoreApp["strings"]["provide"] },
+          onEngineChange: add("engineChange") as unknown as CoreApp["onEngineChange"],
+          setupStep: (kind, provider) => this.provideKind(r, kind, provider),
+        }
+      : undefined;
     const answer = (name: string, run: (args: unknown[], sender: CoreSender | undefined) => unknown): Disposer => {
       if (!(MOD_APP_CHANNELS as readonly string[]).includes(name)) throw new Error(`Not an app channel a core mod answers: ${String(name)}`);
       if (this.appChannel(name)) throw new Error(`Another mod already handles ${name}`);
@@ -222,7 +237,7 @@ export class ModHost {
       r.disposers.push(off);
       return off;
     };
-    const events = ["firstMessage", "dataChanged", "restored", "baseGone", "historyCommit", "windowClosed", "folderChanged", "dispose"] as const;
+    const events = ["firstMessage", "afterBrief", "dataChanged", "restored", "baseGone", "historyCommit", "windowClosed", "folderChanged", "dispose"] as const;
     return {
       ...(app ? { app } : {}),
       handle: (name, fn) => answer(name, (args) => fn(...args)),
@@ -295,6 +310,7 @@ export class ModHost {
     }
     r.hooks.clear();
     r.channels.clear();
+    r.kinds.clear();
     delete r.service;
     r.on = false;
     // Its held sends are cancelled, its focus dropped.
@@ -463,6 +479,22 @@ export class ModHost {
   folderChanged(): Promise<void> {
     return this.each("folderChanged", undefined);
   }
+  /** The engine changes, or its set-up is reset: the core mods that listen (`ctx.app.onEngineChange`) hear it. */
+  engineChanged(): Promise<void> {
+    return this.each("engineChange", undefined);
+  }
+  /**
+   * The core's words in `language` from the first core mod that provides them (`ctx.app.strings`). Undefined with none,
+   * or when it fails (a strike): the caller then uses what it has.
+   */
+  async strings(language: string): Promise<Record<string, string> | undefined> {
+    const [first] = this.listeners("strings");
+    if (!first) return undefined;
+    const [r, fn] = first;
+    const res = await guarded(() => (fn as (language: string) => unknown)(language), this.hookMs);
+    await this.count(r, res.ok, res.ok ? undefined : res.reason);
+    return res.ok && typeof res.value === "object" && res.value !== null ? (res.value as Record<string, string>) : undefined;
+  }
   /** Task `taskId`'s context record changed: the core mods that listen (`ctx.app.tasks.onContextChanged`) hear it. */
   contextChanged(taskId: string): Promise<void> {
     return this.each("contextChanged", taskId);
@@ -488,6 +520,53 @@ export class ModHost {
     }
     return texts.length > 0 || items.length > 0 || excluded.size > 0 ? { text: texts.join("\n\n"), items, excluded } : null;
   }
+  /** Each `on.afterBrief` section for a new task, in the order the mods run; a throw is a strike, empty or another shape adds nothing. */
+  async afterBrief(info: CoreAfterBriefInfo): Promise<string[]> {
+    const sections: string[] = [];
+    for (const [r, fn] of this.listeners("afterBrief")) {
+      if (!r.on) continue;
+      const res = await guarded(() => (fn as (i: CoreAfterBriefInfo) => unknown)(info), this.hookMs);
+      await this.count(r, res.ok, res.ok ? undefined : res.reason);
+      if (res.ok && typeof res.value === "string" && res.value.trim()) sections.push(res.value);
+    }
+    return sections;
+  }
+
+  private provideKind(r: Running, kind: string, provider: CoreSetupStepKind): Disposer {
+    // A mod that goes drops its kinds (`dispose`), so any other that has one is loaded or loading.
+    if ([...this.mods.values()].some((o) => o !== r && o.kinds.has(kind))) throw new Error(`Another mod already provides the setup step kind ${kind}`);
+    r.kinds.set(kind, provider);
+    const off = () => void (r.kinds.get(kind) === provider && r.kinds.delete(kind));
+    r.disposers.push(off);
+    return off;
+  }
+
+  /**
+   * Setup step kind `kind` as the core mod that is on serves it, guarded; undefined with none. A `complete` that fails
+   * or answers another shape completes nothing, and a `view` that fails adds nothing; each is a strike.
+   */
+  setupStep(kind: string): CoreSetupStepKind | undefined {
+    const r = [...this.mods.values()].find((m) => m.on && m.kinds.has(kind));
+    if (!r) return undefined;
+    const provider = r.kinds.get(kind)!;
+    return {
+      complete: async (step, services) => {
+        const res = await guarded(() => provider.complete(step, services), this.hookMs);
+        const answer = res.ok && isStepAnswer(res.value) ? res.value : null;
+        await this.count(r, answer !== null, res.ok ? "complete() must answer ok, or why not" : res.reason);
+        return answer ?? { ok: false, reason: "unknown" };
+      },
+      view: (step, services) => {
+        try {
+          return provider.view(step, services);
+        } catch (err) {
+          void this.count(r, false, String(err));
+          return {};
+        }
+      },
+    };
+  }
+
   /** Only the app's own mods are told the runtime's folder and the document kinds. */
   private agentInfo(r: Running, o: AgentInfo): AgentInfo {
     return r.mod.shipped === "core" ? { ...o } : { canEdit: o.canEdit };
@@ -703,6 +782,7 @@ export class ModHost {
       strikes: 0,
       hooks: new Map(),
       channels: new Map(),
+      kinds: new Map(),
       disposers: [],
       holds: new Map(),
       focus: new Set(),

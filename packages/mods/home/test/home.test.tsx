@@ -3,8 +3,11 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderIn } from "./home-block";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppState, EngineProblem, EngineStatus, LanguageState } from "../../../ui/src/client";
-import { Home, languageOffer } from "../src/Home";
-import type { LanguageControl } from "../../../ui/src/language-control";
+import { Home } from "../src/Home";
+import { languageOffer } from "../../language/src/ui/LanguageOffer";
+import type { LanguageControl } from "../../language/src/ui/language-control";
+import { ModBlocksProvider } from "../../../ui/src/layout/registry";
+import { languageParts } from "../../../ui/test/language-mod";
 import { FakeClient } from "../../../ui/test/fake-client";
 
 afterEach(() => {
@@ -25,8 +28,7 @@ async function renderHome(
 ) {
   const onStart = vi.fn();
   const onSetup = vi.fn();
-  await renderIn(
-    "en",
+  const home = (
     <Home
       state={client.state}
       client={client}
@@ -38,9 +40,10 @@ async function renderHome(
       onSetup={onSetup}
       onSettings={() => {}}
       onEngine={() => {}}
-      {...(language ? { language } : {})}
-    />,
+    />
   );
+  // With a language control of the test's, the language mod's offer takes it in place of the window's own.
+  await renderIn("en", language ? <ModBlocksProvider registry={languageParts(language)}>{home}</ModBlocksProvider> : home);
   return { onStart, onSetup };
 }
 

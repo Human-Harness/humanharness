@@ -6,7 +6,7 @@ import type { ModHost } from "./host";
  * The app channels a core mod answers (`ctx.handle`): the reader's five, the nine of reviews and the file timeline's
  * three, all the documents mod's.
  * Sidekick's 26 left for the mod's own channels in 1b, the context panel's seven in context-cleanup, search's two in
- * search-cleanup.
+ * search-cleanup, language's five in language-channels, the folder move in folder-channels.
  */
 export const MOD_APP_CHANNELS = [
   "hh:readDocument",

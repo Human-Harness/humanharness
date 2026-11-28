@@ -7,7 +7,6 @@ import { documentWatcher } from "./document-watch";
 import { fileCommitListeners } from "./file-commits";
 import { askFile, restoreFlow } from "./file-restore";
 import { invoke, subscribe } from "./ipc";
-import { languageClient } from "./language";
 import { searchClient } from "./search";
 
 /** Told of every mode switch, whoever called `chooseMode` (the window or the harness's own UI). */
@@ -53,7 +52,6 @@ const client: HarnessClient = {
   resetSharedConfig: () => invoke("hh:resetSharedConfig"),
   getUsage: () => invoke("hh:getUsage"),
   revealFolder: () => invoke("hh:revealFolder"),
-  moveFolder: (to) => invoke("hh:moveFolder", to),
   getTasks: () => invoke("hh:getTasks"),
   onTasks: (listener) => subscribe("hh:tasks", listener),
   choose: (option, task) => invoke("hh:choose", option, task),
@@ -279,8 +277,6 @@ const client: HarnessClient = {
   // Global search: the window-only half (open, records); the palette's calls are the search mod's ipc.
   search: searchClient(),
   onTextSize: (listener) => subscribe("hh:textSize", listener),
-  // Language on demand (language spec): every answer is data, a rejected invoke included.
-  language: languageClient(looseInvoke, subscribe),
   // The harness's backend (hatches spec §4.2): main registers its channels only with `backend` (D0).
   backend: backendClient(invoke, subscribe),
   // A scope's engine config (hatches spec §5.3): main registers these channels only with `enginePresets` (D0). The

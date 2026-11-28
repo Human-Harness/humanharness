@@ -79,7 +79,7 @@ For an action with phases, the prompt line adds `>phase <id> to change part`, an
 
 ### Setup steps
 
-`setup` adds the harness's own steps to the setup screen (`docs/architecture/setup.md`): a `form` for a few fields of a one-record collection or some settings, an `interview` when the answers need a conversation (an action whose task fills a one-record collection through the data tools), and a `component` for anything else (the harness's own React step, passed to `HarnessApp setupSteps`). `check` warns with `setup-component`, `setup-mock` (only once `mock/` has recordings) and `setup-context`. `run` skips setup steps, but an interview's action runs as in the app, with the core's interview section in its task's first message.
+`setup` adds the harness's own steps to the setup screen (`docs/architecture/setup.md`): a `form` for a few fields of a one-record collection or some settings, an `interview` when the answers need a conversation (an action whose task fills a one-record collection through the data tools), and a `component` for anything else (the harness's own React step, passed to `HarnessApp setupSteps`). `check` warns with `setup-component`, `setup-mock` (only once `mock/` has recordings) and `setup-context`. A harness with an `interview` step must declare the `setup-interview` core mod (`mods: { "setup-interview": {} }`), or the manifest is refused (`packages/mods/setup-interview/README.md`). `run` skips setup steps, but an interview's action runs as in the app: `run` loads the mod headless, and the mod adds its interview section to the task's first message.
 
 ### Profiles
 

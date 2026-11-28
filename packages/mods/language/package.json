@@ -1,0 +1,31 @@
+{
+  "name": "@humanharness/mod-language",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "exports": { ".": "./src/main.ts", "./ui": "./src/ui.tsx" },
+  "scripts": { "typecheck": "tsc -p tsconfig.json" },
+  "dependencies": {
+    "@humanharness/blocks": "workspace:*",
+    "@humanharness/engines": "workspace:*",
+    "@humanharness/harness-sdk": "workspace:*",
+    "@humanharness/i18n": "workspace:*",
+    "@humanharness/mod-sdk": "workspace:*",
+    "@humanharness/protocol": "workspace:*",
+    "@humanharness/runtime": "workspace:*",
+    "@humanharness/ui": "workspace:*",
+    "i18next": "^26.4.3",
+    "react-i18next": "^17.0.16"
+  },
+  "peerDependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" },
+  "devDependencies": {
+    "@humanharness/fake-agent": "workspace:*",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "happy-dom": "^20.14.6",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
+  }
+}

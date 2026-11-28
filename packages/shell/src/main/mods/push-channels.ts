@@ -38,7 +38,6 @@ const ALL: Record<Bare, boolean> = {
   profiles: true,
   materialStatus: true,
   textSize: true,
-  language: true,
   backendEvent: true,
   backendStateChange: true,
   engineConfigChanged: true,

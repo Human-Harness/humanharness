@@ -7,7 +7,6 @@ import {
   hasModes,
   hasSecrets,
   inputSpecs,
-  interviewCollections,
   pluginsAccepted,
   profileFormSpec,
   settingsView,
@@ -21,6 +20,7 @@ import { jobsInfo } from "./jobs/jobs-host";
 import { hatchesState } from "./linked-ipc";
 import { materialAppState } from "./material-ipc";
 import { cleanModels } from "./models";
+import type { ModHost } from "./mods/host";
 import { engineHold, parallelInfo } from "./parallel-config";
 import { type ResolvedReference, displayPath } from "./references";
 import { setupStepViews } from "./setup-steps";
@@ -33,6 +33,8 @@ export interface AppStateDeps {
   hooks: TestHooks;
   /** The plugins, or null without them. */
   pluginsCtl(): unknown;
+  /** The mod host, which serves setup step kinds; null before it exists. */
+  modHost?(): Pick<ModHost, "setupStep"> | null;
   /** The tools host, or null without tools. */
   toolsHost(): { info(): NonNullable<AppState["tools"]> } | null;
   /** The engines this build offers. */
@@ -72,7 +74,6 @@ export function createAppState(d: AppStateDeps): () => Promise<AppState> {
     d.setJobSettings(saved.jobs);
     const jobs = jobsInfo(harness);
     const inputs = inputSpecs(harness.blocks);
-    const interviews = interviewCollections(harness);
     const parallel = parallelInfo(harness, saved, engineHold(saved.engineId));
     const hatches = hatchesState(harness);
     const documents = documentsConfig(harness);
@@ -149,8 +150,8 @@ export function createAppState(d: AppStateDeps): () => Promise<AppState> {
                 }
               : {}),
             ...(a.timeBox ? { timeBox: { options: a.timeBox.options, default: a.timeBox.default } } : {}),
-            // An interview step's action is no topic (setup-steps spec §3): the setup screen and Settings start it.
-            ...(Object.hasOwn(interviews, id) ? { setup: true as const } : {}),
+            // A setup step's action is no topic (setup-steps spec §3): the setup screen and Settings start it.
+            ...(harness.setup?.some((s) => "action" in s && s.action === id) ? { setup: true as const } : {}),
           },
         ]),
       ),
@@ -174,7 +175,7 @@ export function createAppState(d: AppStateDeps): () => Promise<AppState> {
           }
         : {}),
       // Only a harness with setup steps sends them (setup-steps D0).
-      ...(harness.setup ? { setup: setupStepViews(harness) } : {}),
+      ...(harness.setup ? { setup: setupStepViews(harness, (kind) => d.modHost?.()?.setupStep(kind)) } : {}),
       // Only a harness with profiles sends them (profiles D4): what to call one, and its form.
       ...(harness.profiles ? { profiles: { label: harness.profiles.label, form: profileFormSpec(harness) } } : {}),
       // Only a harness with material sends what it takes (material D0).

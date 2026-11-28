@@ -1,7 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { ModelProfile } from "@humanharness/engines";
-import { DEFAULT_LANGUAGE, type LoadedHarness, hasExpects, hasModes, hasPre, inputBlocks, interviewCollections, resolveInHarness } from "@humanharness/harness-sdk";
+import { DEFAULT_LANGUAGE, type LoadedHarness, hasExpects, hasModes, hasPre, inputBlocks, resolveInHarness } from "@humanharness/harness-sdk";
 import { type PickInput, modelPolicy } from "@humanharness/policies";
 import type { ConfiguredApp, ContextItem } from "@humanharness/protocol";
 import type { PushChannel } from "@humanharness/protocol/channels";
@@ -31,6 +31,7 @@ import { toTurnEnd } from "./mods/wiring";
 import type { PluginsController } from "./plugins";
 import type { LinkedInstructions, ScopeAccess } from "./scope-access";
 import type { SettingsController } from "./settings";
+import { afterBriefWith } from "./setup-steps";
 import type { SharedConfigStore } from "./shared-config";
 import type { PhaseMoved, TaskDeps, TaskManager, TurnEnd } from "./task-manager";
 import { TaskStore, emptyTasks } from "./task-store";
@@ -251,6 +252,10 @@ export function createTaskDeps(d: TaskDepsDeps): TaskDeps {
         return r ? { text: r.text, items: r.items as unknown as ContextItem[], excluded: r.excluded } : null;
       };
     },
+    // The core mods' `on.afterBrief` sections, right after a new task's brief. A getter: undefined while no mod registered it (D0).
+    get afterBrief() {
+      return afterBriefWith(d.modHost(), d.harness().setup);
+    },
     // The agent's working folder: the engine's read paths become folder paths (spec §3.2).
     folder: async () => {
       const c = await validConfig();
@@ -354,11 +359,6 @@ export function createTaskDeps(d: TaskDepsDeps): TaskDeps {
     // Before the turn's events: the window draws the change's separator or the wrap-up line (task-phases spec §4.4, §5).
     taskTurn: (notice) => sendToWindow("hh:taskTurn", notice),
     ...(hooks.minuteMs ? { minuteMs: hooks.minuteMs } : {}),
-    // A getter, because the harness is loaded after this object is built. Undefined without interview steps (setup-steps D0).
-    get interviews() {
-      const map = interviewCollections(d.harness());
-      return Object.keys(map).length > 0 ? map : undefined;
-    },
     // Mode settings live in the settings controller (harness-settings spec §6); without settings there are none.
     modeSettings: async (mode) => {
       const settings = d.settingsCtl();

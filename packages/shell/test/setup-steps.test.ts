@@ -23,6 +23,7 @@ const harness = defineHarness({
   actions: { conocerte: { label: "Get to know you", prompt: "t.md", cost: "light" } },
   data: { profile: { scoped: false, single: true, schema: z.object({ name: z.string().min(1), goal: z.string().min(3), note: z.string().optional() }), agent: "write" } },
   settings: { tab: "How I learn", fields: { tone: { schema: z.enum(["patient", "demanding"]), default: "patient", control: "segmented", label: "Tone" } } },
+  mods: { "setup-interview": {} },
   setup: [
     { id: "conocerte", kind: "interview", label: "Get to know you", action: "conocerte", writes: "profile", required: true },
     { id: "estilo", kind: "form", label: "How the AI talks", settings: ["tone"] },
@@ -70,6 +71,8 @@ function setup(
     },
     settingValues: async () => values,
     openAction: async () => open,
+    // A mod serves the interview kind; here a stand-in for it: done once its record is written.
+    kind: (k) => (k === "interview" ? { complete: async (_step, s) => ((await s.written()) ? { ok: true } : { ok: false, reason: "incomplete" }), view: () => ({}) } : undefined),
     ranBefore: async () => (typeof opts.ranBefore === "function" ? opts.ranBefore() : (opts.ranBefore ?? false)),
     quitting: () => quitting,
     changed: (s) => void pushed.push(s),
@@ -88,17 +91,6 @@ describe("SetupSteps: state", () => {
     expect(await t.ctl.state()).toEqual({ steps: { conocerte: "missing", estilo: "missing", goal: "missing", ready: "missing" }, blocking: ["conocerte", "ready"] });
     expect(t.file()).toEqual({ version: 1, steps: {} });
     expect(t.pushed).toEqual([]);
-  });
-
-  it("a fresh folder whose first task (the interview's) then writes tasks.json still has its required steps blocking", async () => {
-    let ran = false;
-    const t = setup({ ranBefore: async () => ran });
-    expect((await t.ctl.state()).blocking).toEqual(["conocerte", "ready"]);
-    ran = true;
-    await t.store!.put("profile", { name: "Sofi", goal: "Pass" }, person);
-    expect(await t.ctl.complete("conocerte")).toMatchObject({ ok: true, state: { blocking: ["ready"] } });
-    expect((await t.ctl.state()).blocking).toEqual(["ready"]);
-    expect(t.file().finishedAt).toBeUndefined();
   });
 
   it("before the app is set up: all missing, and every change is refused", async () => {
@@ -245,26 +237,6 @@ describe("SetupSteps: a form", () => {
   });
 });
 
-describe("SetupSteps: an interview (spec §3: the task closed and the record passes its schema)", () => {
-  it("is refused while its task is open, and with no record; done once both hold", async () => {
-    const t = setup();
-    t.setOpen("conocerte");
-    expect(await t.ctl.complete("conocerte")).toEqual({ ok: false, reason: "open" });
-    t.setOpen(undefined);
-    expect(await t.ctl.complete("conocerte")).toEqual({ ok: false, reason: "incomplete" });
-    await t.store!.put("profile", { name: "Sofi", goal: "Pass maths" }, person);
-    const r = await t.ctl.complete("conocerte");
-    expect(r.ok && r.state.blocking).toEqual(["ready"]);
-  });
-
-  it("another task being open doesn't matter", async () => {
-    const t = setup();
-    await t.store!.put("profile", { name: "Sofi", goal: "Pass maths" }, person);
-    t.setOpen("practice");
-    expect((await t.ctl.complete("conocerte")).ok).toBe(true);
-  });
-});
-
 describe("SetupSteps: components, skip, unknown ids", () => {
   it("a component's done marks it done", async () => {
     const t = setup();
@@ -320,26 +292,6 @@ describe("SetupSteps: finish and acknowledge (spec §8 Q3)", () => {
   });
 });
 
-describe("setupStepViews", () => {
-  it("what the window draws: a form's fields, an interview's action and cost, a component's name; never a brief", () => {
-    const views = setupStepViews(harness);
-    expect(views.map((v) => [v.id, v.kind, v.label, v.required])).toEqual([
-      ["conocerte", "interview", "Get to know you", true],
-      ["estilo", "form", "How the AI talks", false],
-      ["goal", "form", "Your goal", false],
-      ["ready", "component", "Ready check", true],
-    ]);
-    expect(views[0]).toEqual({ id: "conocerte", kind: "interview", label: "Get to know you", required: true, action: "conocerte", cost: "light" });
-    const [, estilo] = harness.setup!;
-    expect(views[1].form).toEqual(setupFormSpec(estilo as SetupFormStep, harness));
-    expect(views[1].form?.fields.map((f) => [f.name, f.kind])).toEqual([["tone", "choice"]]);
-    // `goal` is z.string().min(3) with no max: a long text field.
-    expect(views[2].form?.fields.map((f) => [f.name, f.kind, f.min])).toEqual([["goal", "longText", 3]]);
-    expect(views[3]).toEqual({ id: "ready", kind: "component", label: "Ready check", required: true, component: "ReadyStep" });
-    expect(setupStepViews({ actions: {}, data: {} })).toEqual([]);
-  });
-});
-
 describe("SetupSteps: a connect step (tools spec §9)", () => {
   const connect: HarnessSetupStep = { id: "jira", kind: "connect", label: "Connect Jira", required: false, secrets: ["jira", "github"] };
 
@@ -390,7 +342,8 @@ describe("SetupSteps: a connect step (tools spec §9)", () => {
       ["goal", "form", "Your goal", false],
       ["ready", "component", "Ready check", true],
     ]);
-    expect(views[0]).toEqual({ id: "conocerte", kind: "interview", label: "Get to know you", required: true, action: "conocerte", cost: "light" });
+    // No mod serves the interview here: the step alone.
+    expect(views[0]).toEqual({ id: "conocerte", kind: "interview", label: "Get to know you", required: true });
     const [, estilo] = harness.setup!;
     expect(views[1].form).toEqual(setupFormSpec(estilo as SetupFormStep, harness));
     expect(views[1].form?.fields.map((f) => [f.name, f.kind])).toEqual([["tone", "choice"]]);

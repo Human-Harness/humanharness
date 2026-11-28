@@ -4,7 +4,6 @@ import { app, clipboard, dialog, shell } from "electron";
 import { electronLauncher } from "@humanharness/blocks";
 import { hasBackend, hasEnginePresets, hasLinkedFolders } from "@humanharness/harness-sdk";
 import { flushFileIndexes } from "@humanharness/workspace";
-import { languageHandlers } from "./language-ipc";
 import { chooseModeHandler } from "./mode-ipc";
 import { setPhaseHandler } from "./phase-ipc";
 import { openPathIpc } from "./open-path-ipc";
@@ -197,8 +196,6 @@ export function registerAppIpc(d: LifecycleDeps): void {
   // The person's pick of a phase (task-phases spec §4.2): the acceptance comes back as data.
   d.handle("hh:setPhase", setPhaseHandler({ quitting: () => d.quitting, blocked: d.turnBlocked, setPhase: (to, task) => d.tasks.setPhase(to, task) }));
   d.handleAll(openPathIpc({ validConfig: d.validConfig, baseOf: d.baseOf, workReferences: d.workReferences, shell }));
-  // Language on demand (plan 5b): every answer is data; the state is pushed on hh:language.
-  if (d.translation) d.handleAll(languageHandlers(d.translation));
   // Cancels the turn and stops the task operation (a closing turn never goes on to the next task).
   d.handle("hh:cancel", () => d.tasks.cancel());
   // The go-back service: the wrappers below and a core mod's `ctx.app.history` (app-lifecycle's parts) both call it.
@@ -240,7 +237,7 @@ export function registerAppIpc(d: LifecycleDeps): void {
       profilesCtl: () => d.profilesCtl,
       setupRun: () => d.setupRun,
       setSetupRun: (run) => (d.setupRun = run),
-      stopTranslation: () => d.translation?.stop(),
+      engineChanged: () => d.appMods.state.modHost?.engineChanged(),
       hooks: d.hooks,
       commandDeps: d.commandDeps,
       guards: d.guards,
@@ -255,40 +252,5 @@ export function registerAppIpc(d: LifecycleDeps): void {
       shell,
     }),
   );
-  d.handleAll(
-    folderIpc({
-      window: () => d.window,
-      config: () => d.config,
-      quitting: () => d.quitting,
-      profilesCtl: () => d.profilesCtl,
-      pluginsCtl: () => d.pluginsCtl,
-      backend: () => d.backend,
-      host: () => d.host,
-      tasks: () => d.tasks,
-      moving: () => d.moving,
-      setMoving: (run) => (d.moving = run),
-      setHistoryHeld: (held) => (d.historyHeld = held),
-      pluginStateRoot: () => d.pluginStateRoot,
-      userData: () => app.getPath("userData"),
-      dialog,
-      shell,
-      guards: d.guards,
-      folderBusy: d.hold.folderBusy,
-      plainTasks: d.plainTasks,
-      restores: d.restores,
-      events: d.events,
-      validConfig: d.validConfig,
-      baseOf: d.baseOf,
-      standaloneHistory: d.standaloneHistory,
-      openHistory: d.openHistory,
-      flushTurns: d.flushTurns,
-      flushFileIndexes,
-      closeRuntime: d.closeRuntime,
-      pluginLog: d.pluginLog,
-      rebasePlugins: d.rebasePlugins,
-      backendRebase: d.backendRebase,
-      appState: d.appState,
-      dropDataStoresUnder: d.dropDataStoresUnder,
-    }),
-  );
+  d.handleAll(folderIpc({ window: () => d.window, dialog, shell, validConfig: d.validConfig }));
 }

@@ -27,6 +27,7 @@
     "@humanharness/mod-language": "workspace:*",
     "@humanharness/mod-search": "workspace:*",
     "@humanharness/mod-sdk": "workspace:*",
+    "@humanharness/mod-setup-interview": "workspace:*",
     "@humanharness/mod-sidekick": "workspace:*",
     "@humanharness/i18n": "workspace:*",
     "@humanharness/material": "workspace:*",

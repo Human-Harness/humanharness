@@ -81,7 +81,7 @@ import {
   resumeMessage,
   wrapUpPrompt,
 } from "./task-prompts";
-import { type BriefDeps, briefSections } from "./setup-steps";
+import type { BriefDeps } from "./setup-steps";
 import {
   type CurrentTask,
   NOTICES_MAX,
@@ -1247,7 +1247,7 @@ export class TaskManager {
     if (!(await this.closeCurrent())) return this.stopped();
     const template = await this.d.readPrompt(action);
     const language = await this.d.language();
-    const after = await briefSections(this.d, action, language);
+    const after = (await this.d.afterBrief?.({ action, language })) ?? [];
     let section = "";
     if (start === "recommend") section = recommendSection(startable.map((id) => this.hintOf(id)));
     else if (text) section = modeSection(text, language);

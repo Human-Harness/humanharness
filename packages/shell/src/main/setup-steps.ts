@@ -5,30 +5,13 @@ import { APP_SCOPE, type DataContext, DataError, type DataRequest, type DataStor
 import { DataUnavailable } from "./data-requests";
 import type { ModHost } from "./mods/host";
 import { type SetupFile, SetupStore, type StepMark, emptySetup, setupState } from "./setup-store";
-import { interviewSection } from "./task-prompts";
 
 /** The person, app-wide: setup steps belong to no scope (setup-steps spec §3). */
 const PERSON: DataContext = { who: "person", scope: APP_SCOPE };
 
-/** The step kinds the core serves itself, each as a mod serves its own (`ctx.app.setupStep`). */
-const CORE_KINDS: Record<string, CoreSetupStepKind> = {
-  // An interview needs its task closed and a valid record (setup-steps spec §3).
-  interview: {
-    complete: async (_step, s) => {
-      if (await s.taskOpen()) return { ok: false, reason: "open" };
-      return (await s.written()) ? { ok: true } : { ok: false, reason: "incomplete" };
-    },
-    view: (step, s) => ({ action: step.action, cost: s.action?.cost }),
-  },
-};
-
 /** The mod that serves a kind (`ModHost.setupStep`), if one does. */
 type ProvidedKinds = (kind: string) => CoreSetupStepKind | undefined;
 type Actions = Record<string, { label: string; cost: ActionCost }>;
-
-function kindOf(kind: string, provided: ProvidedKinds | undefined): CoreSetupStepKind | undefined {
-  return provided?.(kind) ?? (Object.hasOwn(CORE_KINDS, kind) ? CORE_KINDS[kind] : undefined);
-}
 
 function viewServices(actions: Actions | undefined, id: string | undefined): CoreSetupStepViewServices {
   if (id === undefined || !actions || !Object.hasOwn(actions, id)) return {};
@@ -43,7 +26,7 @@ export interface SetupStepsDeps {
   settings?: HarnessSettings;
   /** The manifest's actions: a step kind is told of its step's own. */
   actions?: Actions;
-  /** The step kinds mods serve. Absent: the core's own only. */
+  /** The step kinds mods serve. Absent: none (connect and component are the core's). */
   kind?: ProvidedKinds;
   /** The folder `.harness/` is under (`baseOf`, the profile's folder from plan 7); null before the app is set up. */
   base(): Promise<string | null>;
@@ -133,7 +116,7 @@ export class SetupSteps {
 
   /**
    * The end of any step but a form. A connect step needs every secret it lists set (tools spec §9), a component's
-   * ends here, and any other kind decides for itself (a mod's, else the core's); a kind nobody serves never ends.
+   * ends here, and any other kind decides for itself (the mod that serves it); a kind nobody serves never ends.
    */
   complete(id: unknown): Promise<SetupStepResult> {
     return this.serial(async () => {
@@ -144,7 +127,7 @@ export class SetupSteps {
       if (step.kind === "connect") {
         if (!(await this.secretsSet(step.secrets))) return { ok: false, reason: "incomplete" };
       } else if (step.kind !== "component") {
-        const kind = kindOf(step.kind, this.d.kind);
+        const kind = this.d.kind?.(step.kind);
         if (!kind) return { ok: false, reason: "unknown" };
         const answer = await this.ask(kind, step);
         if (!answer.ok) return answer;
@@ -227,7 +210,7 @@ export class SetupSteps {
       return null;
     }
     if (stored) return stored;
-    // A fresh folder is recorded as fresh at once: its first task (the interview's) writes tasks.json, and a later
+    // A fresh folder is recorded as fresh at once: its first task (a setup step's) writes tasks.json, and a later
     // read must not then take it for a folder that predates these steps.
     const ran = await this.d.ranBefore(base).catch(() => false);
     const file: SetupFile = ran ? { ...emptySetup(), finishedAt: this.nowIso(), known: [] } : emptySetup();
@@ -345,16 +328,8 @@ export async function recordSetup(ctl: SetupSteps | null, configured: () => Prom
 
 /** What a new task's message carries right after its brief (task-manager.ts). */
 export interface BriefDeps {
-  /** Each interview step's action and the collection it writes (setup-steps spec §3). Absent or empty: none (D0). */
-  interviews?: Record<string, string>;
   /** The core mods' `on.afterBrief` sections (`afterBriefWith`). Absent: no mod registered one (D0). */
   afterBrief?(info: { action: string; language: string }): Promise<string[]>;
-}
-
-/** The sections right after a new task's brief: the mods', then the core's for a task of an interview step's action. */
-export async function briefSections(d: BriefDeps, action: string, language: string): Promise<string[]> {
-  const mods = d.afterBrief ? await d.afterBrief({ action, language }) : [];
-  return d.interviews && Object.hasOwn(d.interviews, action) ? [...mods, interviewSection(d.interviews[action])] : mods;
 }
 
 /** `BriefDeps.afterBrief` over the mod host, which also tells each hook the setup step the task's action runs. */
@@ -368,8 +343,8 @@ export function afterBriefWith(mods: Pick<ModHost, "registered" | "afterBrief"> 
 
 /**
  * What the window draws of each setup step (spec §3), in order: a form's fields, a connect step's secrets (ids, labels,
- * help; never a value), a component's name, and of any other kind what the one who serves it says (an interview's
- * action and cost). A kind nobody serves is the step alone: the window shows it as unknown.
+ * help; never a value), a component's name, and of any other kind what the mod that serves it says. A kind nobody
+ * serves is the step alone: the window shows it as unknown.
  */
 export function setupStepViews(
   h: {
@@ -388,6 +363,6 @@ export function setupStepViews(
     if (s.kind === "connect") return { ...base, secrets: s.secrets.flatMap((id) => (h.secrets ?? []).filter((x) => x.id === id).map((x) => ({ id: x.id, label: x.label, ...(x.help ? { help: x.help } : {}) }))) };
     if (s.kind === "component") return { ...base, component: s.component };
     const step: CoreSetupStep = s;
-    return { ...kindOf(step.kind, kinds)?.view(step, viewServices(h.actions, step.action)), ...base } as SetupStepView;
+    return { ...kinds?.(step.kind)?.view(step, viewServices(h.actions, step.action)), ...base } as SetupStepView;
   });
 }

@@ -454,6 +454,8 @@ const manifestFields = z.object({
       return;
     }
     if (s.kind === "interview") {
+      // The kind is a core mod's, off unless declared: without it the step could never be finished.
+      if (!Object.hasOwn(m.mods ?? {}, "setup-interview")) issue(["kind"], 'An interview step is served by the setup-interview mod: declare it with mods: { "setup-interview": {} }');
       if (!Object.hasOwn(m.actions, s.action)) issue(["action"], `Unknown action "${s.action}"`);
       else {
         const a = m.actions[s.action];

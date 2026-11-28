@@ -733,6 +733,25 @@ importers:
         specifier: ^19.3.0
         version: 19.3.0(react@19.3.0)
 
+  packages/mods/setup-interview:
+    dependencies:
+      '@humanharness/mod-sdk':
+        specifier: workspace:*
+        version: link:../../mod-sdk
+    devDependencies:
+      '@humanharness/harness-sdk':
+        specifier: workspace:*
+        version: link:../../harness-sdk
+      '@humanharness/protocol':
+        specifier: workspace:*
+        version: link:../../protocol
+      '@humanharness/runtime':
+        specifier: workspace:*
+        version: link:../../runtime
+      '@humanharness/workspace':
+        specifier: workspace:*
+        version: link:../../workspace
+
   packages/mods/sidekick:
     dependencies:
       '@humanharness/engines':
@@ -939,6 +958,9 @@ importers:
       '@humanharness/mod-search':
         specifier: workspace:*
         version: link:../mods/search
+      '@humanharness/mod-setup-interview':
+        specifier: workspace:*
+        version: link:../mods/setup-interview
       '@humanharness/mod-sidekick':
         specifier: workspace:*
         version: link:../mods/sidekick

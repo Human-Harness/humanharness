@@ -23,6 +23,7 @@ const workspacePackages = [
   "@humanharness/mod-home",
   "@humanharness/mod-language",
   "@humanharness/mod-search",
+  "@humanharness/mod-setup-interview",
   "@humanharness/mod-sidekick",
   "@humanharness/mod-usage",
   "@humanharness/mod-sdk",

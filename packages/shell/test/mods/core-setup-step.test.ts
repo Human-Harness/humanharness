@@ -9,7 +9,6 @@ import { DataStore } from "@humanharness/workspace";
 import { type CoreAppParts, coreAppFor } from "../../src/main/mods/core-app";
 import { type HostDeps, ModHost } from "../../src/main/mods/host";
 import { SetupSteps, afterBriefWith, setupStepViews } from "../../src/main/setup-steps";
-import { interviewSection } from "../../src/main/task-prompts";
 import { emptyTasks } from "../../src/main/task-store";
 import { setup as taskSetup } from "../task-manager-fixture";
 
@@ -206,24 +205,25 @@ describe("on.afterBrief", () => {
   const AFTER = "## After the brief\n\nSay hello.";
 
   it("sits right after the brief on a new task, before everything else, with no context item", async () => {
-    const extra = { interviews: { quiz: "profile" } };
-    const plain = taskSetup({ extra });
-    await plain.manager.start("quiz");
+    // `session` has phases, whose sections follow the brief.
+    const plain = taskSetup();
+    await plain.manager.start("session");
     const asked: unknown[] = [];
     const t = taskSetup({
       extra: {
-        ...extra,
         afterBrief: async (i: unknown) => {
           asked.push(i);
           return [AFTER];
         },
       },
     });
-    await t.manager.start("quiz");
-    expect(asked).toEqual([{ action: "quiz", language: "en" }]);
-    const section = interviewSection("profile");
-    expect(plain.turns[0].message).toContain(section);
-    expect(t.turns[0].message).toBe(plain.turns[0].message.replace(section, `${AFTER}\n\n${section}`));
+    await t.manager.start("session");
+    expect(asked).toEqual([{ action: "session", language: "en" }]);
+    const { message } = t.turns[0];
+    expect(message.replace(`${AFTER}\n\n`, "")).toBe(plain.turns[0].message);
+    expect(message.indexOf(AFTER)).toBeGreaterThan(message.indexOf("# Task: session"));
+    expect(message.indexOf(AFTER)).toBeLessThan(message.indexOf("Brief of warmup"));
+    expect(message.slice(0, message.indexOf(AFTER))).not.toContain("Warm-up");
     expect(t.state().current?.start?.map((i) => i.id)).toEqual(plain.state().current?.start?.map((i) => i.id));
   });
 

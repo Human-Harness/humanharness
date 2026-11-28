@@ -159,6 +159,19 @@ export interface CoreAfterBriefInfo {
   step?: CoreSetupStep;
 }
 
+/** What the shell hands the work running inside `folder.exclusive`, besides the folder. */
+export interface CoreFolderTools {
+  /** A base's key under `<appDir>/plugin-state`, from its real path. */
+  pluginStateKey(realBase: string): string;
+}
+
+/**
+ * How `folder.exclusive` ended: what the work answered and the folder it ran on, or why not (`busy`, or the code of the
+ * `MoveFailed` thrown). `state` is the app's state afterwards; a refusal has none when it couldn't be read, or when
+ * another run was already on.
+ */
+export type CoreExclusiveResult<R> = { ok: true; from: string; done: R; state: unknown } | { ok: false; error: string; state?: unknown };
+
 /** The app's own services a core mod needs (Sidekick's main, moved out of the core). */
 export interface CoreApp {
   readonly harness: {
@@ -357,6 +370,20 @@ export interface CoreApp {
     data(request: unknown, options?: { scope?: string }): Promise<unknown>;
     /** A note in `scope`, never over another one, with its history commit. */
     note(o: { scope: string; action?: string; title: string; decision: string }): Promise<void>;
+  };
+  /** The person's folder, for a mod that changes where it is. */
+  readonly folder: {
+    /**
+     * Runs `work` on the app's folder with nothing else working in it, and answers `busy` while another one, a turn or
+     * a restore runs, or the app quits. `precheck` refuses before the open task's checkpoint turn. The app then holds
+     * turns, restores and history writes and closes the runtime, plugins and backend; `work` answers where the folder
+     * went (`to`) once the config names it. Moved or not, the app opens again on whichever folder is its own; after a
+     * success it drops what was keyed by the old bases (`on.baseGone`). Quit waits for it.
+     */
+    exclusive<R extends { to: string }>(
+      work: (from: string, tools: CoreFolderTools) => Promise<R>,
+      options?: { precheck?(from: string): Promise<unknown> },
+    ): Promise<CoreExclusiveResult<R>>;
   };
 }
 

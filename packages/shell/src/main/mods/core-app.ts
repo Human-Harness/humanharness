@@ -72,6 +72,8 @@ export interface CoreAppParts {
   documents: CoreApp["documents"];
   /** A note written as the person, with its history commit. */
   saveDecision(o: { scope: string; action?: string; title: string; decision: string }): Promise<void>;
+  /** The folder's exclusive service (folder-exclusive.ts). */
+  folder: CoreApp["folder"];
 }
 
 /** Core mod `id`'s `ctx.app`: the app's parts, by engine id; its model is its own process's (`id`). */
@@ -136,6 +138,7 @@ export function coreAppFor(p: CoreAppParts, id: string): CoreApp {
       restoreFile: (sender, file, commit, service) => p.history.restoreFile(sender, file, commit, service),
     },
     documents: p.documents,
+    folder: p.folder,
     person: {
       data: (request, options) => p.personData(request, options ?? {}),
       note: (o) => p.saveDecision(o),

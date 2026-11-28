@@ -40,6 +40,7 @@ import { engineCommand, loginShellPath, resolveBinary } from "./engine-command";
 import { promises as fs } from "node:fs";
 import { getEngine } from "@humanharness/engines";
 import { harnessLayer, writeLayers } from "./mods/home-folder";
+import { folderExclusive } from "./folder-exclusive";
 import { hostMode } from "./board-host";
 import { isPublicHost } from "./material-fetch";
 import { jobOriginKnown } from "./jobs/jobs-host";
@@ -95,7 +96,35 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
     if (!d.historyRestores) throw new Error("The app's IPC is not registered yet");
     return d.historyRestores;
   };
+  // Built per run, from the app as it is then; `d.moving` is shared with `hh:moveFolder`'s own.
+  const exclusive = () =>
+    folderExclusive({
+      quitting: () => d.quitting,
+      profilesCtl: () => d.profilesCtl,
+      pluginsCtl: () => d.pluginsCtl,
+      backend: () => d.backend,
+      host: () => d.host,
+      tasks: () => d.tasks,
+      moving: () => d.moving,
+      setMoving: (run) => (d.moving = run),
+      setHistoryHeld: (held) => (d.historyHeld = held),
+      guards: d.guards,
+      folderBusy: hold.folderBusy,
+      plainTasks: d.plainTasks,
+      restores: d.restores,
+      events,
+      validConfig,
+      flushTurns: d.flushTurns,
+      flushFileIndexes,
+      closeRuntime: d.closeRuntime,
+      pluginLog,
+      rebasePlugins: d.rebasePlugins,
+      backendRebase: d.backendRebase,
+      appState: d.appState,
+      dropDataStoresUnder: d.dropDataStoresUnder,
+    });
   const core: CoreAppParts = {
+    folder: { exclusive: (work, options) => exclusive()(work, options) },
     harness: { name: harness.name, ...(harness.tagline ? { tagline: harness.tagline } : {}), ...(harness.tone ? { tone: harness.tone } : {}), ...(harness.mods ? { mods: harness.mods } : {}) },
     services: coreServices({ userData: app.getPath("userData"), mock: hooks.mock === true, here, config: () => d.config, translateEngine, pickProfile, validConfig, baseOf }),
     phases: (action) => (action && Object.hasOwn(harness.actions, action) ? (harness.actions[action].phases ?? []) : []),

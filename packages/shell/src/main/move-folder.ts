@@ -432,7 +432,7 @@ async function carryPluginState(root: string, rels: string[], oldKeys: (string |
   }
 }
 
-export interface GuardedMoveDeps {
+export interface GuardedMoveDeps<D = MoveDone> {
   /** The refusals of the move that touch nothing (`precheckMove`): run before the checkpoint turn, so a bad place costs no turn. */
   precheck?(): Promise<unknown>;
   /** The app started quitting: a move not yet begun doesn't start. */
@@ -460,7 +460,7 @@ export interface GuardedMoveDeps {
   /** The runtime was closed: the open task's next follow-up starts a new session from its notes. */
   resumeFromNotes(): Promise<void>;
   /** The move itself (moveFolder). */
-  move(): Promise<MoveDone>;
+  move(): Promise<D>;
 }
 
 /**
@@ -470,7 +470,7 @@ export interface GuardedMoveDeps {
  * engine update or sign-out started, the busy check and the hold happen synchronously, so a send or a restore can't slip in between (one that started
  * meanwhile refuses the move). The answer is data: a failure is a reason, never a thrown error.
  */
-export async function guardedMove(d: GuardedMoveDeps): Promise<{ ok: true; done: MoveDone } | { ok: false; error: MoveError }> {
+export async function guardedMove<D = MoveDone>(d: GuardedMoveDeps<D>): Promise<{ ok: true; done: D } | { ok: false; error: MoveError }> {
   if (d.isBusy() || d.guards.turnBlocked() || d.quitting?.()) return { ok: false, error: "busy" };
   if (d.precheck) {
     try {

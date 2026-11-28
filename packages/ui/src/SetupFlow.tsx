@@ -7,10 +7,11 @@ import { ConnectStep } from "./connections/ConnectStep";
 import { EngineTab } from "./EngineTab";
 import { FolderStep } from "./FolderStep";
 import { systemLanguage } from "./language";
+import { setupStepKind } from "./layout/core-step-kinds";
+import { useBlocks } from "./layout/registry";
 import type { BlockProps } from "./Message";
 import { ProfileStep } from "./ProfileStep";
 import { useProfiles } from "./ProfileSwitcher";
-import { SetupInterviewStep } from "./SetupInterviewStep";
 import { SetupStepForm } from "./SetupStepForm";
 import { Rx } from "./guide";
 
@@ -124,11 +125,13 @@ export function SetupFlow({ client, state, onChange, onCancel, onSettings, onSta
     unready.current = null;
     connectNext.current?.focus();
   }, [connectReady]);
-  const hasInterview = harnessSteps.some((s) => s.kind === "interview");
-  /** The open task, for an interview's Next (it closes the interview's task first). */
+  /** Core mods' step kinds, and the core's own: what a step of such a kind draws and what its Next does. */
+  const registry = useBlocks();
+  const hasKind = harnessSteps.some((s) => setupStepKind(registry, s.kind) !== undefined);
+  /** The open task, for such a step's Next (an interview's closes the interview's task first). */
   const [tasks, setTasks] = useState<TaskView | null>(null);
   useEffect(() => {
-    if (!hasInterview) return;
+    if (!hasKind) return;
     let live = true;
     let seen = false;
     const off = client.onTasks((v) => {
@@ -145,7 +148,7 @@ export function SetupFlow({ client, state, onChange, onCancel, onSettings, onSta
       live = false;
       off();
     };
-  }, [client, hasInterview]);
+  }, [client, hasKind]);
   const headingId = useId();
   const folderFormId = useId();
   const stepFormId = useId();
@@ -188,6 +191,7 @@ export function SetupFlow({ client, state, onChange, onCancel, onSettings, onSta
   }, [step]);
 
   const current: SetupStepView | undefined = step.startsWith("step:") ? harnessSteps.find((s) => stepOf(s.id) === step) : undefined;
+  const kind = current ? setupStepKind(registry, current.kind) : undefined;
   /** The run's steps; while they load, the one opened at. */
   const run = queue ?? (opened ? [opened] : []);
   /** After harness step `id`: the next one, else All set (or back, for a single step). */
@@ -219,13 +223,6 @@ export function SetupFlow({ client, state, onChange, onCancel, onSettings, onSta
   };
   const skip = (id: string) => void settle(id, () => client.setupSteps.skip(id));
   const complete = (id: string) => void settle(id, () => client.setupSteps.complete(id));
-  /** An interview's Next (spec §3): its open task closes with the core closing turn, then the step completes. */
-  const finishInterview = (s: SetupStepView) =>
-    void settle(s.id, async () => {
-      // A stopped closing turn leaves the task open: "didn't go through", and Next can be pressed again.
-      if (tasks?.current?.action === s.action && !(await client.finishTask())) return { ok: false, reason: "open" };
-      return client.setupSteps.complete(s.id);
-    });
 
   /** The profile exists and is active: this run goes on with its harness steps not done (its own setup.json). */
   const created = async (next: AppState) => {
@@ -391,7 +388,7 @@ export function SetupFlow({ client, state, onChange, onCancel, onSettings, onSta
                   />
                 )}
                 {current.kind === "connect" && <ConnectStep client={client} step={current} onReady={(ready) => onConnectReady(current.id, ready)} />}
-                {current.kind === "interview" && <SetupInterviewStep client={client} state={state} step={current} blocks={blocks} stateBlocks={stateBlocks} />}
+                {kind && <kind.Body client={client} state={state} step={current} blocks={blocks} stateBlocks={stateBlocks} />}
                 {stepError && (
                   <Problem>{t(stepError === "failed" ? "setupSteps.failed" : current.kind === "connect" ? "connections.stepIncomplete" : "setupSteps.incomplete")}</Problem>
                 )}
@@ -487,11 +484,11 @@ export function SetupFlow({ client, state, onChange, onCancel, onSettings, onSta
                       {t("setupFlow.next")}
                     </Rx.Button>
                   )}
-                  {/* An interview's Next waits while its task is busy (a turn, the closing turn). */}
-                  {current.kind === "interview" && (
+                  {/* A step kind says when its Next waits (an interview's: while its task is busy) and what it does. */}
+                  {kind && (
                     <Rx.Button
-                      disabled={waiting || (tasks?.current?.action === current.action && tasks?.current?.status !== "waiting")}
-                      onClick={() => finishInterview(current)}
+                      disabled={waiting || kind.busy({ step: current, tasks })}
+                      onClick={() => void settle(current.id, () => kind.next({ client, step: current, tasks }))}
                     >
                       {t("setupFlow.next")}
                     </Rx.Button>

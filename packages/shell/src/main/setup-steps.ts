@@ -1,11 +1,39 @@
 import { type ActionCost, type Collection, type HarnessSecret, type HarnessSettings, type HarnessSetupStep, setupFormSpec, type z } from "@humanharness/harness-sdk";
+import type { CoreAfterBriefInfo, CoreSetupStep, CoreSetupStepKind, CoreSetupStepViewServices } from "@humanharness/mod-sdk/core";
 import type { InputIssue, SettingsResult, SetupStepResult, SetupStepView, SetupStepsState } from "@humanharness/protocol";
 import { APP_SCOPE, type DataContext, DataError, type DataRequest, type DataStore } from "@humanharness/workspace";
 import { DataUnavailable } from "./data-requests";
+import type { ModHost } from "./mods/host";
 import { type SetupFile, SetupStore, type StepMark, emptySetup, setupState } from "./setup-store";
+import { interviewSection } from "./task-prompts";
 
 /** The person, app-wide: setup steps belong to no scope (setup-steps spec §3). */
 const PERSON: DataContext = { who: "person", scope: APP_SCOPE };
+
+/** The step kinds the core serves itself, each as a mod serves its own (`ctx.app.setupStep`). */
+const CORE_KINDS: Record<string, CoreSetupStepKind> = {
+  // An interview needs its task closed and a valid record (setup-steps spec §3).
+  interview: {
+    complete: async (_step, s) => {
+      if (await s.taskOpen()) return { ok: false, reason: "open" };
+      return (await s.written()) ? { ok: true } : { ok: false, reason: "incomplete" };
+    },
+    view: (step, s) => ({ action: step.action, cost: s.action?.cost }),
+  },
+};
+
+/** The mod that serves a kind (`ModHost.setupStep`), if one does. */
+type ProvidedKinds = (kind: string) => CoreSetupStepKind | undefined;
+type Actions = Record<string, { label: string; cost: ActionCost }>;
+
+function kindOf(kind: string, provided: ProvidedKinds | undefined): CoreSetupStepKind | undefined {
+  return provided?.(kind) ?? (Object.hasOwn(CORE_KINDS, kind) ? CORE_KINDS[kind] : undefined);
+}
+
+function viewServices(actions: Actions | undefined, id: string | undefined): CoreSetupStepViewServices {
+  if (id === undefined || !actions || !Object.hasOwn(actions, id)) return {};
+  return { action: { label: actions[id].label, cost: actions[id].cost } };
+}
 
 export interface SetupStepsDeps {
   /** The manifest's `setup`. */
@@ -13,6 +41,10 @@ export interface SetupStepsDeps {
   /** The manifest's collections. */
   data: Record<string, Collection>;
   settings?: HarnessSettings;
+  /** The manifest's actions: a step kind is told of its step's own. */
+  actions?: Actions;
+  /** The step kinds mods serve. Absent: the core's own only. */
+  kind?: ProvidedKinds;
   /** The folder `.harness/` is under (`baseOf`, the profile's folder from plan 7); null before the app is set up. */
   base(): Promise<string | null>;
   /** That folder's data store. */
@@ -100,8 +132,8 @@ export class SetupSteps {
   }
 
   /**
-   * An interview's, a component's or a connect step's end. An interview needs its task closed and a valid record
-   * (spec §3); a connect step needs every secret it lists set (tools spec §9).
+   * The end of any step but a form. A connect step needs every secret it lists set (tools spec §9), a component's
+   * ends here, and any other kind decides for itself (a mod's, else the core's); a kind nobody serves never ends.
    */
   complete(id: unknown): Promise<SetupStepResult> {
     return this.serial(async () => {
@@ -109,12 +141,23 @@ export class SetupSteps {
       if (!step || step.kind === "form") return { ok: false, reason: "unknown" };
       const base = await this.ready();
       if (!base) return { ok: false, reason: "not-ready" };
-      if (step.kind === "interview") {
-        if ((await this.d.openAction().catch(() => undefined)) === step.action) return { ok: false, reason: "open" };
-        if (!(await this.hasRecord(step.writes))) return { ok: false, reason: "incomplete" };
+      if (step.kind === "connect") {
+        if (!(await this.secretsSet(step.secrets))) return { ok: false, reason: "incomplete" };
+      } else if (step.kind !== "component") {
+        const kind = kindOf(step.kind, this.d.kind);
+        if (!kind) return { ok: false, reason: "unknown" };
+        const answer = await this.ask(kind, step);
+        if (!answer.ok) return answer;
       }
-      if (step.kind === "connect" && !(await this.secretsSet(step.secrets))) return { ok: false, reason: "incomplete" };
       return this.mark(base, step.id, "done");
+    });
+  }
+
+  private async ask(kind: CoreSetupStepKind, step: CoreSetupStep) {
+    return kind.complete(step, {
+      ...viewServices(this.d.actions, step.action),
+      taskOpen: async () => step.action !== undefined && (await this.d.openAction().catch(() => undefined)) === step.action,
+      written: async () => step.writes !== undefined && (await this.hasRecord(step.writes)),
     });
   }
 
@@ -300,24 +343,51 @@ export async function recordSetup(ctl: SetupSteps | null, configured: () => Prom
   }
 }
 
+/** What a new task's message carries right after its brief (task-manager.ts). */
+export interface BriefDeps {
+  /** Each interview step's action and the collection it writes (setup-steps spec §3). Absent or empty: none (D0). */
+  interviews?: Record<string, string>;
+  /** The core mods' `on.afterBrief` sections (`afterBriefWith`). Absent: no mod registered one (D0). */
+  afterBrief?(info: { action: string; language: string }): Promise<string[]>;
+}
+
+/** The sections right after a new task's brief: the mods', then the core's for a task of an interview step's action. */
+export async function briefSections(d: BriefDeps, action: string, language: string): Promise<string[]> {
+  const mods = d.afterBrief ? await d.afterBrief({ action, language }) : [];
+  return d.interviews && Object.hasOwn(d.interviews, action) ? [...mods, interviewSection(d.interviews[action])] : mods;
+}
+
+/** `BriefDeps.afterBrief` over the mod host, which also tells each hook the setup step the task's action runs. */
+export function afterBriefWith(mods: Pick<ModHost, "registered" | "afterBrief"> | null, steps: readonly HarnessSetupStep[] | undefined) {
+  if (!mods?.registered("afterBrief")) return undefined;
+  return (info: Omit<CoreAfterBriefInfo, "step">): Promise<string[]> => {
+    const step = steps?.find((s) => "action" in s && s.action === info.action);
+    return mods.afterBrief(step ? { ...info, step } : info);
+  };
+}
+
 /**
- * What the window draws of each setup step (spec §3), in order: a form's fields, an interview's action and cost, a
- * connect step's secrets (ids, labels, help; never a value), a component's name.
+ * What the window draws of each setup step (spec §3), in order: a form's fields, a connect step's secrets (ids, labels,
+ * help; never a value), a component's name, and of any other kind what the one who serves it says (an interview's
+ * action and cost). A kind nobody serves is the step alone: the window shows it as unknown.
  */
-export function setupStepViews(h: {
-  setup?: readonly HarnessSetupStep[];
-  actions: Record<string, { cost: ActionCost }>;
-  data: Record<string, Collection>;
-  settings?: HarnessSettings;
-  secrets?: readonly HarnessSecret[];
-}): SetupStepView[] {
+export function setupStepViews(
+  h: {
+    setup?: readonly HarnessSetupStep[];
+    actions: Actions;
+    data: Record<string, Collection>;
+    settings?: HarnessSettings;
+    secrets?: readonly HarnessSecret[];
+  },
+  kinds?: ProvidedKinds,
+): SetupStepView[] {
   return (h.setup ?? []).map((s): SetupStepView => {
     const base = { id: s.id, kind: s.kind, label: s.label, required: s.required, ...(s.description ? { description: s.description } : {}) };
     if (s.kind === "form") return { ...base, form: setupFormSpec(s, h) };
-    // The manifest guarantees an interview's action exists.
-    if (s.kind === "interview") return { ...base, action: s.action, cost: h.actions[s.action].cost };
     // The manifest guarantees each listed id is declared; the step's order is kept.
     if (s.kind === "connect") return { ...base, secrets: s.secrets.flatMap((id) => (h.secrets ?? []).filter((x) => x.id === id).map((x) => ({ id: x.id, label: x.label, ...(x.help ? { help: x.help } : {}) }))) };
-    return { ...base, component: s.component };
+    if (s.kind === "component") return { ...base, component: s.component };
+    const step: CoreSetupStep = s;
+    return { ...kindOf(step.kind, kinds)?.view(step, viewServices(h.actions, step.action)), ...base } as SetupStepView;
   });
 }

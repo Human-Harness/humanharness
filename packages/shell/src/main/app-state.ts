@@ -21,6 +21,7 @@ import { jobsInfo } from "./jobs/jobs-host";
 import { hatchesState } from "./linked-ipc";
 import { materialAppState } from "./material-ipc";
 import { cleanModels } from "./models";
+import type { ModHost } from "./mods/host";
 import { engineHold, parallelInfo } from "./parallel-config";
 import { type ResolvedReference, displayPath } from "./references";
 import { setupStepViews } from "./setup-steps";
@@ -33,6 +34,8 @@ export interface AppStateDeps {
   hooks: TestHooks;
   /** The plugins, or null without them. */
   pluginsCtl(): unknown;
+  /** The mod host, which serves setup step kinds; null before it exists. */
+  modHost?(): Pick<ModHost, "setupStep"> | null;
   /** The tools host, or null without tools. */
   toolsHost(): { info(): NonNullable<AppState["tools"]> } | null;
   /** The engines this build offers. */
@@ -174,7 +177,7 @@ export function createAppState(d: AppStateDeps): () => Promise<AppState> {
           }
         : {}),
       // Only a harness with setup steps sends them (setup-steps D0).
-      ...(harness.setup ? { setup: setupStepViews(harness) } : {}),
+      ...(harness.setup ? { setup: setupStepViews(harness, (kind) => d.modHost?.()?.setupStep(kind)) } : {}),
       // Only a harness with profiles sends them (profiles D4): what to call one, and its form.
       ...(harness.profiles ? { profiles: { label: harness.profiles.label, form: profileFormSpec(harness) } } : {}),
       // Only a harness with material sends what it takes (material D0).

@@ -31,8 +31,6 @@ export interface EngineSetupIpcDeps {
   /** The running setup step's process, or null. */
   setupRun(): RunningSetup | null;
   setSetupRun(run: RunningSetup | null): void;
-  /** Stops the translation (a reset drops the engine set-up), or nothing without one. */
-  stopTranslation(): Promise<void> | undefined;
   /** Tells the core mods the engine set-up is going (`ctx.app.onEngineChange`), or nothing without a mod host. */
   engineChanged(): Promise<void> | undefined;
   hooks: TestHooks;
@@ -177,8 +175,6 @@ export function engineSetupIpc(d: EngineSetupIpcDeps) {
       await new Promise<void>((resolve, reject) => execFile(terminal.command, terminal.args, (err) => (err ? reject(err) : resolve())));
     },
     "hh:resetSharedConfig": async () => {
-      // A reset drops the engine set-up: a translation run must not keep using it.
-      await d.stopTranslation()?.catch((err: unknown) => console.error("Could not stop the translation", err));
       await d.engineChanged();
       await d.shared().reset();
     },

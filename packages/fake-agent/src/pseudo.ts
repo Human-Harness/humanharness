@@ -1,4 +1,4 @@
-/** The batch a translation prompt carries between `<batch>` and `</batch>` (task-prompts `translatePrompt`). */
+/** The batch a translation prompt carries between `<batch>` and `</batch>` (the language mod's `translatePrompt`). */
 interface Batch {
   forms?: string[];
   strings?: Record<string, string | Record<string, string>>;

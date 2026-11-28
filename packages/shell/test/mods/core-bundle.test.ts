@@ -77,6 +77,19 @@ describe("the documents mod in the built app", () => {
   }, 60000);
 });
 
+describe("the language mod in the built app", () => {
+  it("builds, and every npm package its main imports is one of the app's dependencies", async () => {
+    const repo = path.resolve(__dirname, "../../..");
+    await buildCoreMods(path.join(repo, "mods"), tmp, ["language"]);
+    const built = await fs.readFile(path.join(tmp, "language", "main.js"), "utf8");
+    const specs = [...built.matchAll(/^(?:import|export)\s[^;]*?from\s*"([^"]+)";|^import\s*"([^"]+)";/gm)].map((m) => m[1] ?? m[2]!);
+    const outside = [...new Set(specs.filter((s) => !s.startsWith("node:") && !builtinModules.includes(s) && !s.startsWith(".")))].sort();
+    const app = JSON.parse(await fs.readFile(path.join(repo, "shell/package.json"), "utf8")) as { dependencies: Record<string, string> };
+    const name = (s: string) => s.split("/").slice(0, s.startsWith("@") ? 2 : 1).join("/");
+    expect(outside.filter((s) => !(name(s) in app.dependencies))).toEqual([]);
+  }, 60000);
+});
+
 describe("the core does not import a core mod", () => {
   const repo = path.resolve(import.meta.dirname, "../../..");
   const PACKAGES = ["shell", "protocol", "runtime", "workspace", "harness-sdk", "ui"];

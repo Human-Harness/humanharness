@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import type { ChatEntry } from "@humanharness/protocol";
-import { type UsageMeta, type UsageRecord, UsageLog, compactionRecord, dayTokens, jobRecord, materialRecord, modRecord, measuredMaterialCosts, mergeUsage, profileMeta, profilesUsage, recentUsage, sidekickRecord, sidekickSpent, sidekickWeek, summarizeUsage, taggedRecord, taggedSummary, translateRecord, usageRecord, withSpent } from "../src/main/usage-log";
+import { type UsageMeta, type UsageRecord, UsageLog, compactionRecord, dayTokens, jobRecord, materialRecord, modRecord, measuredMaterialCosts, mergeUsage, profileMeta, profilesUsage, recentUsage, sidekickRecord, sidekickSpent, sidekickWeek, summarizeUsage, taggedRecord, taggedSummary, usageRecord, withSpent } from "../src/main/usage-log";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "hh-"));
 afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -678,14 +678,6 @@ describe("recentUsage: job lines don't push tasks out of the latest lines", () =
 });
 
 describe("translate turns (language spec §5 Measuring)", () => {
-  const profile = { engine: "claude", tier: "light" as const, model: "haiku", effort: "low" as const, cap: 3 };
-  it("records phase translate with the language and batch", () => {
-    const r = translateRecord({ engine: "claude", language: "es", batch: 2, profile, ok: true, usage: { inputTokens: 5, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 } }, "2026-10-28T10:00:00.000Z");
-    expect(r).toMatchObject({ at: "2026-10-28T10:00:00.000Z", engine: "claude", phase: "translate", language: "es", batch: 2, ok: true, tier: "light", model: "haiku" });
-    expect(r.usage?.inputTokens).toBe(5);
-    expect(translateRecord({ engine: "claude", language: "es", batch: 1, profile, ok: false })).not.toHaveProperty("usage");
-  });
-
   it("are not a task's turn, and a turn right before one can't be measured", () => {
     const w = (u: number) => [{ kind: "five_hour", utilization: u, resetsAt: "2099-01-01T00:00:00.000Z" }];
     const usage = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };

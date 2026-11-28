@@ -22,7 +22,7 @@ interface ProfileFields {
  * quiet note before the cap), `phase-change` (the brief of the phase the task enters) and `wrap-up` (the time box's
  * last turn before the close phase). Not the task's phase: that is `taskPhase`. `material`: an AI stage of material
  * processing, not a task's turn (material spec §11). `context-add`: the "Add now" turn of the context panel
- * (context-panel spec §4.1). `translate`: one batch of a translation run (language spec §5), not a task's turn.
+ * (context-panel spec §4.1). `translate`: one batch of a language run (language spec §5), not a task's turn.
  * `sidekick`: a Sidekick turn (sidekick spec §8), not a task's turn. `job`: a background job run's turn (parallel spec
  * §10, part 3 Decision 2). `subagent`: the tokens a turn's subagents used (subagent plan D4), one line per model, written
  * after the turn's own line and apart from it.
@@ -372,26 +372,8 @@ export function subagentRecord(sub: SubagentUsage, engine: string, meta: UsageMe
   };
 }
 
-/** One batch of a translation run (language spec §5). */
-export function translateRecord(
-  o: { engine: string; language: string; batch: number; profile: ModelProfile; ok: boolean; usage?: TurnUsage; limits?: LimitWindow[] },
-  at: string = new Date().toISOString(),
-): UsageRecord {
-  return {
-    at,
-    engine: o.engine,
-    phase: "translate",
-    language: o.language,
-    batch: o.batch,
-    ...profileMeta(o.profile),
-    ok: o.ok,
-    ...(o.usage ? { usage: o.usage } : {}),
-    ...(o.limits ? { limits: o.limits } : {}),
-  };
-}
-
 /**
- * Lines that are no task's turn: material stages, translation batches, Sidekick turns and job runs. Job lines are told
+ * Lines that are no task's turn: material stages, translate batches, Sidekick turns and job runs. Job lines are told
  * apart by `phase: "job"`, never by their id (a job may be called "questions").
  */
 const notTask = (r?: UsageRecord): boolean => r?.phase === "material" || r?.phase === "translate" || r?.phase === "job" || isTagged(r);
@@ -492,7 +474,7 @@ function recentAverages(values: Map<string, number[]>): Record<string, number> {
  * last RECENT_TASKS measured tasks. Tokens work the same way for every engine: a task counts when all
  * of its turns reported usage. Free questions count under "questions". Lines from before tasks were
  * logged count as a task each. Other use of the same account counts too, so it is a rough guide.
- * Checkpoint turns, compaction lines and tool rows (TOOL_ROW_KINDS) are left out, and so are material stages, translation batches, Sidekick turns
+ * Checkpoint turns, compaction lines and tool rows (TOOL_ROW_KINDS) are left out, and so are material stages, translate batches, Sidekick turns
  * and job runs (not tasks; their windows still count as the latest limits). Job lines are told apart by `phase: "job"`,
  * never by their id (a job may be called "questions").
  */
@@ -514,7 +496,7 @@ export function summarizeUsage(records: UsageRecord[], primary: string | undefin
     const before = window(r);
     const next = all[i + 1];
     const after = window(next);
-    // A material stage, translation batch, Sidekick turn or job's right after the turn would be charged to it: the turn can't be measured.
+    // A material stage, translate batch, Sidekick turn or job's right after the turn would be charged to it: the turn can't be measured.
     if (!before || !after || before.resetsAt !== after.resetsAt || notTask(next)) task.measured = false;
     else task.total += Math.max(0, after.utilization - before.utilization);
     if (r.usage) task.tokens += turnTokens(r.usage);

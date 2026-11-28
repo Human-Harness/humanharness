@@ -4,7 +4,7 @@ import type { ModHost } from "./host";
 
 /**
  * The app channels a core mod answers (`ctx.handle`): the reader's five, the nine of reviews and the file timeline's
- * three, all the documents mod's.
+ * three, all the documents mod's; and the five of the language mod.
  * Sidekick's 26 left for the mod's own channels in 1b, the context panel's seven in context-cleanup, search's two in
  * search-cleanup.
  */
@@ -26,9 +26,15 @@ export const MOD_APP_CHANNELS = [
   "hh:fileTimeline",
   "hh:fileDiff",
   "hh:fileRestore",
+  "hh:languageState",
+  "hh:languageChoose",
+  "hh:languageTranslate",
+  "hh:languageCancel",
+  "hh:languageStrings",
 ] as const satisfies readonly InvokeChannel[];
 
 const notReady = () => ({ ok: false, reason: "not-ready" });
+const failed = () => ({ ok: false, reason: "failed" });
 
 /** What each call answers while the mod that handles it is off: what the window already handles. */
 const OFF: Record<(typeof MOD_APP_CHANNELS)[number], (args: unknown[]) => unknown> = {
@@ -51,6 +57,12 @@ const OFF: Record<(typeof MOD_APP_CHANNELS)[number], (args: unknown[]) => unknow
   "hh:fileTimeline": notReady,
   "hh:fileDiff": notReady,
   "hh:fileRestore": notReady,
+  // The preload's own fallbacks (preload/language.ts): no state, no switch, no run, English.
+  "hh:languageState": () => null,
+  "hh:languageChoose": failed,
+  "hh:languageTranslate": failed,
+  "hh:languageCancel": () => ({ ok: false }),
+  "hh:languageStrings": () => ({}),
 };
 
 /**

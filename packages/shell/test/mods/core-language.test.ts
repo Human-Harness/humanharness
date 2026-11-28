@@ -106,7 +106,6 @@ function lifecycle(h: ModHost | null, over: Record<string, unknown> = {}) {
   const save = vi.fn(async () => ({}));
   const d = {
     config: { load: async () => ({ language: "fr" }), save },
-    translation: undefined,
     harness: { actions: {} },
     appMods: { state: { modHost: h } },
     guards: { switchEngine },
@@ -125,18 +124,13 @@ describe("ctx.app.strings.provide: the core's go-back dialog", () => {
     const { h, app } = await loaded();
     const provide = vi.fn(async (_language: string) => ({ "core:goBack.yes": "Revenir", "core:goBack.cancel": "Annuler" }) as Record<string, string>);
     app.strings.provide(provide);
-    const old = { strings: vi.fn(async () => ({})) };
-    await lifecycle(h, { translation: old }).change.confirmGoBack(null, ask);
+    await lifecycle(h).change.confirmGoBack(null, ask);
     expect(provide).toHaveBeenCalledWith("fr");
     expect(words().buttons).toContain("Revenir");
-    expect(old.strings).not.toHaveBeenCalled();
   });
 
-  it("with no provider asks the app's own translation, and with none is in English", async () => {
+  it("with no provider, or no mod host, is in English", async () => {
     const { h } = await loaded();
-    const old = { strings: vi.fn(async () => ({})) };
-    await lifecycle(h, { translation: old }).change.confirmGoBack(null, ask);
-    expect(old.strings).toHaveBeenCalledWith("fr", {});
     await lifecycle(h).change.confirmGoBack(null, ask);
     expect(words().buttons).toContain("Go back");
     await lifecycle(null).change.confirmGoBack(null, ask);
@@ -179,7 +173,6 @@ describe("ctx.app.onEngineChange", () => {
     app.onEngineChange(() => void order.push("mod"));
     const ipc = engineSetupIpc({
       hooks: {},
-      stopTranslation: () => undefined,
       engineChanged: () => h.engineChanged(),
       shared: () => ({ reset: async () => void order.push("reset") }),
     } as never);

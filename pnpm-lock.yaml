@@ -626,6 +626,34 @@ importers:
         specifier: ^19.3.0
         version: 19.3.0(react@19.3.0)
 
+  packages/mods/language:
+    dependencies:
+      '@humanharness/blocks':
+        specifier: workspace:*
+        version: link:../../blocks
+      '@humanharness/engines':
+        specifier: workspace:*
+        version: link:../../engines
+      '@humanharness/harness-sdk':
+        specifier: workspace:*
+        version: link:../../harness-sdk
+      '@humanharness/i18n':
+        specifier: workspace:*
+        version: link:../../i18n
+      '@humanharness/mod-sdk':
+        specifier: workspace:*
+        version: link:../../mod-sdk
+      '@humanharness/protocol':
+        specifier: workspace:*
+        version: link:../../protocol
+      '@humanharness/runtime':
+        specifier: workspace:*
+        version: link:../../runtime
+    devDependencies:
+      '@humanharness/fake-agent':
+        specifier: workspace:*
+        version: link:../../fake-agent
+
   packages/mods/search:
     dependencies:
       '@humanharness/blocks':
@@ -875,6 +903,9 @@ importers:
       '@humanharness/mod-home':
         specifier: workspace:*
         version: link:../mods/home
+      '@humanharness/mod-language':
+        specifier: workspace:*
+        version: link:../mods/language
       '@humanharness/mod-sdk':
         specifier: workspace:*
         version: link:../mod-sdk

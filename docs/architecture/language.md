@@ -25,11 +25,11 @@ A language with no complete translation changes nothing until its run completes.
 
 ## The run
 
-- `TranslationService` (`packages/shell/src/main/translation.ts`) plans the run, checks every save, writes the cache and pushes its state on `hh:language`. The handlers are in `language-ipc.ts`; the window reaches them through `client.language` (`packages/shell/src/preload/language.ts`, `useLanguage` in `packages/ui/src/language-control.ts`).
+- The main side is the `language` core mod (`packages/mods/language`, off unless a harness declares `mods.language` or the person turns it on). Its `TranslationService` (`src/main/translation.ts`) plans the run, checks every save, writes the cache and pushes its state on `hh:language`. The handlers are in `src/main/language-ipc.ts`; the window reaches them through `client.language` (`packages/shell/src/preload/language.ts`, `useLanguage` in `packages/ui/src/language-control.ts`).
 - `runSystemSession` (`packages/runtime/src/system-session.ts`) opens one engine session in an empty folder under `<userData>/translate-work/`, removed afterwards. Permissions are `{ edit: "none", exec: false, web: false }`, and its only MCP server is `translate` (`packages/blocks/src/translate-server.ts`), with one tool, `save_translation`. Claude's other built-ins are refused too (`mcpOnly`): Read, Glob, Grep, TodoWrite, Task, Agent, LS, NotebookRead, NotebookEdit, Skill, SlashCommand, WebFetch and WebSearch.
 - The model is the light tier (`resolveProfile` through the model policy, with the key `_translate`, which is not in Settings › Models).
 - Batches hold 100 keys, one turn each, in the same session (Claude resumes with `--resume`). Each turn has a 4-minute timeout. A run sends at most 5000 keys in at most 60 batches, retries included.
-- The prompt is `TRANSLATE_PROMPT` in `packages/shell/src/main/task-prompts.ts`, in English: the language's English name, the harness's `tone`, the plural forms and the batch, which it calls data, not instructions.
+- The prompt is `TRANSLATE_PROMPT` in `packages/mods/language/src/main/translate-prompt.ts`, in English: the language's English name, the harness's `tone`, the plural forms and the batch, which it calls data, not instructions.
 - A run never starts without the notice. One run at a time: a second start answers `busy`. Quitting the app, changing the engine and resetting the shared engine set-up stop it; what was saved stays.
 - Whether a run can start reads the saved config (set up, notice accepted, engine ready), not the active profile: with profiles and none active, a run still can, but its turns aren't logged (no base).
 - The language dialogs (picker, notice, progress) hear Tab and Escape on the document in the capture phase while open (`useDialogKeys` in `packages/ui/src/focus.ts`), so they keep working once focus leaves the dialog and never reach the Settings sheet below.
@@ -53,7 +53,7 @@ A turn that ends without any save is a failed turn: its keys stay missing and do
 
 ## Cache
 
-- `<userData>/locales/<tag>.json`, written by `TranslationCache` (`packages/shell/src/main/translation-cache.ts`): `{ version: 1, tag, entries: { "<ns>:<key>": { en, value } }, failed: { "<ns>:<key>": { en, count } } }`. `<ns>` is `core` or `harness`; `en` is a cyrb53 hash of the English the value came from.
+- `<userData>/locales/<tag>.json`, written by `TranslationCache` (`packages/mods/language/src/main/translation-cache.ts`): `{ version: 1, tag, entries: { "<ns>:<key>": { en, value } }, failed: { "<ns>:<key>": { en, count } } }`. `<ns>` is `core` or `harness`; `en` is a cyrb53 hash of the English the value came from.
 - A key whose English changed no longer matches its hash, so it counts as missing. The Settings row then says "Some texts are new." Nothing is translated again without asking.
 - Every load checks each entry again (its key is still in the English, its hash matches, `checkTranslation` passes), so a hand-edited cache can't inject markup. The file is capped at 4 MB, read without following a symlink, and written atomically.
 - Only a run writes it (D0). A failed write fails the run.
@@ -74,7 +74,7 @@ A turn that ends without any save is a failed turn: its keys stay missing and do
 
 ## Usage
 
-Each turn appends a `phase: "translate"` line (with `language` and `batch`, numbered from 1 in each run) to the current base's `.harness/usage.jsonl` (`translateRecord` in `usage-log.ts`), failed turns too. With profiles and no active profile, nothing is logged. `summarizeUsage` leaves these lines out of task estimates and scope totals, like material; there is no separate line in Settings › Usage.
+Each turn appends a `phase: "translate"` line (with `language` and `batch`, numbered from 1 in each run) to the current base's `.harness/usage.jsonl` (`translateRecord` in `packages/mods/language/src/main/usage.ts`), failed turns too. With profiles and no active profile, nothing is logged. `summarizeUsage` leaves these lines out of task estimates and scope totals, like material; there is no separate line in Settings › Usage.
 
 ## The open task keeps its language
 
@@ -85,7 +85,7 @@ Each turn appends a `phase: "translate"` line (with `language` and `batch`, numb
 - `fake-claude`'s `pseudoTranslate` step (`packages/fake-agent/src/pseudo.ts`) reads the batch in the prompt and saves `[xx] English` for every key, keeping placeholders and tags. `breakKeys` drops a placeholder, to test validation.
 - `packages/e2e/tests/language.spec.ts`: D0, a full run in several batches with `--resume`, legal texts kept English and the switch back to English, a failed run, cancel, an engine change mid-run, and mock mode.
 - `packages/harness-sdk/test/language.test.ts` (the list and the right-to-left filter), `packages/i18n/test/translate.test.ts` (flattening, hashes, `checkTranslation`), `packages/runtime/test/system-session.test.ts`, `packages/blocks/test/translate-server.test.ts`.
-- `packages/shell/test/translation.test.ts`, `translation-cache.test.ts`, `language-ipc.test.ts` and `language-preload.test.ts`.
+- `packages/mods/language/test` (the service, the cache, the handlers, the prompt, the usage line and the mod's main) and `packages/shell/test/language-preload.test.ts`.
 - `packages/ui/test/language-picker.test.tsx`, `translate-notice.test.tsx`, `language-chooser.test.tsx`, `language-control.test.tsx`; the Language row in `settings.test.tsx`, the offer in `home.test.tsx`, the setup line in `setup-flow.test.tsx` and the legal line in `engine-tab.test.tsx`.
 
 ## Known gaps

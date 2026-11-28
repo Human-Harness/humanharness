@@ -156,7 +156,7 @@ refusal comes back as data: `not-ready`, `busy`, `open`, `invalid` (with `errors
 - **Engine change** (`archiveChatsOnEngineChange` in `engine-switch.ts`). The active profile's chat is archived as
   before; every other registered profile's chat is archived right away too. Only the active profile can have an open
   task (a switch closes it); one a crash left elsewhere ends on arrival.
-- **Moving the folder** (`MoveDeps.subfolders` in `move-folder.ts`). The registry's ids, archived ones included: every
+- **Moving the folder** (the `move-folder` core mod, off unless the harness declares it; `MoveDeps.subfolders` in `packages/mods/move-folder/src/main/move-folder.ts`). The registry's ids, archived ones included: every
   profile's tracked files are compared after the copy (each prefixed with its id), each profile's notes are made
   relative, and each profile's history moves to its new place. A failure puts every moved history back. The journal
   lists them from the start (`histories: [{ rel, setAside? }]`), and `recoverMove` settles each. In a profiles app with
@@ -173,7 +173,7 @@ second profile is created.
 - `packages/harness-sdk/test/profiles.test.ts`: the manifest rules and the form. `packages/workspace/test/profiles.test.ts`:
   the registry.
 - `packages/shell/test/profile-base.test.ts`, `profile-switch.test.ts`, `profiles.test.ts`, `holds.test.ts`,
-  `config.test.ts`, `usage-log.test.ts`, `engine-switch.test.ts`, `move-folder.test.ts`.
+  `config.test.ts`, `usage-log.test.ts`, `engine-switch.test.ts`; the move with profiles is in `packages/mods/move-folder/test/move-folder.test.ts`.
 - `packages/ui/test/profiles.test.tsx` (the switcher), `profile-setup.test.tsx` (the setup screen and Home),
   `profiles-settings.test.tsx` (People and Usage by person).
 - `packages/fake-agent/fixtures/profiles-harness` (id `family`).

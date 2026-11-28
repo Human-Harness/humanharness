@@ -38,6 +38,8 @@ const topic = (id: string, label: string, description: string, tier: Tier = "sta
 
 export default defineHarness({
   id: "demo",
+  // Translating the app is the language mod (off unless a harness declares it).
+  mods: { language: {} },
   name: "Demo",
   core: "^0.1.0",
   engines: ["claude", "codex", "opencode"],

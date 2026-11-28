@@ -1,0 +1,21 @@
+{
+  "name": "@humanharness/mod-language",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "exports": { ".": "./src/main.ts" },
+  "scripts": { "typecheck": "tsc -p tsconfig.json" },
+  "dependencies": {
+    "@humanharness/blocks": "workspace:*",
+    "@humanharness/engines": "workspace:*",
+    "@humanharness/harness-sdk": "workspace:*",
+    "@humanharness/i18n": "workspace:*",
+    "@humanharness/mod-sdk": "workspace:*",
+    "@humanharness/protocol": "workspace:*",
+    "@humanharness/runtime": "workspace:*"
+  },
+  "devDependencies": {
+    "@humanharness/fake-agent": "workspace:*"
+  }
+}

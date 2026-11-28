@@ -106,7 +106,6 @@ import { createScopeStores } from "./scope-stores";
 import { createRuntimeWiring } from "./runtime-wiring";
 import { createAppMods } from "./mods/app-mods";
 import { createAppViews } from "./app-views";
-import { type TranslationService } from "./translation";
 import type { MaterialService } from "./material";
 import type { MaterialJobs } from "./material-jobs";
 import { type MaterialStageDeps } from "./material-stage";
@@ -697,10 +696,7 @@ const materialStageDeps: MaterialStageDeps = {
   log: (base, record) => new UsageLog(base).append(record),
 };
 
-/** Language on demand (plan 5b); built once the harness is loaded. Nothing is written until a run saves (D0). */
-let translation: TranslationService | null = null;
-
-/** Asking before a go-back, the translation's engine and a config save that changes the engine (engine-change.ts). */
+/** Asking before a go-back, the engine a translating mod runs on and a config save that changes the engine (engine-change.ts). */
 const engineChange = createEngineChange(() => lifecycle);
 
 /** The jobs' wiring over the app's own (jobs/jobs-wiring.ts): single mode's or the board's. */
@@ -1194,12 +1190,6 @@ const lifecycle = {
   },
   set toolsHost(v) {
     toolsHost = v;
-  },
-  get translation() {
-    return translation;
-  },
-  set translation(v) {
-    translation = v;
   },
   get userLayerWatch() {
     return appMods.state.userLayerWatch;

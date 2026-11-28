@@ -30,7 +30,6 @@ import { buildBoardHost } from "./board-host-wiring";
 import { buildJobsHost, buildSingleJobs } from "./jobs/jobs-wiring";
 import { buildMaterial, buildMaterialJobs } from "./material-wiring";
 import { buildTaskAttention, keepNotification } from "./task-attention";
-import { buildTranslation } from "./translation";
 import { cleanModels, pinnedBudget } from "./models";
 import { createToolsHost, slotTaskOf } from "./tools/tools-host";
 import defaultLayoutJson from "./mods/default-layout.json";
@@ -486,19 +485,6 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
   d.materialJobs = d.materialSvc
     ? buildMaterialJobs(d.materialSvc, () => !d.quitting && d.moving === null && !d.tasks.isBusy() && hold.turnBlocked() === null && !hold.folderBusy())
     : null;
-  d.translation = buildTranslation({
-    userData: app.getPath("userData"),
-    ...(harness.tone ? { tone: harness.tone } : {}),
-    config: () => d.config,
-    mock: hooks.mock === true,
-    translateEngine,
-    command: async (engine) => hooks.engines?.[engine.id] ?? (await engineCommand(engine, commandDeps, { sharedPath: hasEnginePresets(harness) }).catch(() => null)),
-    pickProfile,
-    validConfig,
-    baseOf,
-    serverEntry: path.join(here, "translate-server.js"),
-    send: (state) => sendToWindow("hh:language", state),
-  });
 }
 
 /** The primary instance (it holds the single-instance lock): "ready", the window, and the quit. */
@@ -734,8 +720,6 @@ export function onPrimary(d: LifecycleDeps): void {
       d.toolsHost?.stop();
       // The backend stops for good (SIGTERM, SIGKILL after 3 s) before the agent goes; nothing starts it again.
       await d.backend?.stop({ quit: true }).catch((err: unknown) => console.error("Could not stop the backend", err));
-      // A translation run stops; the batches it saved stay.
-      await d.translation?.stop().catch((err: unknown) => console.error("Could not stop the translation", err));
       try {
         if (boardClosed) await boardClosed;
         await (d.host ? closeRuntime() : dropRuntime());

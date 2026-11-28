@@ -6,7 +6,7 @@ import type { CoreApp } from "@humanharness/mod-sdk/core";
 import type { SystemSessionOptions } from "@humanharness/runtime";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import mod from "../src/main";
-import { LANGUAGE_CHANNELS } from "../src/main/language-ipc";
+import { LANGUAGE_CALLS } from "../src/api";
 import { TranslationService } from "../src/main/translation";
 
 const run = vi.hoisted(() => vi.fn());
@@ -49,8 +49,9 @@ function load(over: Record<string, unknown> = {}) {
   const push = vi.fn();
   mod.main!({
     app: app as unknown as CoreApp,
-    handle: (name: string, fn: (...args: unknown[]) => unknown) => {
-      handled.set(name, fn);
+    ipc: (name: string, fn: (payload: unknown) => unknown) => {
+      // The ui sends a call's arguments as one array.
+      handled.set(name, (...args: unknown[]) => fn(args));
       return () => {};
     },
     push,
@@ -65,8 +66,8 @@ describe("the language mod's main", () => {
     expect(() => mod.main!({} as never)).not.toThrow();
   });
 
-  it("answers the five language channels", () => {
-    expect([...load().handled.keys()].sort()).toEqual([...LANGUAGE_CHANNELS].sort());
+  it("answers its five calls", () => {
+    expect([...load().handled.keys()].sort()).toEqual([...LANGUAGE_CALLS].sort());
   });
 
   it("stops a run when the app quits, the engine changes or the mod is turned off", async () => {
@@ -101,20 +102,20 @@ describe("the language mod's main", () => {
 
   it("in mock mode never translates and asks for no engine", async () => {
     const { app, handled } = load({ mock: true });
-    expect(await handled.get("hh:languageState")!({})).toMatchObject({ language: "en", canTranslate: "mock" });
-    await handled.get("hh:languageTranslate")!("es", {});
+    expect(await handled.get("state")!({})).toMatchObject({ language: "en", canTranslate: "mock" });
+    await handled.get("translate")!("es", {});
     expect(app.engineReady).not.toHaveBeenCalled();
     expect(run).not.toHaveBeenCalled();
   });
 
   it("with no engine ready starts nothing; the engine's name is the set-up one's", async () => {
     const { handled } = load({ engineReady: async () => null });
-    expect(await handled.get("hh:languageState")!({})).toMatchObject({ canTranslate: "no-engine", engineName: expect.any(String) });
-    expect(await handled.get("hh:languageTranslate")!("es", {})).toMatchObject({ ok: false });
+    expect(await handled.get("state")!({})).toMatchObject({ canTranslate: "no-engine", engineName: expect.any(String) });
+    expect(await handled.get("translate")!("es", {})).toMatchObject({ ok: false });
     expect(run).not.toHaveBeenCalled();
   });
 
-  it("a run uses the app's engine, command, light model and server entry, pushes on hh:language and logs each turn", async () => {
+  it("a run uses the app's engine, command, light model and server entry, pushes `changed` and logs each turn", async () => {
     let options!: SystemSessionOptions;
     run.mockImplementation(async (o: SystemSessionOptions) => {
       options = o;
@@ -123,8 +124,8 @@ describe("the language mod's main", () => {
       return { ok: false, turns: 1, error: { code: "agent-crashed" } };
     });
     const { app, handled, push } = load();
-    expect(await handled.get("hh:languageTranslate")!("es", {})).toEqual({ ok: true });
-    await vi.waitFor(() => expect(push).toHaveBeenLastCalledWith("hh:language", expect.objectContaining({ run: expect.objectContaining({ status: "failed" }) })));
+    expect(await handled.get("translate")!("es", {})).toEqual({ ok: true });
+    await vi.waitFor(() => expect(push).toHaveBeenLastCalledWith("changed", expect.objectContaining({ run: expect.objectContaining({ status: "failed" }) })));
 
     expect(app.engineReady).toHaveBeenCalledWith(true);
     expect(app.engineCommand).toHaveBeenCalledWith("claude");

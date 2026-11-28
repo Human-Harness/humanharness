@@ -94,6 +94,15 @@ describe("ctx.setupStep: a mod's kind", () => {
     expect(client.setupCalls.some((c) => c.startsWith("complete:"))).toBe(false);
   });
 
+  it("the core serves no kind of its own: an interview step with no mod's ui is an unknown kind too", async () => {
+    const client = quizClient(false);
+    client.state = { ...client.state, setup: [{ id: "level", kind: "interview", label: "Your level", required: false, action: "conocerte", cost: "heavy" }] };
+    await flow(client, () => {});
+    expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Start" })).toBeNull();
+    expect(screen.queryByText(/of your AI plan/)).toBeNull();
+  });
+
   it("goes when its mod's registration is taken away", async () => {
     const client = quizClient();
     let off!: () => void;

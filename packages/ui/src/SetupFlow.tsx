@@ -7,7 +7,6 @@ import { ConnectStep } from "./connections/ConnectStep";
 import { EngineTab } from "./EngineTab";
 import { FolderStep } from "./FolderStep";
 import { systemLanguage } from "./language";
-import { setupStepKind } from "./layout/core-step-kinds";
 import { corePlace } from "./layout/CorePlace";
 import { useBlocks } from "./layout/registry";
 import type { BlockProps } from "./Message";
@@ -72,7 +71,7 @@ export interface SetupFlowProps {
   newProfile?: boolean;
   /** The harness's own step components (`component` steps), by the name the manifest gives. */
   components?: Record<string, ComponentType<SetupStepProps>>;
-  /** The harness's block components and state-only blocks, for an interview's chat. */
+  /** The harness's block components and state-only blocks, for a step kind's body (a chat). */
   blocks?: Record<string, ComponentType<BlockProps>>;
   stateBlocks?: string[];
 }
@@ -126,10 +125,11 @@ export function SetupFlow({ client, state, onChange, onCancel, onSettings, onSta
     unready.current = null;
     connectNext.current?.focus();
   }, [connectReady]);
-  /** Core mods' step kinds, and the core's own: what a step of such a kind draws and what its Next does. */
+  /** Core mods' step kinds: what a step of such a kind draws and what its Next does; the first one counts. */
   const registry = useBlocks();
-  const hasKind = harnessSteps.some((s) => setupStepKind(registry, s.kind) !== undefined);
-  /** The open task, for such a step's Next (an interview's closes the interview's task first). */
+  const kindOf = (name: string) => registry.slot("setupStep").find((e) => e.kind === name);
+  const hasKind = harnessSteps.some((s) => kindOf(s.kind) !== undefined);
+  /** The open task, for such a step's Next (it may wait for the step's task, or close it first). */
   const [tasks, setTasks] = useState<TaskView | null>(null);
   useEffect(() => {
     if (!hasKind) return;
@@ -192,7 +192,7 @@ export function SetupFlow({ client, state, onChange, onCancel, onSettings, onSta
   }, [step]);
 
   const current: SetupStepView | undefined = step.startsWith("step:") ? harnessSteps.find((s) => stepOf(s.id) === step) : undefined;
-  const kind = current ? setupStepKind(registry, current.kind) : undefined;
+  const kind = current ? kindOf(current.kind) : undefined;
   /** The run's steps; while they load, the one opened at. */
   const run = queue ?? (opened ? [opened] : []);
   /** After harness step `id`: the next one, else All set (or back, for a single step). */
@@ -483,7 +483,7 @@ export function SetupFlow({ client, state, onChange, onCancel, onSettings, onSta
                       {t("setupFlow.next")}
                     </Rx.Button>
                   )}
-                  {/* A step kind says when its Next waits (an interview's: while its task is busy) and what it does. */}
+                  {/* A step kind says when its Next waits and what it does. */}
                   {kind && (
                     <Rx.Button
                       disabled={waiting || kind.busy({ step: current, tasks })}

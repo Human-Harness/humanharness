@@ -1,6 +1,7 @@
 import { Group, IconButton, Row, SecondaryPage, SectionHead } from "./guide";
 import { Toggle } from "./guide/Toggle";
 import { useDialogKeys } from "./focus";
+import { ChatView } from "./ChatView";
 import { Quiet, StatusLine } from "./SettingsPage";
 export * from "./client";
 export * from "./state";
@@ -44,6 +45,9 @@ export { Hidden, Icon, Rx } from "./guide";
 export { byDay, entryLabel, sameDay } from "./history-labels";
 // Core-only guide pieces for the core mods (not in hh.d.ts).
 export { Button, ICON_NAMES, type IconName, Option, OptionGroup, Segmented } from "./task-view/pieces";
+// A core mod's setup step kind (mods step 5): its types, and the chat its body may draw (core-only, as above).
+export type { SetupStepKind, SetupStepKindProps } from "./layout/registry";
+export { ChatView };
 // The language mod's Settings row and dialogs (mods step 5): imported, then exported, so they stay core-only.
 export { Quiet, StatusLine, useDialogKeys };
 // The History panel's page shell: imported, then exported, so it stays out of hh.d.ts like Settings' pieces below.

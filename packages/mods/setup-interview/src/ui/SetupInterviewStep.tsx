@@ -1,9 +1,6 @@
 import type { ComponentType } from "react";
 import { useTranslation } from "react-i18next";
-import { ChatView } from "./ChatView";
-import type { AppState, HarnessClient, SetupStepView } from "./client";
-import type { BlockProps } from "./Message";
-import { Rx } from "./guide";
+import { type AppState, type BlockProps, ChatView, type HarnessClient, Rx, type SetupStepView } from "@humanharness/ui";
 
 /**
  * An `interview` step's body (setup-steps spec §3): its cost when it isn't light, then its task's chat, slim. The

@@ -25,7 +25,7 @@ function localClient() {
 /** The notice with its state kept, as Home and Settings keep it. */
 function Notice({ client }: { client: FakeClient }) {
   const [state, setState] = useState<AppState>(client.state);
-  return <BackupNotice client={client} state={state} onChange={setState} />;
+  return <BackupNotice client={client} api={client.folderMove} state={state} onChange={setState} />;
 }
 
 describe("BackupNotice", () => {
@@ -66,8 +66,8 @@ describe("BackupNotice", () => {
     const client = localClient();
     let finish!: () => void;
     const gate = new Promise<void>((r) => (finish = r));
-    const move = client.moveFolder.bind(client);
-    client.moveFolder = async (to: string) => {
+    const move = client.folderMove.move;
+    client.folderMove.move = async (to: string) => {
       await gate;
       return move(to);
     };
@@ -193,7 +193,7 @@ describe("BackupNotice", () => {
 
   it("a move that throws reads as a failed move", async () => {
     const client = localClient();
-    client.moveFolder = async () => Promise.reject(new Error("ipc"));
+    client.folderMove.move = async () => Promise.reject(new Error("ipc"));
     await renderIn("en", <Notice client={client} />, { theme: true });
     fireEvent.click(screen.getByRole("button", { name: "Move to Google Drive" }));
     expect((await screen.findByRole("alert")).textContent).toBe("I couldn't move your folder. It's still where it was.");
@@ -285,8 +285,8 @@ describe("A move in progress, across views", () => {
     const client = localClient();
     let finish!: () => void;
     const gate = new Promise<void>((r) => (finish = r));
-    const move = client.moveFolder.bind(client);
-    client.moveFolder = async (to: string) => {
+    const move = client.folderMove.move;
+    client.folderMove.move = async (to: string) => {
       await gate;
       return move(to);
     };

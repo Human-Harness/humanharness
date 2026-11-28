@@ -1,10 +1,11 @@
-// The mod's main: `hh:moveFolder`, which runs the move inside the app's exclusive folder service.
+// The mod's main: its own `move` call, which runs the move inside the app's exclusive folder service.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { CoreFolderTools } from "@humanharness/mod-sdk/core";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { pluginStateKey } from "../../../shell/src/main/plugin-state";
+import { moveApi } from "../src/api";
 import mod from "../src/main";
 
 const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "hh-")));
@@ -45,16 +46,25 @@ function start(o: { quitting?: boolean; keepOld?: boolean } = {}) {
   });
   const handlers = new Map<string, (to: unknown) => Promise<unknown>>();
   const app = { userData: path.join(base, "userData"), folder: { quitting: () => o.quitting === true, exclusive } };
-  mod.main?.({ app, handle: (channel: string, fn: (to: unknown) => Promise<unknown>) => void handlers.set(channel, fn) } as never);
-  return { from, to, runs, exclusive, saveFolder, handlers, move: (target: unknown) => handlers.get("hh:moveFolder")!(target) };
+  mod.main?.({ app, ipc: (name: string, fn: (to: unknown) => Promise<unknown>) => void handlers.set(name, fn) } as never);
+  return { from, to, runs, exclusive, saveFolder, handlers, move: (target: unknown) => handlers.get("move")!(target) };
 }
 
 describe("the move-folder mod's main", () => {
-  it("registers hh:moveFolder, and nothing on a headless run", () => {
-    expect([...start().handlers.keys()]).toEqual(["hh:moveFolder"]);
-    const handle = vi.fn();
-    mod.main?.({ handle } as never);
-    expect(handle).not.toHaveBeenCalled();
+  it("registers its own `move` call, and nothing on a headless run", () => {
+    expect([...start().handlers.keys()]).toEqual(["move"]);
+    const ipc = vi.fn();
+    mod.main?.({ ipc } as never);
+    expect(ipc).not.toHaveBeenCalled();
+  });
+
+  it("is what the ui calls: the path goes as it is, and the answer or the rejection comes back", async () => {
+    const t = start();
+    const call = vi.fn(async (name: string, payload?: unknown) => t.handlers.get(name)!(payload));
+    expect(await moveApi({ call }).move(t.to)).toEqual({ ok: true, state: { moved: true } });
+    expect(call.mock.calls).toEqual([["move", t.to]]);
+    // With the mod off the call rejects: the notice reads that as a failed move.
+    await expect(moveApi({ call: async () => Promise.reject(new Error('Mod "move-folder" is off')) }).move(t.to)).rejects.toThrow("is off");
   });
 
   it("moves the folder inside the exclusive service and answers the new state", async () => {

@@ -73,7 +73,6 @@ export interface Invoke {
   "hh:resetSharedConfig": H["resetSharedConfig"];
   "hh:getUsage": H["getUsage"];
   "hh:revealFolder": H["revealFolder"];
-  "hh:moveFolder": H["moveFolder"];
   "hh:getTasks": H["getTasks"];
   "hh:choose": H["choose"];
   "hh:respond": H["respond"];

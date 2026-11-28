@@ -52,7 +52,6 @@ const client: HarnessClient = {
   resetSharedConfig: () => invoke("hh:resetSharedConfig"),
   getUsage: () => invoke("hh:getUsage"),
   revealFolder: () => invoke("hh:revealFolder"),
-  moveFolder: (to) => invoke("hh:moveFolder", to),
   getTasks: () => invoke("hh:getTasks"),
   onTasks: (listener) => subscribe("hh:tasks", listener),
   choose: (option, task) => invoke("hh:choose", option, task),

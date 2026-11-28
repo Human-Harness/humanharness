@@ -52,8 +52,8 @@ describe("the move-folder mod's UI", () => {
     const client = family();
     let finish!: () => void;
     const gate = new Promise<void>((resolve) => (finish = resolve));
-    const move = client.moveFolder.bind(client);
-    client.moveFolder = async (to: string) => {
+    const move = client.folderMove.move;
+    client.folderMove.move = async (to: string) => {
       await gate;
       return move(to);
     };

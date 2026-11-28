@@ -1,4 +1,4 @@
-import { APP_SCOPE, MAIN_SCOPE, flushFileIndexes, noteSlug, notesPrefix, readNotes, tasksFile, writeNote } from "@humanharness/workspace";
+import { APP_SCOPE, MAIN_SCOPE, flushFileIndexes, moveJournal, noteSlug, notesPrefix, readNotes, recoverMove, tasksFile, writeNote } from "@humanharness/workspace";
 import { BrowserWindow, Notification, app, dialog, ipcMain, nativeImage, nativeTheme, powerMonitor, protocol, session, shell, type WebContents } from "electron";
 import { CORE_MODS } from "./mods/core-mods";
 import type { CoreAppParts } from "./mods/core-app";
@@ -44,7 +44,6 @@ import { hostMode } from "./board-host";
 import { isPublicHost } from "./material-fetch";
 import { jobOriginKnown } from "./jobs/jobs-host";
 import { manualFiles } from "./mods/manual";
-import { moveJournal, recoverMove } from "./move-folder";
 import os from "node:os";
 import path from "node:path";
 import { registerConnectionsIpc } from "./secrets/connections-ipc";

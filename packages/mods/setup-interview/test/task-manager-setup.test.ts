@@ -1,17 +1,22 @@
 import { describe, expect, it } from "vitest";
+import type { HarnessSetupStep } from "@humanharness/harness-sdk";
 import type { Event } from "@humanharness/runtime";
-import { TaskManager } from "../src/main/task-manager";
-import { interviewSection } from "../src/main/task-prompts";
-import { type TasksFile, emptyTasks } from "../src/main/task-store";
-import type { TurnOptions } from "../src/main/turn-controller";
+import { afterBriefWith } from "../../../shell/src/main/setup-steps";
+import { TaskManager } from "../../../shell/src/main/task-manager";
+import { type TasksFile, emptyTasks } from "../../../shell/src/main/task-store";
+import type { TurnOptions } from "../../../shell/src/main/turn-controller";
+import { interviewSection } from "../src/main";
+import { interviewHost } from "./host";
 
 const ok: Event = { type: "done", ok: true };
+const host = await interviewHost();
 
 /** A task manager over memory: `conocerte` is an interview step's action when `interviews` says so. */
 function setup(interviews?: Record<string, string>) {
   let state: TasksFile = emptyTasks();
   const turns: { message: string; options: TurnOptions }[] = [];
   let n = 0;
+  const steps = Object.entries(interviews ?? {}).map(([action, writes]): HarnessSetupStep => ({ id: action, kind: "interview", label: "Get to know you", action, writes, required: true }));
   const manager = new TaskManager({
     store: {
       load: async () => structuredClone(state),
@@ -36,7 +41,7 @@ function setup(interviews?: Record<string, string>) {
     writeNote: async () => {},
     endSession: async () => {},
     changed: () => {},
-    ...(interviews ? { interviews } : {}),
+    afterBrief: afterBriefWith(host, steps),
     now: () => new Date("2026-10-27T10:00:00.000Z"),
     newId: () => `t${++n}`,
   });

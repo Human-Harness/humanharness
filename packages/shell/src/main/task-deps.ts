@@ -1,7 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { ModelProfile } from "@humanharness/engines";
-import { DEFAULT_LANGUAGE, type LoadedHarness, hasExpects, hasModes, hasPre, inputBlocks, interviewCollections, resolveInHarness } from "@humanharness/harness-sdk";
+import { DEFAULT_LANGUAGE, type LoadedHarness, hasExpects, hasModes, hasPre, inputBlocks, resolveInHarness } from "@humanharness/harness-sdk";
 import { type PickInput, modelPolicy } from "@humanharness/policies";
 import type { ConfiguredApp, ContextItem } from "@humanharness/protocol";
 import type { PushChannel } from "@humanharness/protocol/channels";
@@ -359,11 +359,6 @@ export function createTaskDeps(d: TaskDepsDeps): TaskDeps {
     // Before the turn's events: the window draws the change's separator or the wrap-up line (task-phases spec §4.4, §5).
     taskTurn: (notice) => sendToWindow("hh:taskTurn", notice),
     ...(hooks.minuteMs ? { minuteMs: hooks.minuteMs } : {}),
-    // A getter, because the harness is loaded after this object is built. Undefined without interview steps (setup-steps D0).
-    get interviews() {
-      const map = interviewCollections(d.harness());
-      return Object.keys(map).length > 0 ? map : undefined;
-    },
     // Mode settings live in the settings controller (harness-settings spec §6); without settings there are none.
     modeSettings: async (mode) => {
       const settings = d.settingsCtl();

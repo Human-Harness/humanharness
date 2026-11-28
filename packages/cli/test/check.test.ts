@@ -678,7 +678,8 @@ describe("check: document kinds (document-reader spec §4.2)", () => {
 
 describe("check: setup steps (setup-steps spec §6)", () => {
   const setupRules = (r: CheckResult) => r.findings.filter((f) => f.rule.startsWith("setup-")).map((f) => `${f.severity}:${f.rule}`);
-  const withSetup = (context: string) => (d: string) =>
+  const withSetup = (context: string) => (d: string) => {
+    replaceIn(d, "harness.config.ts", "  mods: { example: {} },", '  mods: { example: {}, "setup-interview": {} },');
     replaceIn(
       d,
       "harness.config.ts",
@@ -692,6 +693,7 @@ describe("check: setup steps (setup-steps spec §6)", () => {
         "  // Free questions",
       ].join("\n"),
     );
+  };
   // A second action with its own recording: mock/ holds a recording, and the interview's action has none.
   const withOtherRecording = (d: string) => {
     replaceIn(d, "harness.config.ts", "    example: {", '    meet: { label: "Meet", description: "Says hello.", prompt: "./agent/tasks/meet.md", cost: "light", tier: "standard" },\n    example: {');

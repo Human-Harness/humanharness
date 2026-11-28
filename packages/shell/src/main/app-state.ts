@@ -7,7 +7,6 @@ import {
   hasModes,
   hasSecrets,
   inputSpecs,
-  interviewCollections,
   pluginsAccepted,
   profileFormSpec,
   settingsView,
@@ -75,7 +74,6 @@ export function createAppState(d: AppStateDeps): () => Promise<AppState> {
     d.setJobSettings(saved.jobs);
     const jobs = jobsInfo(harness);
     const inputs = inputSpecs(harness.blocks);
-    const interviews = interviewCollections(harness);
     const parallel = parallelInfo(harness, saved, engineHold(saved.engineId));
     const hatches = hatchesState(harness);
     const documents = documentsConfig(harness);
@@ -152,8 +150,8 @@ export function createAppState(d: AppStateDeps): () => Promise<AppState> {
                 }
               : {}),
             ...(a.timeBox ? { timeBox: { options: a.timeBox.options, default: a.timeBox.default } } : {}),
-            // An interview step's action is no topic (setup-steps spec §3): the setup screen and Settings start it.
-            ...(Object.hasOwn(interviews, id) ? { setup: true as const } : {}),
+            // A setup step's action is no topic (setup-steps spec §3): the setup screen and Settings start it.
+            ...(harness.setup?.some((s) => "action" in s && s.action === id) ? { setup: true as const } : {}),
           },
         ]),
       ),

@@ -29,6 +29,7 @@ const base: HarnessInput = {
   path: ["practice"],
   data: { profile },
   settings,
+  mods: { "setup-interview": {} },
   author: "t",
 };
 const interviewStep = { id: "conocerte", kind: "interview" as const, label: "Get to know you", action: "conocerte", writes: "profile", required: true };
@@ -68,6 +69,14 @@ describe("setup steps in the manifest (setup-steps spec §3)", () => {
     ]);
     expect(hasSetup(h)).toBe(true);
     expect(interviewCollections(h)).toEqual({ conocerte: "profile" });
+  });
+
+  it("interview: refused unless the manifest declares the mod that serves it, naming the key to add", () => {
+    const refusal = 'setup.0.kind: An interview step is served by the setup-interview mod: declare it with mods: { "setup-interview": {} }';
+    const without: (Record<string, Record<string, unknown>> | undefined)[] = [undefined, {}, { documents: {} }];
+    for (const mods of without) expect(issues({ ...base, mods, setup: [interviewStep] })).toEqual([refusal]);
+    expect(issues({ ...base, setup: [interviewStep] })).toEqual([]);
+    expect(issues({ ...base, mods: undefined, setup: [componentStep] })).toEqual([]);
   });
 
   it("step ids: the pattern, once each, at most eight steps", () => {

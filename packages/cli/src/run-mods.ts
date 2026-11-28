@@ -1,6 +1,6 @@
-// The mods in `humanharness run`: those that are on, loaded headless by the app's own host, for their `instructions()`
-// and `agentTools()` only. A mod's ctx here has those two hooks, `config`, `log`, `dataDir` and `tasks.running` live;
-// the rest does nothing (no other hook is ever called, and there is no `ctx.app`).
+// The mods in `humanharness run`: those that are on, loaded headless by the app's own host, for their `instructions()`,
+// `agentTools()` and a core mod's `on.afterBrief` only. A mod's ctx here has those hooks, `config`, `log`, `dataDir`
+// and `tasks.running` live; the rest does nothing (no other hook is ever called, and there is no `ctx.app`).
 import { existsSync, promises as fs } from "node:fs";
 import path from "node:path";
 import type { LoadedHarness } from "@humanharness/harness-sdk";

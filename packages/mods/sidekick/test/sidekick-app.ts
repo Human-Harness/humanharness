@@ -5,6 +5,7 @@ import home from "../../home/src/ui";
 import { renderIn as uiRenderIn } from "../../../ui/test/render";
 import sidekick from "../src/ui";
 import usage from "../../usage/src/ui";
+import setupInterview from "../../setup-interview/src/ui";
 
 /** No mods beyond the core's: the loader only runs the core mods' ui. */
 const noMods = {
@@ -17,7 +18,7 @@ const noMods = {
  */
 function withCoreMods() {
   const registry = createBlockRegistry();
-  startModLoader({ client: noMods, registry, core: [home, sidekick, usage] });
+  startModLoader({ client: noMods, registry, core: [home, sidekick, usage, setupInterview] });
   return ({ children }: { children: ReactNode }) => createElement(ModBlocksProvider, { registry, children });
 }
 

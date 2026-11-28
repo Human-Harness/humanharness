@@ -72,7 +72,7 @@ export function StartView({
     }
   };
   const path = (state.path ?? []).filter((id) => state.actions[id]);
-  // An interview step's action is no topic (setup-steps spec §3).
+  // A setup step's own action is no topic (setup-steps spec §3).
   const ids = [...path, ...Object.keys(state.actions).filter((id) => !path.includes(id) && !state.actions[id].setup)];
   const suggested = nextInPath(path, undefined, tasks.actions);
   // The count sits under "Guided path": it counts the path's topics, not the ones off it.

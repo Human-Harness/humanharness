@@ -3,10 +3,11 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ActionCost } from "@humanharness/harness-sdk";
-import type { AppState, SetupStepView } from "../src/client";
-import { SetupFlow } from "../src/SetupFlow";
-import { FakeClient } from "./fake-client";
-import { renderIn } from "./render";
+import type { AppState, SetupStepView } from "../../../ui/src/client";
+import { SetupFlow } from "../../../ui/src/SetupFlow";
+import { FakeClient } from "../../../ui/test/fake-client";
+import { renderIn } from "../../../ui/test/render";
+import "./register-ui";
 
 afterEach(cleanup);
 

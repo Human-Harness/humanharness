@@ -9,7 +9,7 @@ const STATUS_BADGE: Record<SetupStepStatus, "green" | "orange"> = { done: "green
 
 /**
  * Settings' list of the harness's setup steps (setup-steps spec §5): each with its status. A form edits in place;
- * an interview or a component runs again on the setup screen (`onRun`); a connect step opens Settings › Connections
+ * a mod's kind or a component runs again on the setup screen (`onRun`); a connect step opens Settings › Connections
  * (`onConnections`, given when the harness declares keys). Showing it acknowledges the steps, so the
  * ones a harness update added count from now on (spec §8 Q3).
  *

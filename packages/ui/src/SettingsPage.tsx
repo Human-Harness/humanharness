@@ -24,7 +24,8 @@ import { ProfilesSection } from "./ProfilesSection";
 import { focusSetting } from "./search/focus-setting";
 import { SetupStepsList } from "./SetupStepsList";
 import { SlotBoundary } from "./layout/BlockBoundary";
-import { type SettingsAppProps, type Slots, useBlocks } from "./layout/registry";
+import { corePlace } from "./layout/CorePlace";
+import { type CorePlace, type SettingsAppProps, type Slots, useBlocks } from "./layout/registry";
 import { type SettingsTab, modTabs, tabLabel, visibleTabs } from "./settings-tabs";
 
 export { type SettingsTab, tabLabel, visibleTabs } from "./settings-tabs";
@@ -421,11 +422,16 @@ function GeneralTab({
         ? t("backup.status.dismissed")
         : t(`backup.status.${backup.kind}`);
   const folder = state.config.folder;
+  const registry = useBlocks();
+  const place = (at: CorePlace) => corePlace(registry, at, { client, state, onChange });
+  const underFolder = place("general.folderBelow");
+  const ownPlaces = offerMove && moveOpen;
 
   return (
     <div className="hh-tab">
       <GuideSectionHead line={t("settings.line.general")} />
       <Group>
+        {place("general.first")}
         <LanguageRow state={state} language={language} />
         <Row label={t("settings.appearance")} data-setting="general.appearance">
           <Rx.SegmentedControl.Root value={state.config.appearance ?? "system"} onValueChange={(v) => void save({ appearance: v as Appearance })} aria-label={t("settings.appearance")}>
@@ -455,17 +461,23 @@ function GeneralTab({
               </>
             }
             data-setting="general.folder"
-            {...(offerMove && moveOpen
+            {...(ownPlaces || underFolder.length > 0
               ? {
                   below: (
-                    <div id={placesId}>
-                      <MovePlaces state={state} move={move} />
-                    </div>
+                    <>
+                      {ownPlaces && (
+                        <div id={placesId}>
+                          <MovePlaces state={state} move={move} />
+                        </div>
+                      )}
+                      {underFolder}
+                    </>
                   ),
                 }
               : {})}
           >
             <Quiet onClick={() => void client.revealFolder()}>{t("settings.reveal")}</Quiet>
+            {place("general.folderAction")}
             {offerMove && (
               <Quiet ref={toggleRef} aria-expanded={moveOpen} aria-controls={placesId} onClick={() => setMoveOpen((o) => !o)}>
                 {t("backup.moveFolder")}
@@ -483,6 +495,7 @@ function GeneralTab({
       {state.parallel && <ParallelSection state={state} save={saveOrFail} />}
       {state.profiles && <ProfilesSection client={client} state={state} onChange={onChange} />}
       <BackupNotice client={client} state={state} onChange={onChange} move={move} />
+      {place("general.notice")}
 
       <Group title={t("settings.about")}>
         <Row label={state.harness.name}>

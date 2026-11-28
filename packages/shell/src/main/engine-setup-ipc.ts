@@ -33,6 +33,8 @@ export interface EngineSetupIpcDeps {
   setSetupRun(run: RunningSetup | null): void;
   /** Stops the translation (a reset drops the engine set-up), or nothing without one. */
   stopTranslation(): Promise<void> | undefined;
+  /** Tells the core mods the engine set-up is going (`ctx.app.onEngineChange`), or nothing without a mod host. */
+  engineChanged(): Promise<void> | undefined;
   hooks: TestHooks;
   commandDeps: CommandDeps;
   guards: EngineGuards;
@@ -177,6 +179,7 @@ export function engineSetupIpc(d: EngineSetupIpcDeps) {
     "hh:resetSharedConfig": async () => {
       // A reset drops the engine set-up: a translation run must not keep using it.
       await d.stopTranslation()?.catch((err: unknown) => console.error("Could not stop the translation", err));
+      await d.engineChanged();
       await d.shared().reset();
     },
   };

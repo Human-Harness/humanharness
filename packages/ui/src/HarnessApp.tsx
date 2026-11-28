@@ -79,7 +79,8 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
   /** A rail pick of the task's Notes or History: each pick is a new number the chat watches. */
   const [taskPage, setTaskPage] = useState<{ page: "notes" | "history"; n: number } | null>(null);
   /** The History page a mod registered (`ctx.taskPage`): the rail's task History entry shows its icon and label. */
-  const historyPage = useBlocks().slot("taskPage").find((e) => e.name === "history");
+  const registry = useBlocks();
+  const historyPage = registry.slot("taskPage").find((e) => e.name === "history");
   const [settings, setSettings] = useState<SettingsTab | null>(null);
   /** Search opened Settings at a field (§6); `n` makes each search a new focus. */
   const [settingsFocus, setSettingsFocus] = useState<{ id: string; n: number } | null>(null);
@@ -221,7 +222,10 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
         const lang = s.config.language ?? systemLanguage();
         // Plan 5b: the saved language's cached translation; English and its variants ask for nothing (D0).
         const english = lang === "en" || lang.startsWith("en-");
-        const strings = !english && client.language ? await client.language.strings(lang, localesRef.current?.en ?? {}).catch(() => ({})) : {};
+        // A core mod's texts when one gives them, else the app's cached translation.
+      const boot = registry.slot("bootStrings")[0];
+      const source = boot ? boot.strings : client.language?.strings.bind(client.language);
+      const strings = !english && source ? await (async () => source(lang, localesRef.current?.en ?? {}))().catch(() => ({})) : {};
         const instance = await createI18n(lang, localesRef.current, strings);
         if (cancelled) return;
         setI18n(instance);

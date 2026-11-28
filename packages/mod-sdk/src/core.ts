@@ -121,6 +121,8 @@ export interface CoreApp {
     readonly tagline?: string;
     /** The harness's raw `sidekick` key, as Sidekick's config; undefined when it declares none. */
     readonly sidekick?: unknown;
+    /** The harness's `tone`, which a translation keeps. */
+    readonly tone?: string;
     /** The phases of `action`, in order ([] without). */
     phases(action: string | undefined): readonly CorePhase[];
     /** The text of a phase's brief; null when it has none or can't be read. */
@@ -210,6 +212,46 @@ export interface CoreApp {
   };
   /** The app's UI language, by name. */
   uiLanguage(): Promise<string>;
+  /** The app's language as config.json keeps it. */
+  readonly language: {
+    /** `language` is absent until one is saved; `offered`: the offer to translate was answered. */
+    get(): Promise<{ language?: string; offered: boolean }>;
+    /** Saves `config.language`. */
+    save(tag: string): Promise<void>;
+    /** Saves `config.languageOffered`. */
+    answerOffer(): Promise<void>;
+  };
+  readonly strings: {
+    /**
+     * The core's own words in `language`, for what main shows itself (the go-back dialog): `fn` answers them as a
+     * translation keeps them, flat and namespaced ("core:goBack.yes"). Without a provider, or when it throws, the core
+     * uses what it has, else English.
+     */
+    provide(fn: (language: string) => Promise<Record<string, string>>): Disposer;
+  };
+  /** `fn` runs when the engine changes or its set-up is reset, before either is done, while the mod is on. */
+  onEngineChange(fn: () => void | Promise<void>): Disposer;
+  /** Test mock mode: no real engine runs. */
+  readonly mock: boolean;
+  /** The set-up engine's id when a run could use it now (its notice accepted), else null; `fresh` checks it again. */
+  engineReady(fresh?: boolean): Promise<string | null>;
+  /** The set-up engine's id, whether or not it could run now; null when the app isn't set up. A profile isn't needed. */
+  configuredEngine(): Promise<string | null>;
+  /** The engine's CLI as the app starts it; null when it can't be found. */
+  engineCommand(engineId: string): Promise<{ command: string[]; env?: Record<string, string> } | null>;
+  /**
+   * The model `policyId` picks for `input`, with the person's saved models. `policyId` undefined: the saved choice of
+   * policy. `manifestTier` is the tier of `action` when Settings › Models says nothing; `tier` asks for that tier.
+   */
+  pickProfile(policyId: string | undefined, input: { engine: string; action?: string; manifestTier?: Tier; tier?: Tier }): Promise<CoreModelProfile>;
+  /** The app's private data folder, outside every base. */
+  readonly userData: string;
+  /** A built entry beside the app's main one. */
+  mainEntry(name: "translate-server"): string;
+  readonly usage: {
+    /** Adds `line` to the current base's usage log; with no base (not set up, no active profile) nothing is written. */
+    append(line: { at: string; engine: string; phase: string; ok: boolean; readonly [key: string]: unknown }): Promise<void>;
+  };
   dailyInput(base: string, day: string): Promise<CoreDailyInput>;
   /** The system's file picker (text files): paths only, [] when cancelled; nothing is read. */
   pickImportFiles(): Promise<string[]>;

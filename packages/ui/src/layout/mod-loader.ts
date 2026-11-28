@@ -1,6 +1,10 @@
 import type { HarnessClient, ModRow, ModsView } from "../client";
 import { endQuiet } from "../open-file";
-import type { BlockComponent, BlockRegistry, ComposerReviewer, FileTarget, RowOptions, RowPlace, SettingsTabOptions, Slots, TaskPageOptions } from "./registry";
+import type { BlockComponent, BlockRegistry, ComposerReviewer, CorePlace, FileTarget, RowOptions, RowPlace, SettingsTabOptions, Slots, TaskPageOptions } from "./registry";
+
+const CORE_PLACES: readonly CorePlace[] = ["general.first", "general.folderAction", "general.folderBelow", "general.notice", "home.offer", "home.notice"];
+/** Tells one `place` entry from another (a render's key). */
+let placed = 0;
 
 /** What a mod's `ui` part gets (mod-sdk's `UiCtx`): its id, the way to register a block, and its own main's names. */
 export interface UiCtx {
@@ -28,6 +32,13 @@ export interface UiCtx {
   panel(component: unknown): { open(props?: unknown): void; close(): void };
   /** The task view's quiet mode: the panel alone, with the chat's notices held back. */
   readonly taskView: { quiet(on: boolean): void };
+  // Core mods only, as the three below (not in mod-sdk's `UiCtx` nor hh.d.ts); another mod's call throws.
+  /** Draws `component` in a core-only place (`CorePlace` says where each is); it gets `CorePlaceProps`. */
+  place(place: CorePlace, component: unknown): () => void;
+  /** Says the folder is busy (it is moving), until `false`: Home's profile switcher is off. */
+  folderBusy(on: boolean): void;
+  /** The app's generated texts for a language that isn't English, awaited before its first words. */
+  bootStrings(fn: Slots["bootStrings"]["strings"]): () => void;
 }
 /** A built `ui.js`: its default export is the mod's definition. */
 export interface ModModule {
@@ -68,7 +79,7 @@ type Mods = ModLoaderOptions["client"]["mods"];
  * registers nothing), live from then on, and all gone at `dispose`. `call` and `on` are bound to the mod's id: a ui
  * never reaches another mod's names.
  */
-function uiRun(id: string, mods: Mods, registry: BlockRegistry) {
+function uiRun(id: string, mods: Mods, registry: BlockRegistry, core: boolean) {
   type Entry = { attach(): () => void; off?: () => void; gone?: boolean };
   const entries: Entry[] = [];
   let live = false;
@@ -110,6 +121,10 @@ function uiRun(id: string, mods: Mods, registry: BlockRegistry) {
     if (registry.slot("quiet").length > 0) return;
     const drop: () => void = add(() => registry.add("quiet", { mod: id, end: () => drop() }));
   };
+  const coreOnly = (name: string) => {
+    if (!core) throw new Error(`Mod ${id}: ${name} is for core mods`);
+  };
+  let dropBusy: (() => void) | undefined;
   const ctx: UiCtx = {
     id,
     block: (name, component) => add(() => registry.register(id, name, component as BlockComponent)),
@@ -154,6 +169,24 @@ function uiRun(id: string, mods: Mods, registry: BlockRegistry) {
       return handle;
     },
     taskView: { quiet },
+    place: (place, component) => {
+      coreOnly("place");
+      if (!CORE_PLACES.includes(place)) throw new Error(`Mod ${id}: no place "${String(place)}" (${CORE_PLACES.join(", ")})`);
+      placed += 1;
+      return slot("place", { mod: id, key: `${id}-${placed}`, place, Component: component as Slots["place"]["Component"] });
+    },
+    folderBusy: (on) => {
+      coreOnly("folderBusy");
+      if (on) dropBusy ??= slot("folderBusy", { mod: id });
+      else {
+        dropBusy?.();
+        dropBusy = undefined;
+      }
+    },
+    bootStrings: (strings) => {
+      coreOnly("bootStrings");
+      return slot("bootStrings", { mod: id, strings });
+    },
     call: (name, payload) => mods.call(id, name, payload),
     on: (name, fn) => add(() => mods.on(id, name, fn)),
   };
@@ -200,8 +233,8 @@ export function startModLoader({ client, registry, importer = windowImport, core
   };
 
   /** Runs `ui`; true when it ran (and replaced what the mod had before). */
-  const run = (id: string, key: string, ui: ((ctx: UiCtx) => void) | undefined): boolean => {
-    const r = uiRun(id, client.mods, registry);
+  const run = (id: string, key: string, ui: ((ctx: UiCtx) => void) | undefined, core = false): boolean => {
+    const r = uiRun(id, client.mods, registry, core);
     try {
       ui?.(r.ctx);
     } catch (err) {
@@ -217,7 +250,7 @@ export function startModLoader({ client, registry, importer = windowImport, core
 
   /** The core mods' ui, under a key no row has: `sync` never touches them. */
   const coreIds = new Set(core.map((m) => m.id));
-  for (const m of core) run(m.id, "core", m.ui?.bind(m));
+  for (const m of core) run(m.id, "core", m.ui?.bind(m), true);
 
   const load = async (r: ModRow, key: string) => {
     let mod: ModModule;
@@ -238,7 +271,7 @@ export function startModLoader({ client, registry, importer = windowImport, core
       const r = rows.find((x) => x.id === m.id);
       if (!r) continue;
       if (!r.on) drop(m.id);
-      else if (!loaded.has(m.id)) run(m.id, "core", m.ui?.bind(m));
+      else if (!loaded.has(m.id)) run(m.id, "core", m.ui?.bind(m), true);
     }
     const wanted = new Map(rows.filter((r) => runs(r) && !coreIds.has(r.id)).map((r) => [r.id, r]));
     for (const id of [...loaded.keys()]) if (!wanted.has(id) && !coreIds.has(id)) drop(id);

@@ -32,6 +32,8 @@ import {
   shownLanguage,
   systemLanguage,
   timeAgo,
+  corePlace,
+  useBlocks,
   useCurrentWindows,
   useTasks,
 } from "@humanharness/ui";
@@ -227,6 +229,9 @@ export function Home({
     setDismissed(true);
     void client.saveConfig({ languageOffered: true }).then(onChange, () => undefined);
   };
+  // What core mods put on Home (mods step 5), and whether one says the folder is busy.
+  const registry = useBlocks();
+  const place = { client, state, onChange };
 
   // Set up but one thing missing: the engine's problem, a profile to add, or the first required setup step.
   const oneStep = !configured
@@ -247,7 +252,7 @@ export function Home({
     <div className="hh-home">
       {/* Home shows the test-mode badge in the footer, not the top bar. */}
       <TopBar>
-        {configured && state.profiles && onAddProfile && <ProfileSwitcher client={client} state={state} onSwitched={onChange} onAdd={onAddProfile} disabled={move?.moving === true} />}
+        {configured && state.profiles && onAddProfile && <ProfileSwitcher client={client} state={state} onSwitched={onChange} onAdd={onAddProfile} disabled={move?.moving === true || registry.slot("folderBusy").length > 0} />}
         <SettingsGear onClick={onSettings} />
       </TopBar>
       <main className="hh-home-main">
@@ -330,6 +335,7 @@ export function Home({
             </Rx.Flex>
           </Rx.Callout.Root>
         )}
+        {corePlace(registry, "home.offer", { ...place, ready, focusStart: () => startRef.current?.focus() })}
         {ready || checking ? (
           <Rx.Button ref={startRef} size="3" disabled={checking} onClick={onStart}>
             {t("home.start", { name })}
@@ -371,6 +377,7 @@ export function Home({
         )}
         {ready && <PickUp items={pickUp} onOpen={openPickUp} />}
         <BackupNotice client={client} state={state} onChange={onChange} move={move} />
+        {corePlace(registry, "home.notice", place)}
       </main>
       {language && choosing && (
         <LanguageChooser

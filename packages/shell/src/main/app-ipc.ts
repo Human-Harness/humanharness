@@ -241,6 +241,7 @@ export function registerAppIpc(d: LifecycleDeps): void {
       setupRun: () => d.setupRun,
       setSetupRun: (run) => (d.setupRun = run),
       stopTranslation: () => d.translation?.stop(),
+      engineChanged: () => d.appMods.state.modHost?.engineChanged(),
       hooks: d.hooks,
       commandDeps: d.commandDeps,
       guards: d.guards,

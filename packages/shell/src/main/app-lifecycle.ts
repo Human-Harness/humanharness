@@ -53,6 +53,7 @@ import { runFile } from "./plugin-exec";
 import { runningPlugins } from "./plugin-running";
 import { safeAtStart } from "./mods/safe";
 import { saveAppChange } from "./app-change";
+import { coreServices } from "./mods/core-services";
 import { shownLayout } from "./mods/layout";
 import { startControl } from "./mods/control";
 import { stopSetupProcess } from "./setup-runner";
@@ -96,7 +97,8 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
     return d.historyRestores;
   };
   const core: CoreAppParts = {
-    harness: { name: harness.name, ...(harness.tagline ? { tagline: harness.tagline } : {}), ...(harness.mods ? { mods: harness.mods } : {}) },
+    harness: { name: harness.name, ...(harness.tagline ? { tagline: harness.tagline } : {}), ...(harness.tone ? { tone: harness.tone } : {}), ...(harness.mods ? { mods: harness.mods } : {}) },
+    services: coreServices({ userData: app.getPath("userData"), mock: hooks.mock === true, here, config: () => d.config, translateEngine, pickProfile, validConfig, baseOf }),
     phases: (action) => (action && Object.hasOwn(harness.actions, action) ? (harness.actions[action].phases ?? []) : []),
     phaseBrief: (action, phase) => readPhaseBrief(action, phase).catch(() => null),
     dataTables: () =>

@@ -1,7 +1,6 @@
 import { type ComponentType, type ReactNode, createContext, createElement, useContext, useSyncExternalStore } from "react";
 import type { ActionOption, AppState, HarnessClient, HistoryFileChange, SetupStepResult, SetupStepView, TaskView, UsageSummary } from "../client";
 import type { IconName } from "../guide/icons";
-import type { BlockProps as MessageBlockProps } from "../Message";
 import type { AppValue } from "./app";
 
 /** What a mod's block gets: the `props` the layout gives it and the app (minimal-core spec §5.2). */
@@ -70,7 +69,11 @@ export interface SetupStepKindProps {
   client: HarnessClient;
   state: AppState;
   step: SetupStepView;
-  blocks: Record<string, ComponentType<MessageBlockProps>>;
+  /**
+   * The chat's block components (`Message`'s own `BlockProps`), for the body to hand on as they are. Untyped here:
+   * naming that type would put the whole chat in hh.d.ts, which declares this file.
+   */
+  blocks: Record<string, ComponentType<any>>;
   stateBlocks: string[];
 }
 /**

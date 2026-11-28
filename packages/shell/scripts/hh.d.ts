@@ -1061,7 +1061,7 @@ declare module "@humanharness/ui/_internal/src/layout/app" {
 
 declare module "@humanharness/ui/_internal/src/layout/registry" {
   import { type ComponentType, type ReactNode } from "react";
-  import type { ActionOption, AppState, HarnessClient, HistoryFileChange, UsageSummary } from "@humanharness/ui/_internal/src/client";
+  import type { ActionOption, AppState, HarnessClient, HistoryFileChange, SetupStepResult, SetupStepView, TaskView, UsageSummary } from "@humanharness/ui/_internal/src/client";
   import type { IconName } from "@humanharness/ui/_internal/src/guide/icons";
   import type { AppValue } from "@humanharness/ui/_internal/src/layout/app";
   /** What a mod's block gets: the `props` the layout gives it and the app (minimal-core spec §5.2). */
@@ -1123,6 +1123,34 @@ declare module "@humanharness/ui/_internal/src/layout/registry" {
       ready?: boolean;
       /** `home.offer` only: puts focus on Start. */
       focusStart?(): void;
+  }
+  /** What a setup step kind's body gets: the app, its step, and the harness's block components for a chat. */
+  export interface SetupStepKindProps {
+      client: HarnessClient;
+      state: AppState;
+      step: SetupStepView;
+      /**
+       * The chat's block components (`Message`'s own `BlockProps`), for the body to hand on as they are. Untyped here:
+       * naming that type would put the whole chat in hh.d.ts, which declares this file.
+       */
+      blocks: Record<string, ComponentType<any>>;
+      stateBlocks: string[];
+  }
+  /**
+   * A core mod's setup step kind on the setup screen (mods step 5): the step's `Body` under its head, and its Next.
+   * `busy` says Next waits; `next` is what Next does, and an ok answer moves the setup on. Both get the open tasks.
+   */
+  export interface SetupStepKind {
+      Body: ComponentType<SetupStepKindProps>;
+      busy(o: {
+          step: SetupStepView;
+          tasks: TaskView | null;
+      }): boolean;
+      next(o: {
+          step: SetupStepView;
+          client: HarnessClient;
+          tasks: TaskView | null;
+      }): Promise<SetupStepResult>;
   }
   /** Where a mod's `row` goes: Settings › Models' task rows, or Settings › Usage's lines apart from the tasks. */
   export type RowPlace = "models" | "usage";
@@ -1280,6 +1308,11 @@ declare module "@humanharness/ui/_internal/src/layout/registry" {
           place: CorePlace;
           Component: ComponentType<CorePlaceProps>;
       };
+      /** Core only: what draws a setup step of `kind`; the first one counts. */
+      setupStep: {
+          mod: string;
+          kind: string;
+      } & SetupStepKind;
       /** Core only: while one is there, the folder is busy (Home's profile switcher is off). */
       folderBusy: {
           mod: string;

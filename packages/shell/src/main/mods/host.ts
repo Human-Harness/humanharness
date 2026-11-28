@@ -17,7 +17,7 @@ export const BEFORE_SEND_MS = 6_000;
 export const HOOK_MS = 5_000;
 export const STRIKES = 3;
 
-type HookName = "beforeSend" | "turnStart" | "turnEnd" | "taskOpen" | "taskClose" | "betweenTasks" | "phaseMoved" | "daily" | "close" | "instructions" | "agentTools" | "refresh" | "firstMessage" | "contextChanged" | "dataChanged" | "restored" | "baseGone" | "historyCommit" | "windowClosed" | "folderChanged" | "dispose";
+type HookName = "beforeSend" | "turnStart" | "turnEnd" | "taskOpen" | "taskClose" | "betweenTasks" | "phaseMoved" | "daily" | "close" | "instructions" | "agentTools" | "refresh" | "firstMessage" | "contextChanged" | "dataChanged" | "restored" | "baseGone" | "historyCommit" | "windowClosed" | "folderChanged" | "strings" | "engineChange" | "dispose";
 const HOOKS: readonly HookName[] = ["beforeSend", "turnStart", "turnEnd", "taskOpen", "taskClose", "betweenTasks", "phaseMoved", "daily", "close", "instructions", "agentTools"];
 /** A local calendar day, YYYY-MM-DD. */
 export const localDay = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -212,8 +212,15 @@ export class ModHost {
   private core(r: Running, add: (name: HookName) => (fn: Fn) => Disposer): Partial<Pick<CoreMainCtx<unknown>, "app" | "onRefresh" | "handle" | "handleFrom">> & { coreOn?: Record<string, unknown> } {
     if (r.mod.shipped !== "core") return {};
     const base = this.d.coreApp?.(r.mod.json.id);
-    // The context-changed listeners live in the host (a restart builds a new one): the mod's registration is a hook.
-    const app = base ? { ...base, tasks: { ...base.tasks, onContextChanged: add("contextChanged") as unknown as CoreApp["tasks"]["onContextChanged"] } } : undefined;
+    // What the app asks or tells a core mod lives in the host (a restart builds a new one): each registration is a hook.
+    const app: CoreApp | undefined = base
+      ? {
+          ...base,
+          tasks: { ...base.tasks, onContextChanged: add("contextChanged") as unknown as CoreApp["tasks"]["onContextChanged"] },
+          strings: { provide: add("strings") as unknown as CoreApp["strings"]["provide"] },
+          onEngineChange: add("engineChange") as unknown as CoreApp["onEngineChange"],
+        }
+      : undefined;
     const answer = (name: string, run: (args: unknown[], sender: CoreSender | undefined) => unknown): Disposer => {
       if (!(MOD_APP_CHANNELS as readonly string[]).includes(name)) throw new Error(`Not an app channel a core mod answers: ${String(name)}`);
       if (this.appChannel(name)) throw new Error(`Another mod already handles ${name}`);
@@ -462,6 +469,22 @@ export class ModHost {
   /** The base folder moved, changed or switched with the profile. */
   folderChanged(): Promise<void> {
     return this.each("folderChanged", undefined);
+  }
+  /** The engine changes, or its set-up is reset: the core mods that listen (`ctx.app.onEngineChange`) hear it. */
+  engineChanged(): Promise<void> {
+    return this.each("engineChange", undefined);
+  }
+  /**
+   * The core's words in `language` from the first core mod that provides them (`ctx.app.strings`). Undefined with none,
+   * or when it fails (a strike): the caller then uses what it has.
+   */
+  async strings(language: string): Promise<Record<string, string> | undefined> {
+    const [first] = this.listeners("strings");
+    if (!first) return undefined;
+    const [r, fn] = first;
+    const res = await guarded(() => (fn as (language: string) => unknown)(language), this.hookMs);
+    await this.count(r, res.ok, res.ok ? undefined : res.reason);
+    return res.ok && typeof res.value === "object" && res.value !== null ? (res.value as Record<string, string>) : undefined;
   }
   /** Task `taskId`'s context record changed: the core mods that listen (`ctx.app.tasks.onContextChanged`) hear it. */
   contextChanged(taskId: string): Promise<void> {

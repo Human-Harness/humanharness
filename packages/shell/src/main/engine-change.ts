@@ -25,13 +25,15 @@ export function createEngineChange(d: () => LifecycleDeps): EngineChange {
 
   /**
    * Asks before a go-back, with a native dialog on the window that asked (go-back.ts). The words are the core's, in the
-   * person's language: the cached translation when there is one, else English. Any failure to ask is a no.
+   * person's language: a core mod's strings, else the cached translation when there is one, else English. Any failure
+   * to ask is a no.
    */
   async function confirmGoBack(sender: WebContents | null, ask: GoBackAsk): Promise<boolean> {
     try {
       const language = (await d().config.load()).language ?? DEFAULT_LANGUAGE;
       const translation = d().translation;
-      const generated = translation ? await translation.strings(language, {}).catch(() => ({})) : {};
+      const provided = await d().appMods?.state.modHost?.strings(language);
+      const generated = provided ?? (translation ? await translation.strings(language, {}).catch(() => ({})) : {});
       const i18n = await createI18n(language, {}, generated);
       const t = (key: string, values?: Record<string, unknown>) => String(i18n.t(key, values ?? {}));
       const text = goBackText(t, ask, d().harness.actions, i18n.resolvedLanguage ?? "en");
@@ -75,6 +77,7 @@ export function createEngineChange(d: () => LifecycleDeps): EngineChange {
       const engineId = patch.engineId;
       // A translation run belongs to the old engine: it stops, what it saved stays (plan Decision 12).
       await d().translation?.stop().catch((err: unknown) => console.error("Could not stop the translation", err));
+      await d().appMods?.state.modHost?.engineChanged();
       await d().guards.switchEngine(
         {
           // A profile switch counts too: once its task has closed nothing runs, yet its runtime and profile are pending.

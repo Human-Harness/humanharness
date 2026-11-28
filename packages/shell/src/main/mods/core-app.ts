@@ -1,7 +1,9 @@
 import type { EngineDef, ModelProfile } from "@humanharness/engines";
 import type { TaskRef, Tier } from "@humanharness/mod-sdk";
 import type { CoreApp, CoreContextRecord, CoreDailyInput, CorePhase } from "@humanharness/mod-sdk/core";
+import type { PickInput } from "@humanharness/policies";
 import type { EngineAnswer, EngineSessionOptions } from "@humanharness/runtime";
+import type { UsageRecord } from "../usage-log";
 
 /** A session as the app opens it (EngineSession, or a fake in tests). */
 export interface CoreSessionLike {
@@ -10,13 +12,30 @@ export interface CoreSessionLike {
   close(): Promise<void>;
 }
 
+/** What a core mod needs to translate the app: the language, the engine a run uses and where it writes. */
+export interface CoreServiceParts {
+  userData: string;
+  mock: boolean;
+  language: CoreApp["language"];
+  /** The set-up engine when a run could use it now, else null (engine-change.ts's `translateEngine`). */
+  engineReady(fresh?: boolean): Promise<EngineDef | null>;
+  configuredEngine(): Promise<string | null>;
+  /** With the saved models, cleaned; `policyId` undefined is the saved choice. */
+  pickProfile(policyId: string | undefined, input: Omit<PickInput, "offer" | "models">): Promise<ModelProfile>;
+  mainEntry(name: string): string;
+  /** To the current base's log, or nowhere. */
+  appendUsage(line: UsageRecord): Promise<void>;
+}
+
 /**
  * The app's parts behind a core mod's `ctx.app` (app-lifecycle.ts builds them once).
  * Engine-typed; `coreAppFor` gives a mod the same by engine id.
  */
 export interface CoreAppParts {
   /** `mods`: the manifest's raw mod configs; Sidekick reads `mods.sidekick`. */
-  harness: { name: string; tagline?: string; mods?: Readonly<Record<string, unknown>> };
+  harness: { name: string; tagline?: string; tone?: string; mods?: Readonly<Record<string, unknown>> };
+  /** Absent only in tests of other parts: `mock` is then false, `userData` empty, and each call throws. */
+  services?: CoreServiceParts;
   phases(action: string | undefined): readonly CorePhase[];
   phaseBrief(action: string, phase: string): Promise<string | null>;
   dataTables(): string[];
@@ -57,11 +76,16 @@ export interface CoreAppParts {
 
 /** Core mod `id`'s `ctx.app`: the app's parts, by engine id; its model is its own process's (`id`). */
 export function coreAppFor(p: CoreAppParts, id: string): CoreApp {
+  const services = (): CoreServiceParts => {
+    if (!p.services) throw new Error("The app's services are not wired");
+    return p.services;
+  };
   return {
     harness: {
       name: p.harness.name,
       ...(p.harness.tagline !== undefined ? { tagline: p.harness.tagline } : {}),
       ...(p.harness.mods?.sidekick !== undefined ? { sidekick: p.harness.mods.sidekick } : {}),
+      ...(p.harness.tone !== undefined ? { tone: p.harness.tone } : {}),
       phases: (action) => p.phases(action),
       phaseBrief: (action, phase) => p.phaseBrief(action, phase),
       dataTables: () => p.dataTables(),
@@ -86,6 +110,22 @@ export function coreAppFor(p: CoreAppParts, id: string): CoreApp {
         p.open({ engine: p.engine(o.engineId), command: o.command, ...(o.env ? { env: o.env } : {}), folder: o.folder, profile: o.profile as unknown as ModelProfile }),
     },
     uiLanguage: () => p.uiLanguage(),
+    language: {
+      get: async () => services().language.get(),
+      save: async (tag) => services().language.save(tag),
+      answerOffer: async () => services().language.answerOffer(),
+    },
+    // The host replaces both with its own hook registrations (mods/host.ts), as `onContextChanged`.
+    strings: { provide: () => () => {} },
+    onEngineChange: () => () => {},
+    mock: p.services?.mock ?? false,
+    engineReady: async (fresh) => (await services().engineReady(fresh))?.id ?? null,
+    configuredEngine: async () => services().configuredEngine(),
+    engineCommand: async (engineId) => p.command(p.engine(engineId)).catch(() => null),
+    pickProfile: async (policyId, input) => services().pickProfile(policyId, input),
+    userData: p.services?.userData ?? "",
+    mainEntry: (name) => services().mainEntry(name),
+    usage: { append: async (line) => services().appendUsage(line as unknown as UsageRecord) },
     dailyInput: (base, day) => p.dailyInput(base, day),
     pickImportFiles: () => p.pickImportFiles(),
     tagKey: (create) => p.tagKey(id, create),

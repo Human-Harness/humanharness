@@ -1,7 +1,6 @@
 import { type ComponentProps, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PARALLEL_MAX } from "@humanharness/harness-sdk/parallel";
-import { BackupNotice, type FolderMove, MovePlaces, needsBackupNotice, useFolderMove } from "./BackupNotice";
 import { TopBar } from "./chrome";
 import { Group, Row, Rx, SectionHead as GuideSectionHead, SettingsNav } from "./guide";
 import { Icon } from "./guide/icons";
@@ -43,7 +42,6 @@ export function SettingsPage({
   onClose,
   from,
   onSetup,
-  move: shared,
   onStartAction,
   focus,
 }: {
@@ -60,16 +58,12 @@ export function SettingsPage({
    * at a harness step when one is given (the Setup list's Do it again / Do it now).
    */
   onSetup: (step?: string) => void;
-  /** The app's folder move (HarnessApp), so a move outlives the page; without it the page keeps its own. */
-  move?: FolderMove;
   /** Settings › Jobs' Start on a needs-you run: the action starts in the chat on screen; false when it couldn't. */
   onStartAction?: (action: string, scope: string | null) => boolean;
   /** Search opened the page at this field (§6); `n` changes on each search. */
   focus?: { id: string; n: number };
 }) {
   const { t } = useTranslation();
-  const own = useFolderMove(client, onChange);
-  const move = shared ?? own;
   const runningId = useId();
   const baseId = useId();
   const tabId = (id: SettingsTab) => `${baseId}-tab-${id}`;
@@ -228,7 +222,7 @@ export function SettingsPage({
             </Rx.Callout.Root>
           )}
           <div id={panelId} role="tabpanel" aria-labelledby={tabId(tab)}>
-            {tab === "general" && <GeneralTab client={client} state={state} onChange={onChange} move={move} />}
+            {tab === "general" && <GeneralTab client={client} state={state} onChange={onChange} />}
             {tab !== "general" && !configured && <NotConfigured state={state} onSetup={onSetup} />}
             {tab === "engine" && configured && <EngineTab client={client} state={state} onChange={onChange} setupEngine={running?.engineId} />}
             {tab === "models" && configured && <ModelsTab client={client} state={state} onChange={onChange} {...(focus && focus.id.startsWith("models.") ? { focus: { part: focus.id === "models.levels" ? ("levels" as const) : ("tasks" as const), n: focus.n } } : {})} />}
@@ -284,32 +278,9 @@ function backupColor(kind: "synced" | "git-remote" | "local", dismissed: boolean
   return kind === "local" ? (dismissed ? "gray" : "orange") : "green";
 }
 
-function GeneralTab({
-  client,
-  state,
-  onChange,
-  move,
-}: {
-  client: HarnessClient;
-  state: AppState;
-  onChange: (s: AppState) => void;
-  move: FolderMove;
-}) {
+function GeneralTab({ client, state, onChange }: { client: HarnessClient; state: AppState; onChange: (s: AppState) => void }) {
   const { t } = useTranslation();
-  const placesId = useId();
   const sizeId = useId();
-  /** The places to move the folder to are open (the backup notice, when it shows, offers them itself). */
-  const [moveOpen, setMoveOpen] = useState(false);
-  const offerMove = !needsBackupNotice(state);
-  const toggleRef = useRef<HTMLButtonElement>(null);
-  // A move that worked closes the list (the folder row shows where it is now); focus stays on its toggle.
-  useEffect(() => {
-    if (!move.moved) return;
-    setMoveOpen(false);
-    const active = document.activeElement;
-    const lost = active === null || active === document.body || document.getElementById(placesId)?.contains(active) === true;
-    if (lost && toggleRef.current?.isConnected) toggleRef.current.focus();
-  }, [move.moved]);
   /** Rejects when the save fails (ParallelSection says so); `save` swallows it. */
   const saveOrFail = (patch: AppConfig) => client.saveConfig(patch).then(onChange);
   const save = (patch: AppConfig) => saveOrFail(patch).catch(() => {});
@@ -326,7 +297,6 @@ function GeneralTab({
   const registry = useBlocks();
   const place = (at: CorePlace) => corePlace(registry, at, { client, state, onChange });
   const underFolder = place("general.folderBelow");
-  const ownPlaces = offerMove && moveOpen;
 
   return (
     <div className="hh-tab">
@@ -361,28 +331,10 @@ function GeneralTab({
               </>
             }
             data-setting="general.folder"
-            {...(ownPlaces || underFolder.length > 0
-              ? {
-                  below: (
-                    <>
-                      {ownPlaces && (
-                        <div id={placesId}>
-                          <MovePlaces state={state} move={move} />
-                        </div>
-                      )}
-                      {underFolder}
-                    </>
-                  ),
-                }
-              : {})}
+            {...(underFolder.length > 0 ? { below: <>{underFolder}</> } : {})}
           >
             <Quiet onClick={() => void client.revealFolder()}>{t("settings.reveal")}</Quiet>
             {place("general.folderAction")}
-            {offerMove && (
-              <Quiet ref={toggleRef} aria-expanded={moveOpen} aria-controls={placesId} onClick={() => setMoveOpen((o) => !o)}>
-                {t("backup.moveFolder")}
-              </Quiet>
-            )}
           </Row>
         )}
         {folder && backup && backupText && (
@@ -394,7 +346,6 @@ function GeneralTab({
       </Group>
       {state.parallel && <ParallelSection state={state} save={saveOrFail} />}
       {state.profiles && <ProfilesSection client={client} state={state} onChange={onChange} />}
-      <BackupNotice client={client} state={state} onChange={onChange} move={move} />
       {place("general.notice")}
 
       <Group title={t("settings.about")}>

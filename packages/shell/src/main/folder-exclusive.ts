@@ -1,13 +1,14 @@
 // `ctx.app.folder.exclusive`: the half of a folder change that is the app's own (spec 3d §2). It quiesces the app
 // around the work and rebases it on whichever folder is the app's afterwards.
-import type { AppState, ConfiguredApp, MoveError } from "@humanharness/protocol";
+import type { AppState, ConfiguredApp, FolderProblem, MoveError } from "@humanharness/protocol";
 import { profileDir } from "@humanharness/workspace";
 import type { CoreEvents } from "./mods/core-events";
-import { type GuardedMoveDeps, guardedMove } from "./move-folder";
-import { pluginStateKey } from "./plugin-state";
+import { type GuardedMoveDeps, guardedMove } from "./guarded-move";
 import type { Profiles } from "./profiles";
 
 export interface ExclusiveDeps {
+  /** What the work gets besides the folder, for the app `c` names. */
+  tools(c: ConfiguredApp): FolderTools;
   quitting(): boolean;
   /** The profiles, or null without them. */
   profilesCtl(): Profiles | null;
@@ -23,7 +24,7 @@ export interface ExclusiveDeps {
   moving(): Promise<unknown> | null;
   setMoving(run: Promise<unknown> | null): void;
   setHistoryHeld(held: boolean): void;
-  guards: GuardedMoveDeps["guards"];
+  guards: GuardedMoveDeps<unknown>["guards"];
   folderBusy(): boolean;
   plainTasks: { checkpointBeforeMove(): Promise<void> };
   restores: { settled(): Promise<unknown> };
@@ -39,10 +40,24 @@ export interface ExclusiveDeps {
   dropDataStoresUnder(root: string): void;
 }
 
-/** What the work needs from the shell, besides the folder. */
+/** What the work needs from the shell, besides the folder (folder-tools.ts). */
 export interface FolderTools {
   /** A base's key under `<appDir>/plugin-state`, from its real path. */
   pluginStateKey(realBase: string): string;
+  /** Why `folder` can't be the app's folder; null when it can. */
+  check(folder: string): Promise<FolderProblem | null>;
+  /** The files the folder's histories track, relative to it. Read only once the runtime is closed. */
+  tracked(): Promise<string[]>;
+  /** With profiles: their folders' names, each with its own history. */
+  subfolders?(): Promise<string[]>;
+  /** Names `folder` as the app's folder in the config. */
+  saveFolder(folder: string): Promise<void>;
+  /** Where the history of `folder` is kept. */
+  historyDir(folder: string): string;
+  /** `<appDir>/plugin-state`; absent without plugins. */
+  pluginStateRoot?: string;
+  /** Puts `path` in the Trash. */
+  trash(path: string): Promise<void>;
 }
 
 /** `from` is the folder the work ran on; `state`, the app's state afterwards (absent when it couldn't be read, or when another run was on). */
@@ -52,19 +67,20 @@ export type ExclusiveResult<R> = { ok: true; from: string; done: R; state: AppSt
  * Runs `work` on the app's folder with nothing else working in it. Refused (`busy`) while another one, a turn or a
  * restore runs, or the app quits. `precheck` refuses before the open task's checkpoint, so it costs no turn. Turns,
  * restores and history writes are then held, the runtime, plugins and backend closed, and `work(from)` runs; it
- * answers where the folder went (`to`), or throws a `MoveFailed` whose code is the answer. Moved or not, the app opens
+ * answers where the folder went (`to`), or throws an error named `MoveFailed` whose code is the answer. Moved or not, the app opens
  * again on whichever folder is its own; after a success, what was keyed by the old bases is dropped.
  */
 export function folderExclusive(d: ExclusiveDeps) {
   return async <R extends { to: string }>(
     work: (from: string, tools: FolderTools) => Promise<R>,
-    options: { precheck?(from: string): Promise<unknown> } = {},
+    options: { precheck?(from: string, tools: FolderTools): Promise<unknown> } = {},
   ): Promise<ExclusiveResult<R>> => {
     const c = await d.validConfig();
     if (!c) throw new Error("The app is not set up yet");
     const from = c.folder;
     const people = d.profilesCtl();
     const { precheck } = options;
+    const tools = d.tools(c);
     // Checked and set with no await in between, so two requests can't both start.
     if (d.moving()) return { ok: false, error: "busy" };
     let pluginsStopped = false;
@@ -72,7 +88,7 @@ export function folderExclusive(d: ExclusiveDeps) {
     const run = guardedMove<R>({
       guards: d.guards,
       isBusy: d.folderBusy,
-      ...(precheck ? { precheck: () => precheck(from) } : {}),
+      ...(precheck ? { precheck: () => precheck(from, tools) } : {}),
       quitting: d.quitting,
       // Board mode: each open task's checkpoint, one at a time, then the queues pause until the move ends (Decision 15).
       checkpoint: () => {
@@ -97,7 +113,7 @@ export function folderExclusive(d: ExclusiveDeps) {
       },
       restoresSettled: () => d.restores.settled(),
       resumeFromNotes: () => d.tasks().resumeFromNotes(),
-      move: () => work(from, { pluginStateKey }),
+      move: () => work(from, tools),
     });
     d.setMoving(run);
     let result: Awaited<typeof run>;

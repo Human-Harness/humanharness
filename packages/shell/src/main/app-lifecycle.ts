@@ -40,6 +40,7 @@ import { promises as fs } from "node:fs";
 import { getEngine } from "@humanharness/engines";
 import { harnessLayer, writeLayers } from "./mods/home-folder";
 import { folderExclusive } from "./folder-exclusive";
+import { folderTools } from "./folder-tools";
 import { hostMode } from "./board-host";
 import { isPublicHost } from "./material-fetch";
 import { jobOriginKnown } from "./jobs/jobs-host";
@@ -95,9 +96,23 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
     if (!d.historyRestores) throw new Error("The app's IPC is not registered yet");
     return d.historyRestores;
   };
-  // Built per run, from the app as it is then; `d.moving` is shared with `hh:moveFolder`'s own.
+  // Built per run, from the app as it is then.
   const exclusive = () =>
     folderExclusive({
+      tools: (c) =>
+        folderTools(
+          {
+            config: () => d.config,
+            userData: () => app.getPath("userData"),
+            profilesCtl: () => d.profilesCtl,
+            pluginStateRoot: () => d.pluginStateRoot,
+            trash: (p) => shell.trashItem(p),
+            baseOf,
+            standaloneHistory: d.standaloneHistory,
+            openHistory: d.openHistory,
+          },
+          c,
+        ),
       quitting: () => d.quitting,
       profilesCtl: () => d.profilesCtl,
       pluginsCtl: () => d.pluginsCtl,
@@ -123,7 +138,7 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
       dropDataStoresUnder: d.dropDataStoresUnder,
     });
   const core: CoreAppParts = {
-    folder: { exclusive: (work, options) => exclusive()(work, options) },
+    folder: { quitting: () => d.quitting, exclusive: (work, options) => exclusive()(work, options) },
     harness: { name: harness.name, ...(harness.tagline ? { tagline: harness.tagline } : {}), ...(harness.tone ? { tone: harness.tone } : {}), ...(harness.mods ? { mods: harness.mods } : {}) },
     services: coreServices({ userData: app.getPath("userData"), mock: hooks.mock === true, here, config: () => d.config, translateEngine, pickProfile, validConfig, baseOf }),
     phases: (action) => (action && Object.hasOwn(harness.actions, action) ? (harness.actions[action].phases ?? []) : []),

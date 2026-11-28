@@ -4,7 +4,7 @@ import type { ModHost } from "./host";
 
 /**
  * The app channels a core mod answers (`ctx.handle`): the reader's five, the nine of reviews and the file timeline's
- * three, all the documents mod's.
+ * three, all the documents mod's, and the folder move, the move-folder mod's.
  * Sidekick's 26 left for the mod's own channels in 1b, the context panel's seven in context-cleanup, search's two in
  * search-cleanup, language's five in language-channels.
  */
@@ -26,6 +26,7 @@ export const MOD_APP_CHANNELS = [
   "hh:fileTimeline",
   "hh:fileDiff",
   "hh:fileRestore",
+  "hh:moveFolder",
 ] as const satisfies readonly InvokeChannel[];
 
 const notReady = () => ({ ok: false, reason: "not-ready" });
@@ -51,6 +52,8 @@ const OFF: Record<(typeof MOD_APP_CHANNELS)[number], (args: unknown[]) => unknow
   "hh:fileTimeline": notReady,
   "hh:fileDiff": notReady,
   "hh:fileRestore": notReady,
+  // A `MoveResult`: the folder stayed where it was.
+  "hh:moveFolder": () => ({ ok: false, error: "failed" }),
 };
 
 /**

@@ -4,7 +4,7 @@ import { profileDir } from "@humanharness/workspace";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EngineGuards } from "../src/main/engine-guards";
 import { type ExclusiveDeps, folderExclusive } from "../src/main/folder-exclusive";
-import { MoveFailed } from "../src/main/move-folder";
+import { MoveFailed } from "../../mods/move-folder/src/main/move-folder";
 import { type CoreAppParts, coreAppFor } from "../src/main/mods/core-app";
 import { pluginStateKey } from "../src/main/plugin-state";
 
@@ -23,6 +23,7 @@ function setup(over: Partial<ExclusiveDeps> = {}) {
   const guards = new EngineGuards();
   const deps: ExclusiveDeps = {
     validConfig: async () => ({ folder: "/old", engineId: "claude" }) as never,
+    tools: (c) => ({ pluginStateKey, folder: c.folder }) as never,
     quitting: () => false,
     profilesCtl: () => null,
     pluginsCtl: () => ({ stop: say("plugins stop") }),

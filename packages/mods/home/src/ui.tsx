@@ -18,7 +18,6 @@ export function HomeBlock() {
       onSetup={app.nav.setup}
       onSettings={app.nav.settings}
       onEngine={app.nav.engine}
-      move={app.move}
       onAddProfile={app.nav.addProfile}
       onOpen={app.nav.open}
     />

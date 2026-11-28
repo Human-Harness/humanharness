@@ -59,7 +59,7 @@
   "packages/ui/src/AnnotateBlock.tsx|class|hh-mark|hh-mark",
   "packages/mods/documents/src/ui/ApprovedDiff.tsx|class|hh-caption|hh-caption",
   "packages/mods/documents/src/ui/ApprovedDiff.tsx|class|hh-diff|hh-diff",
-  "packages/ui/src/BackupNotice.tsx|class|hh-backup-status|hh-backup-status",
+  "packages/mods/move-folder/src/ui/BackupNotice.tsx|class|hh-backup-status|hh-backup-status",
   "packages/ui/src/ChatView.tsx|class|hh-app-slim|hh-app-slim",
   "packages/ui/src/ChatView.tsx|class|hh-app|hh-app",
   "packages/ui/src/ChatView.tsx|class|hh-back-topics|hh-back-topics",

@@ -1,7 +1,6 @@
-import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
-import type { AppState, HarnessClient, MoveError, SyncLocationView } from "./client";
-import { Rx } from "./guide";
+import { type AppState, type HarnessClient, type MoveError, Rx, type SyncLocationView } from "@humanharness/ui";
 
 /** The folder's own name (its last path segment): it keeps it when it moves. */
 const folderName = (folder: string) => folder.replace(/\/+$/, "").split("/").pop() || folder;
@@ -22,8 +21,8 @@ export function needsBackupNotice(state: AppState): boolean {
 export type MoveProblem = MoveError | "pick";
 
 /**
- * Moving the folder (spec 3d §2), kept by the app (HarnessApp) so a move in progress, its failure and how it
- * ended survive a change of view: closing Settings, another tab, Home.
+ * Moving the folder (spec 3d §2), one per window so a move in progress, its failure and how it ended survive a change
+ * of view: closing Settings, another tab, Home.
  */
 export interface FolderMove {
   moving: boolean;
@@ -39,36 +38,62 @@ export interface FolderMove {
   chooseAnother(folder: string): Promise<void>;
 }
 
+/** What a window's move shows, and what outlives the views that show it. */
+interface Store {
+  view: Pick<FolderMove, "moving" | "error" | "moved" | "failures">;
+  readonly trigger: { current: HTMLElement | null };
+  running: boolean;
+  readonly listeners: Set<() => void>;
+}
+
+const stores = new WeakMap<HarnessClient, Store>();
+
+function storeFor(client: HarnessClient): Store {
+  let store = stores.get(client);
+  if (!store) {
+    store = { view: { moving: false, error: null, moved: null, failures: 0 }, trigger: { current: null }, running: false, listeners: new Set() };
+    stores.set(client, store);
+  }
+  return store;
+}
+
+function publish(store: Store, change: Partial<Store["view"]>) {
+  store.view = { ...store.view, ...change };
+  for (const heard of store.listeners) heard();
+}
+
 export function useFolderMove(client: HarnessClient, onChange: (s: AppState) => void): FolderMove {
-  const [moving, setMoving] = useState(false);
-  const [error, setError] = useState<MoveProblem | null>(null);
-  const [moved, setMoved] = useState<FolderMove["moved"]>(null);
-  const [failures, setFailures] = useState(0);
-  const trigger = useRef<HTMLElement | null>(null);
-  const running = useRef(false);
+  const store = storeFor(client);
+  const view = useSyncExternalStore(
+    (heard) => {
+      store.listeners.add(heard);
+      return () => void store.listeners.delete(heard);
+    },
+    () => store.view,
+  );
+  const { trigger } = store;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
   const fail = (problem: MoveProblem) => {
-    setError(problem);
-    setFailures((n) => n + 1);
+    publish(store, { error: problem, failures: store.view.failures + 1 });
   };
   const focused = () => (document.activeElement instanceof HTMLElement ? document.activeElement : null);
 
   const run = async (to: string, from: HTMLElement | null) => {
-    if (running.current) return;
-    running.current = true;
+    if (store.running) return;
+    store.running = true;
     trigger.current = from;
-    setMoving(true);
-    setError(null);
-    setMoved(null);
+    publish(store, { moving: true, error: null, moved: null });
     try {
       const result = await client.moveFolder(to);
       if (result.ok) {
-        setMoved({
-          folder: result.state.config.folder ?? to,
-          ...(result.leftBehind ? { leftBehind: result.leftBehind } : {}),
-          historyLeftBehind: result.historyLeftBehind === true,
+        publish(store, {
+          moved: {
+            folder: result.state.config.folder ?? to,
+            ...(result.leftBehind ? { leftBehind: result.leftBehind } : {}),
+            historyLeftBehind: result.historyLeftBehind === true,
+          },
         });
         onChangeRef.current(result.state);
       } else {
@@ -79,27 +104,24 @@ export function useFolderMove(client: HarnessClient, onChange: (s: AppState) => 
     } catch {
       fail("failed");
     } finally {
-      running.current = false;
-      setMoving(false);
+      store.running = false;
+      publish(store, { moving: false });
     }
   };
 
   return {
-    moving,
-    error,
-    moved,
-    failures,
+    ...view,
     trigger,
     move: (to) => run(to, focused()),
     chooseAnother: async (folder) => {
-      if (running.current) return;
+      if (store.running) return;
       const from = focused();
       let picked;
       try {
         picked = await client.pickFolder(parentOf(folder));
       } catch {
         trigger.current = from;
-        setMoved(null);
+        publish(store, { moved: null });
         return fail("pick");
       }
       if (picked) await run(inside(picked.folder, folderName(folder)), from);
@@ -140,12 +162,11 @@ const inert = (el: Element) => el.closest("[inert]") !== null;
  * The quiet backup notice (spec 3d §2): move the folder to a synced place or another place the person picks,
  * or say there is already a copy. Its status line is always there (screen readers hear it change): a move
  * running, where the folder is now and what stayed behind. Each failed move shows its own message; the
- * folder stays where it was. `move` is the app's (HarnessApp); without it the notice keeps its own.
+ * folder stays where it was.
  */
-export function BackupNotice({ client, state, onChange, move: shared }: { client: HarnessClient; state: AppState; onChange: (s: AppState) => void; move?: FolderMove }) {
+export function BackupNotice({ client, state, onChange }: { client: HarnessClient; state: AppState; onChange: (s: AppState) => void }) {
   const { t } = useTranslation();
-  const own = useFolderMove(client, onChange);
-  const move = shared ?? own;
+  const move = useFolderMove(client, onChange);
   const [dismissFailed, setDismissFailed] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const statusRef = useRef<HTMLParagraphElement>(null);

@@ -3,9 +3,7 @@ import { useTranslation } from "react-i18next";
 import {
   type AppState,
   AppFooter,
-  BackupNotice,
   type EngineStatus,
-  type FolderMove,
   HHLogo,
   type HarnessClient,
   Hidden,
@@ -45,7 +43,6 @@ export function Home({
   onSetup,
   onSettings,
   onEngine,
-  move,
   onAddProfile,
   onOpen,
 }: {
@@ -66,8 +63,6 @@ export function Home({
   onSetup: (step?: string) => void;
   onSettings: () => void;
   onEngine: () => void;
-  /** The app's folder move (HarnessApp): a move started in Settings still shows here. */
-  move?: FolderMove;
   /** Harnesses with profiles: "Add <label>" (the setup screen at its profile step). */
   onAddProfile?: () => void;
   /** "Pick up where you left": a task's card was clicked (an open task, or History at that task). Absent: the work screen. */
@@ -175,7 +170,7 @@ export function Home({
     <div className="hh-home">
       {/* Home shows the test-mode badge in the footer, not the top bar. */}
       <TopBar>
-        {configured && state.profiles && onAddProfile && <ProfileSwitcher client={client} state={state} onSwitched={onChange} onAdd={onAddProfile} disabled={move?.moving === true || registry.slot("folderBusy").length > 0} />}
+        {configured && state.profiles && onAddProfile && <ProfileSwitcher client={client} state={state} onSwitched={onChange} onAdd={onAddProfile} disabled={registry.slot("folderBusy").length > 0} />}
         <SettingsGear onClick={onSettings} />
       </TopBar>
       <main className="hh-home-main">
@@ -260,7 +255,6 @@ export function Home({
           </Rx.Text>
         )}
         {ready && <PickUp items={pickUp} onOpen={openPickUp} />}
-        <BackupNotice client={client} state={state} onChange={onChange} move={move} />
         {corePlace(registry, "home.notice", place)}
       </main>
       <AppFooter folder={state.config.folder} mock={state.mock} />

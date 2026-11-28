@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { render, renderIn } from "./home-block";
+import { render, renderIn } from "../../home/test/home-block";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BackupNotice, needsBackupNotice } from "../../../ui/src/BackupNotice";
+import { BackupNotice, needsBackupNotice } from "../src/ui/BackupNotice";
 import { HarnessApp } from "../../../ui/src/HarnessApp";
 import type { AppState, MoveError } from "../../../ui/src/client";
-import { Home } from "../src/Home";
+import { Home } from "../../home/src/Home";
 import { type SettingsTab, SettingsPage } from "../../../ui/src/SettingsPage";
 import { FakeClient } from "../../../ui/test/fake-client";
 

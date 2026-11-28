@@ -163,11 +163,25 @@ export interface CoreAfterBriefInfo {
 export interface CoreFolderTools {
   /** A base's key under `<appDir>/plugin-state`, from its real path. */
   pluginStateKey(realBase: string): string;
+  /** Why `folder` can't be the app's folder (a `FolderProblem`); null when it can. */
+  check(folder: string): Promise<string | null>;
+  /** The files the folder's histories track, relative to it. Read only inside the work: the runtime is closed then. */
+  tracked(): Promise<string[]>;
+  /** With profiles: their folders' names, each with its own history. */
+  subfolders?(): Promise<string[]>;
+  /** Names `folder` as the app's folder in the config. */
+  saveFolder(folder: string): Promise<void>;
+  /** Where the history of `folder` is kept. */
+  historyDir(folder: string): string;
+  /** `<appDir>/plugin-state`; absent without plugins. */
+  pluginStateRoot?: string;
+  /** Puts `path` in the Trash. */
+  trash(path: string): Promise<void>;
 }
 
 /**
  * How `folder.exclusive` ended: what the work answered and the folder it ran on, or why not (`busy`, or the code of the
- * `MoveFailed` thrown). `state` is the app's state afterwards; a refusal has none when it couldn't be read, or when
+ * error named `MoveFailed` thrown). `state` is the app's state afterwards; a refusal has none when it couldn't be read, or when
  * another run was already on.
  */
 export type CoreExclusiveResult<R> = { ok: true; from: string; done: R; state: unknown } | { ok: false; error: string; state?: unknown };
@@ -373,6 +387,8 @@ export interface CoreApp {
   };
   /** The person's folder, for a mod that changes where it is. */
   readonly folder: {
+    /** The app started quitting: nothing on the folder starts. */
+    quitting(): boolean;
     /**
      * Runs `work` on the app's folder with nothing else working in it, and answers `busy` while another one, a turn or
      * a restore runs, or the app quits. `precheck` refuses before the open task's checkpoint turn. The app then holds
@@ -382,7 +398,7 @@ export interface CoreApp {
      */
     exclusive<R extends { to: string }>(
       work: (from: string, tools: CoreFolderTools) => Promise<R>,
-      options?: { precheck?(from: string): Promise<unknown> },
+      options?: { precheck?(from: string, tools: CoreFolderTools): Promise<unknown> },
     ): Promise<CoreExclusiveResult<R>>;
   };
 }

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import type { AppState, CorePlaceProps, HarnessClient } from "@humanharness/ui";
+import type { LanguageApi } from "../api";
 import { type LanguageControl, useLanguage } from "./language-control";
 
 /**
@@ -29,7 +30,7 @@ function publish(store: Store, control: LanguageControl | undefined) {
   for (const heard of store.listeners) heard();
 }
 
-/** The window's language control; undefined without `client.language` (D0) or with no host on screen. */
+/** The window's language control; undefined with no host on screen (the mod off, D0). */
 export function useLanguageControl(client: HarnessClient): LanguageControl | undefined {
   const store = storeFor(client);
   return useSyncExternalStore(
@@ -44,7 +45,7 @@ export function useLanguageControl(client: HarnessClient): LanguageControl | und
 const isEnglish = (tag: string): boolean => tag === "en" || tag.startsWith("en-");
 
 /** Language on demand (plan 5b), in the `app.always` place: draws nothing. */
-export function LanguageHost({ client, state, onChange, harnessStrings }: CorePlaceProps) {
+export function LanguageHost({ client, state, onChange, harnessStrings, api }: CorePlaceProps & { api: LanguageApi }) {
   const { i18n } = useTranslation();
   // The latest state: a switch or a started run answers after later changes.
   const latest = useRef<AppState>(state);
@@ -57,23 +58,18 @@ export function LanguageHost({ client, state, onChange, harnessStrings }: CorePl
   // Asks main for nothing until the Language row, the picker or the offer card loads it. Main also saves
   // `languageOffered` when a non-English language is chosen or its run starts; the window's copy follows, so Home's
   // offer card stays answered (and stops asking for the state) without a reload.
-  const control = useLanguage(client, i18n, harnessStrings ?? {}, (tag) => patch({ language: tag, ...(isEnglish(tag) ? {} : { languageOffered: true }) }));
+  const control = useLanguage(api, i18n, harnessStrings ?? {}, (tag) => patch({ language: tag, ...(isEnglish(tag) ? {} : { languageOffered: true }) }));
   const store = storeFor(client);
   // A new object on every render, as the hook's is: the readers draw what the host sees.
   useLayoutEffect(() => {
-    publish(
-      store,
-      client.language
-        ? {
-            ...control,
-            translate: async (tag) => {
-              const ok = await control.translate(tag);
-              if (ok) patch({ languageOffered: true });
-              return ok;
-            },
-          }
-        : undefined,
-    );
+    publish(store, {
+      ...control,
+      translate: async (tag) => {
+        const ok = await control.translate(tag);
+        if (ok) patch({ languageOffered: true });
+        return ok;
+      },
+    });
   });
   useLayoutEffect(() => () => publish(store, undefined), [store]);
   return null;

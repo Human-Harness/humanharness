@@ -41,7 +41,6 @@ import type {
   HistoryItem,
   HistoryTaskView,
   LanguageChoose,
-  LanguageClient,
   LanguageStart,
   LanguageState,
   MaterialAddResult,
@@ -102,6 +101,7 @@ import type {
   TimelineEntry,
   UsageSummary,
 } from "../src/client";
+import type { LanguageApi } from "../../mods/language/src/api";
 // prettier-ignore
 import type { SidekickApproveCheck, SidekickDraftDef, SidekickImportInput, SidekickImportResult, SidekickInScope, SidekickInfo, SidekickOriginal, SidekickPlaceAnswer, SidekickPreset, SidekickLearned, SidekickOutcome, SidekickReview, SidekickSetResult, SidekickSettingsPatch, SidekickState, SidekickView } from "../../mods/sidekick/src/types";
 import { type Mock, vi } from "vitest";
@@ -1712,7 +1712,7 @@ export class FakeClient implements HarnessClient {
     },
   };
 
-  /** client.language (plan 5b): what state() answers, calls made, and listeners. Every answer is data. */
+  /** The language mod's calls as its ui sees them (`languageApi`): state()'s answer, calls made, listeners. */
   languageState: LanguageState = { language: "en", cached: [], missing: 0, canTranslate: true, engineName: "Claude Code", run: null };
   languageStrings: Record<string, GeneratedStrings> = {};
   languageCalls: { op: string; args: unknown[] }[] = [];
@@ -1725,7 +1725,7 @@ export class FakeClient implements HarnessClient {
     this.languageState = { ...this.languageState, ...s };
     for (const l of this.languageListeners) l(this.languageState);
   }
-  language: LanguageClient = {
+  language: LanguageApi = {
     state: async (harness) => {
       this.languageCalls.push({ op: "state", args: [harness] });
       const answer = this.languageState;

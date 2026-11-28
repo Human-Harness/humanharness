@@ -66,18 +66,6 @@ export interface BackendClient {
   restart(): Promise<void>;
 }
 
-/** `client.language` (language spec). Every answer is data; `harness` is the harness's English map (`locales.en`). */
-export interface LanguageClient {
-  state(harness: Record<string, unknown>): Promise<LanguageState | null>;
-  /** English, or a language with a complete translation: saved and switched at once. */
-  choose(tag: Language, harness: Record<string, unknown>): Promise<LanguageChoose>;
-  /** Starts the run (after the notice); its progress comes through `onChange`. */
-  translate(tag: Language, harness: Record<string, unknown>): Promise<LanguageStart>;
-  cancel(): Promise<{ ok: boolean }>;
-  strings(tag: Language, harness: Record<string, unknown>): Promise<GeneratedStrings>;
-  onChange(listener: (state: LanguageState) => void): () => void;
-}
-
 export interface MaterialClient {
   /** Null without material. */
   list(scope: string): Promise<MaterialView | null>;
@@ -409,8 +397,6 @@ export interface HarnessClient {
   material: MaterialClient;
   /** Global search (search spec §9). Nothing is built until the first `query` (D8). */
   search: SearchClient;
-  /** Language on demand (plan 5b). Absent in a client that predates it: the Language row stays read-only (D0). */
-  language?: LanguageClient;
   /** The text size changed from the keyboard (⌘+, ⌘−, ⌘0), already saved. */
   onTextSize(listener: (size: TextSize) => void): () => void;
   /** Open tasks (parallel spec §9.1). Only with `state.parallel`: in plain mode main refuses every call and sends no change (D0). */

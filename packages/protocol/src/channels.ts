@@ -2,7 +2,7 @@
 // channel fails at compile time. `Invoke`: what the preload asks with ipcRenderer.invoke — the wire arguments and
 // what main answers. `Push`: what main sends with webContents.send — the payload. Channel names never change here.
 // The plugin and tool realms (hh-plugin:rpc, hh-tools:rpc) have their own preloads and are not in this table.
-import type { DataRecord, Language } from "@humanharness/harness-sdk";
+import type { DataRecord } from "@humanharness/harness-sdk";
 import type { Event } from "@humanharness/engines";
 import type { DataQueryResult, DataRequest } from "@humanharness/workspace";
 import type { BackendClient, ConnectionsClient, EngineConfigClient, HarnessClient, JobsClient, MaterialClient, TasksClient, ToolsClient } from "./client";
@@ -197,12 +197,6 @@ export interface Invoke {
   "hh:materialRemove": MaterialClient["remove"];
   "hh:materialOpen": MaterialClient["open"];
   "hh:materialCite": MaterialClient["cite"];
-  // `client.language` checks every answer's shape before use.
-  "hh:languageState": (harness: Record<string, unknown>) => unknown;
-  "hh:languageChoose": (tag: Language, harness: Record<string, unknown>) => unknown;
-  "hh:languageTranslate": (tag: Language, harness: Record<string, unknown>) => unknown;
-  "hh:languageCancel": () => unknown;
-  "hh:languageStrings": (tag: Language, harness: Record<string, unknown>) => unknown;
   "hh:backendCall": BackendClient["call"];
   "hh:backendState": BackendClient["state"];
   "hh:backendRestart": () => void;
@@ -243,8 +237,6 @@ export interface Push {
   "hh:profiles": ProfilesState;
   "hh:materialStatus": MaterialView;
   "hh:textSize": TextSize;
-  /** A `LanguageState`; the preload checks it. */
-  "hh:language": unknown;
   /** `{ event, data }`; the preload checks it. */
   "hh:backendEvent": unknown;
   /** A `BackendState`; the preload checks it. */

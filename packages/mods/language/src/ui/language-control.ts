@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { i18n as I18n } from "i18next";
 import type { Language } from "@humanharness/harness-sdk/language";
 import { hasResources, toResources } from "@humanharness/i18n/translate";
-import type { GeneratedStrings, HarnessClient, LanguageState } from "@humanharness/ui";
+import type { GeneratedStrings, LanguageState } from "@humanharness/ui";
+import type { LanguageApi } from "../api";
 
 export interface LanguageControl {
-  /** The last state asked for or pushed; null until `load()` or a push (and always without `client.language`, D0). */
+  /** The last state asked for or pushed; null until `load()` or a push (and always with the mod off, D0). */
   view: LanguageState | null;
   /** Asks main for the state. Only the Language row, the picker and the offer card call it: asking runs an engine check. */
   load(): void;
@@ -42,7 +43,7 @@ export async function applyLanguage(i18n: I18n, tag: Language, strings: Generate
  * run's end. It asks main for nothing by itself: the state comes from `load()` or a push. Each switch drops
  * the answers of the switches before it, so a late answer never puts back a language the person left.
  */
-export function useLanguage(client: HarnessClient, i18n: I18n | null, harness: Record<string, unknown>, onSwitched: (tag: Language) => void): LanguageControl {
+export function useLanguage(lang: LanguageApi, i18n: I18n | null, harness: Record<string, unknown>, onSwitched: (tag: Language) => void): LanguageControl {
   const [view, setView] = useState<LanguageState | null>(null);
   const harnessRef = useRef(harness);
   harnessRef.current = harness;
@@ -54,11 +55,9 @@ export function useLanguage(client: HarnessClient, i18n: I18n | null, harness: R
   const viewSeq = useRef(0);
   /** Whether the last push showed a run going: only its end (running → done) loads the new strings. A ref, so a resubscribe keeps it. */
   const runningRef = useRef(false);
-  const lang = client.language;
-
   const switchTo = useCallback(
     async (tag: Language, given?: GeneratedStrings): Promise<boolean> => {
-      if (!i18n || !lang) return false;
+      if (!i18n) return false;
       const mine = ++switchSeq.current;
       let strings = given ?? {};
       if (!given && !isEnglish(tag)) strings = await lang.strings(tag, harnessRef.current).catch(() => ({}));
@@ -73,7 +72,6 @@ export function useLanguage(client: HarnessClient, i18n: I18n | null, harness: R
   );
 
   useEffect(() => {
-    if (!lang) return;
     let live = true;
     const off = lang.onChange((s) => {
       if (!live) return;
@@ -94,7 +92,6 @@ export function useLanguage(client: HarnessClient, i18n: I18n | null, harness: R
   }, [lang, i18n, switchTo]);
 
   const load = useCallback(() => {
-    if (!lang) return;
     const mine = ++viewSeq.current;
     lang.state(harnessRef.current).then(
       (s) => {
@@ -108,7 +105,6 @@ export function useLanguage(client: HarnessClient, i18n: I18n | null, harness: R
     view,
     load,
     choose: async (tag) => {
-      if (!lang) return "failed";
       const r = await lang.choose(tag, harnessRef.current).catch(() => ({ ok: false, reason: "failed" }) as const);
       if (r.ok) {
         if (!(await switchTo(r.language, r.strings))) return "failed";
@@ -119,10 +115,9 @@ export function useLanguage(client: HarnessClient, i18n: I18n | null, harness: R
       return r.reason === "needs-translation" ? "needs-translation" : "failed";
     },
     translate: async (tag) => {
-      if (!lang) return false;
       const r = await lang.translate(tag, harnessRef.current).catch(() => ({ ok: false }) as const);
       return r.ok;
     },
-    cancel: () => void lang?.cancel().catch(() => undefined),
+    cancel: () => void lang.cancel().catch(() => undefined),
   };
 }

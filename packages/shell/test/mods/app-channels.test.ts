@@ -9,13 +9,12 @@ async function host() {
   return h;
 }
 
-// The reader's five, reviews' nine and the file timeline's three are the documents mod's, and five are the language mod's. The context panel's seven and search's two left the app
-// channels for their mods' own ipc (context-cleanup, search-cleanup).
+// The reader's five, reviews' nine and the file timeline's three are the documents mod's. The context panel's seven, search's two
+// and language's five left the app channels for their mods' own ipc (context-cleanup, search-cleanup, language-channels).
 const READER = ["hh:readDocument", "hh:readImage", "hh:documentsExist", "hh:watchDocument", "hh:unwatchDocument"];
 const WRITES = ["Answer", "Comment", "EditDraft", "Reopen", "Send", "Approve", "ApprovedText"].map((n) => `hh:review${n}`);
 const FILES = ["hh:fileTimeline", "hh:fileDiff", "hh:fileRestore"];
-const LANGUAGE = ["State", "Choose", "Translate", "Cancel", "Strings"].map((n) => `hh:language${n}`);
-const ALL = [...READER, "hh:reviewView", "hh:reviewSummaries", ...WRITES, ...FILES, ...LANGUAGE];
+const ALL = [...READER, "hh:reviewView", "hh:reviewSummaries", ...WRITES, ...FILES];
 
 function wired(h: ModHost) {
   const ipc = new Map<string, (sender: { id: number }, ...args: unknown[]) => unknown>();
@@ -24,7 +23,7 @@ function wired(h: ModHost) {
 }
 
 describe("app channels a core mod answers", () => {
-  it("lists the reader's, reviews', the file timeline's and language's channels, and registers each", async () => {
+  it("lists the reader's, reviews', the file timeline's channels, and registers each", async () => {
     const h = await host();
     const handle = vi.fn();
     expect(MOD_APP_CHANNELS).toEqual(ALL);
@@ -44,12 +43,6 @@ describe("app channels a core mod answers", () => {
     expect(await call("hh:reviewSummaries", ["a.md", "b.md"])).toEqual([null, null]);
     expect(await call("hh:reviewSummaries", "a.md")).toEqual([]);
     for (const channel of FILES) expect(await call(channel, "a.md"), channel).toEqual({ ok: false, reason: "not-ready" });
-    // The language mod's: the preload's own fallbacks.
-    expect(await call("hh:languageState", {})).toBeNull();
-    expect(await call("hh:languageChoose", "es")).toEqual({ ok: false, reason: "failed" });
-    expect(await call("hh:languageTranslate", "es", {})).toEqual({ ok: false, reason: "failed" });
-    expect(await call("hh:languageCancel")).toEqual({ ok: false });
-    expect(await call("hh:languageStrings", "es", {})).toEqual({});
   });
 
   it("refuses a channel that is not listed, so the former search channels are not reachable through `handle`", async () => {

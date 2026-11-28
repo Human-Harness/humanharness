@@ -2,6 +2,7 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { createI18n } from "@humanharness/i18n";
+import { languageApi } from "../src/api";
 import { applyLanguage, useLanguage } from "../src/ui/language-control";
 import { FakeClient } from "../../../ui/test/fake-client";
 
@@ -11,7 +12,7 @@ describe("useLanguage", () => {
   it("asks for nothing until a screen needs the state (no engine check at start)", async () => {
     const client = new FakeClient();
     const i18n = await createI18n("en");
-    const { result } = renderHook(() => useLanguage(client, i18n, {}, () => {}));
+    const { result } = renderHook(() => useLanguage(client.language, i18n, {}, () => {}));
     await act(async () => {});
     expect(client.languageCalls).toEqual([]);
     expect(result.current.view).toBeNull();
@@ -26,7 +27,7 @@ describe("useLanguage", () => {
     client.languageStrings.es = { "core:chat.send": "Enviar" };
     const i18n = await createI18n("en");
     const changed: string[] = [];
-    const { result } = renderHook(() => useLanguage(client, i18n, { title: "Notes" }, (tag) => changed.push(tag)));
+    const { result } = renderHook(() => useLanguage(client.language, i18n, { title: "Notes" }, (tag) => changed.push(tag)));
     act(() => result.current.load());
     await waitFor(() => expect(result.current.view).not.toBeNull());
     await act(async () => expect(await result.current.choose("es")).toBe("switched"));
@@ -42,7 +43,7 @@ describe("useLanguage", () => {
     client.languageStrings.fr = { "core:chat.send": "Envoyer" };
     const i18n = await createI18n("en");
     const changed: string[] = [];
-    const { result } = renderHook(() => useLanguage(client, i18n, {}, (tag) => changed.push(tag)));
+    const { result } = renderHook(() => useLanguage(client.language, i18n, {}, (tag) => changed.push(tag)));
     await act(async () => expect(await result.current.choose("fr")).toBe("needs-translation"));
     await act(async () => expect(await result.current.translate("fr")).toBe(true));
     await act(async () => client.pushLanguage({ language: "fr", run: { tag: "fr", done: 0, total: 1, status: "running" } }));
@@ -58,7 +59,7 @@ describe("useLanguage", () => {
     // A saved "es" with no cache starts as lng "es" on English resources.
     const i18n = await createI18n("es");
     const changed: string[] = [];
-    renderHook(() => useLanguage(client, i18n, {}, (tag) => changed.push(tag)));
+    renderHook(() => useLanguage(client.language, i18n, {}, (tag) => changed.push(tag)));
     // A finished run seen without its running part (an old state) loads nothing.
     await act(async () => client.pushLanguage({ language: "es", run: { tag: "es", done: 1, total: 1, status: "done" } }));
     expect(client.languageCalls.filter((c) => c.op === "strings")).toEqual([]);
@@ -73,7 +74,7 @@ describe("useLanguage", () => {
     const client = new FakeClient();
     client.translateAnswer = { ok: false, reason: "failed" };
     const i18n = await createI18n("en");
-    const { result } = renderHook(() => useLanguage(client, i18n, {}, () => {}));
+    const { result } = renderHook(() => useLanguage(client.language, i18n, {}, () => {}));
     await act(async () => expect(await result.current.translate("fr")).toBe(false));
   });
 
@@ -83,7 +84,7 @@ describe("useLanguage", () => {
     client.languageStrings.es = { "core:chat.send": "Enviar", "core:chat.stop": "Parar" };
     const i18n = await createI18n("en");
     const english = i18n.t("chat.stop");
-    const { result } = renderHook(() => useLanguage(client, i18n, {}, () => {}));
+    const { result } = renderHook(() => useLanguage(client.language, i18n, {}, () => {}));
     await act(async () => void (await result.current.choose("es")));
     client.languageStrings.es = { "core:chat.send": "Mandar" };
     await act(async () => void (await result.current.choose("es")));
@@ -95,7 +96,7 @@ describe("useLanguage", () => {
     const client = new FakeClient();
     client.chooseAnswer = { ok: true, language: "en-GB", strings: { "core:chat.send": "Hacked" } };
     const i18n = await createI18n("en");
-    const { result } = renderHook(() => useLanguage(client, i18n, {}, () => {}));
+    const { result } = renderHook(() => useLanguage(client.language, i18n, {}, () => {}));
     await act(async () => expect(await result.current.choose("en-GB")).toBe("switched"));
     expect(i18n.language).toBe("en-GB");
     expect(i18n.t("chat.send")).toBe("Send");
@@ -109,7 +110,7 @@ describe("useLanguage", () => {
     client.languageGate = new Promise<void>((r) => (open = r));
     const i18n = await createI18n("en");
     const changed: string[] = [];
-    const { result } = renderHook(() => useLanguage(client, i18n, {}, (tag) => changed.push(tag)));
+    const { result } = renderHook(() => useLanguage(client.language, i18n, {}, (tag) => changed.push(tag)));
     await act(async () => client.pushLanguage({ language: "fr", run: { tag: "fr", done: 0, total: 1, status: "running" } }));
     await act(async () => client.pushLanguage({ language: "fr", run: { tag: "fr", done: 1, total: 1, status: "done" } }));
     await act(async () => expect(await result.current.choose("en")).toBe("switched"));
@@ -125,7 +126,7 @@ describe("useLanguage", () => {
     let open!: () => void;
     client.languageGate = new Promise<void>((r) => (open = r));
     const i18n = await createI18n("en");
-    const { result } = renderHook(() => useLanguage(client, i18n, {}, () => {}));
+    const { result } = renderHook(() => useLanguage(client.language, i18n, {}, () => {}));
     act(() => result.current.load());
     await act(async () => client.pushLanguage({ missing: 7 }));
     await act(async () => open());
@@ -140,7 +141,7 @@ describe("useLanguage", () => {
       client.chooseAnswer = { ok: true, language: "es", strings };
       const i18n = await createI18n("en");
       const changed: string[] = [];
-      const { result, unmount } = renderHook(() => useLanguage(client, i18n, {}, (tag) => changed.push(tag)));
+      const { result, unmount } = renderHook(() => useLanguage(client.language, i18n, {}, (tag) => changed.push(tag)));
       await act(async () => expect(await result.current.choose("es")).toBe("failed"));
       expect(i18n.language).toBe("en");
       expect(i18n.hasResourceBundle("es", "core")).toBe(false);
@@ -164,7 +165,7 @@ describe("useLanguage", () => {
     client.language = { ...client.language, strings: () => Promise.reject(new Error("ipc")) };
     const i18n = await createI18n("en");
     const changed: string[] = [];
-    renderHook(() => useLanguage(client, i18n, {}, (tag) => changed.push(tag)));
+    renderHook(() => useLanguage(client.language, i18n, {}, (tag) => changed.push(tag)));
     await act(async () => client.pushLanguage({ language: "fr", run: { tag: "fr", done: 0, total: 1, status: "running" } }));
     await act(async () => client.pushLanguage({ language: "fr", run: { tag: "fr", done: 1, total: 1, status: "done" } }));
     await act(async () => {});
@@ -179,7 +180,7 @@ describe("useLanguage", () => {
     client.languageGate = new Promise<void>((r) => (open = r));
     const i18n = await createI18n("en");
     const changed: string[] = [];
-    const { unmount } = renderHook(() => useLanguage(client, i18n, {}, (tag) => changed.push(tag)));
+    const { unmount } = renderHook(() => useLanguage(client.language, i18n, {}, (tag) => changed.push(tag)));
     await act(async () => client.pushLanguage({ language: "fr", run: { tag: "fr", done: 0, total: 1, status: "running" } }));
     await act(async () => client.pushLanguage({ language: "fr", run: { tag: "fr", done: 1, total: 1, status: "done" } }));
     expect(client.languageCalls.filter((c) => c.op === "strings")).toHaveLength(1);
@@ -195,19 +196,18 @@ describe("useLanguage", () => {
     client.languageStrings.fr = { "core:chat.send": "Envoyer" };
     const first = await createI18n("en");
     const second = await createI18n("en");
-    const { rerender } = renderHook(({ i18n }) => useLanguage(client, i18n, {}, () => {}), { initialProps: { i18n: first } });
+    const { rerender } = renderHook(({ i18n }) => useLanguage(client.language, i18n, {}, () => {}), { initialProps: { i18n: first } });
     await act(async () => client.pushLanguage({ language: "fr", run: { tag: "fr", done: 0, total: 1, status: "running" } }));
     rerender({ i18n: second });
     await act(async () => client.pushLanguage({ language: "fr", run: { tag: "fr", done: 1, total: 1, status: "done" } }));
     await waitFor(() => expect(second.t("chat.send")).toBe("Envoyer"));
   });
 
-  it("without client.language: no view and nothing to do (D0)", async () => {
-    const client = new FakeClient();
-    (client as { language?: unknown }).language = undefined;
+  it("with the mod off (every call rejected): no view and nothing switches (D0)", async () => {
+    const off = languageApi({ call: () => Promise.reject(new Error('Mod "language" is off')), on: () => () => {} });
     const i18n = await createI18n("en");
-    const { result } = renderHook(() => useLanguage(client, i18n, {}, () => {}));
-    act(() => result.current.load());
+    const { result } = renderHook(() => useLanguage(off, i18n, {}, () => {}));
+    await act(async () => result.current.load());
     expect(result.current.view).toBeNull();
     expect(await result.current.choose("es")).toBe("failed");
     expect(await result.current.translate("es")).toBe(false);

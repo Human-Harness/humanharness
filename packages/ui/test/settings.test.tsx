@@ -188,7 +188,8 @@ describe("SettingsSheet", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Dark" }));
     await waitFor(() => expect(client.state.config.appearance).toBe("dark"));
     expect(screen.getByText("/Users/me/Documents/Demo")).toBeTruthy();
-    expect(screen.getByText("Don't move or rename it by hand: the app moves it for you, with its history.")).toBeTruthy();
+    // No move-folder mod here, so nothing says the app moves the folder (the mod's own tests cover that line).
+    expect(screen.queryByText(/the app moves it for you/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Show in Finder" }));
     await waitFor(() => expect(client.revealed).toBe(1));
     expect(screen.getByText("Version 0.1.0")).toBeTruthy();

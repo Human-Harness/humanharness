@@ -8,7 +8,6 @@ import { ScopePicker } from "./ScopePicker";
 import { type ChatPage, ChatView, type SendFn, type ShellBridge } from "./ChatView";
 import { Rail, SettingsGear, TopBar } from "./chrome";
 import { type AppState, type ChatSearchContext, type EngineStatus, type HarnessClient, type Layout, type LimitWindow, type SetupStepProps, type SetupStepsState, engineProblem, followLayout, isConfigured } from "./client";
-import { useFolderMove } from "./BackupNotice";
 import { BackendCard } from "./hatches/BackendCard";
 import { type AppValue, AppProvider } from "./layout/app";
 import { LayoutOverlay, LayoutView } from "./layout/LayoutView";
@@ -208,8 +207,6 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
   /** The plugins' attention inbox, the top bar's bell (plugins spec §6): only with `state.plugins`, on the work screen (D0). */
   const attention = useAttention(client, state?.plugins !== undefined && screen === "work");
   const draftKeep = useRef<string | null>(null);
-  /** Moving the folder: kept here so a move outlives Settings closing or a tab change. */
-  const move = useFolderMove(client, setState);
   // Read through a ref so inline `locales` objects don't re-run the load.
   const localesRef = useRef(locales);
   localesRef.current = locales;
@@ -450,7 +447,6 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
     checkFailed,
     limits,
     steps,
-    move,
     openScope,
     chatContext: () => (screen === "work" ? (searchContextRef.current?.() ?? null) : null),
     notice: setSearchNotice,
@@ -668,7 +664,6 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
             setSettingsFocus(null);
             openSetup(step ? { step, only: true, back } : {});
           }}
-          move={move}
           {...(state.jobs && screen === "work"
             ? {
                 onStartAction: (action: string, scope: string | null) => {

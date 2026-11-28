@@ -38,7 +38,6 @@ export { type TaskViewValue, useTaskView } from "./task-view/context";
 export type { TaskReviewer } from "./task-view/review";
 export type { ModelsRowProps, OverlayButtonProps, OverlayPanelProps, RowProps, SettingsAppProps, SettingsTabProps, TaskBarProps, UsageRowProps } from "./layout/registry";
 export type { AnswerHold } from "./InputForm";
-export { BackupNotice, type FolderMove } from "./BackupNotice";
 export { AppFooter, HHLogo, SettingsGear, Tag, type TagTone, TopBar } from "./chrome";
 export { Hidden, Icon, Rx } from "./guide";
 // The History entry labels and day grouping the file timeline also uses; the History panel (a core mod) builds with them.

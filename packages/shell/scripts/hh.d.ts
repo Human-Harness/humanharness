@@ -451,55 +451,6 @@ declare module "@humanharness/mod-sdk/_internal/src/types" {
   export {};
 }
 
-declare module "@humanharness/ui/_internal/src/BackupNotice" {
-  import { type ReactNode, type RefObject } from "react";
-  import type { AppState, HarnessClient, MoveError } from "@humanharness/ui/_internal/src/client";
-  /** The notice shows when the folder is only on this computer and the person hasn't said they keep a copy. */
-  export function needsBackupNotice(state: AppState): boolean;
-  /** Why a move didn't happen: what the main process said, or the place picker didn't open ("pick"). */
-  export type MoveProblem = MoveError | "pick";
-  /**
-   * Moving the folder (spec 3d §2), kept by the app (HarnessApp) so a move in progress, its failure and how it
-   * ended survive a change of view: closing Settings, another tab, Home.
-   */
-  export interface FolderMove {
-      moving: boolean;
-      error: MoveProblem | null;
-      /** The last move that worked: where the folder is now, and what stayed behind. */
-      moved: {
-          folder: string;
-          leftBehind?: string;
-          historyLeftBehind: boolean;
-      } | null;
-      /** Counts failed moves: focus goes back once the buttons are enabled again. */
-      failures: number;
-      /** The control that started the last move. */
-      trigger: RefObject<HTMLElement | null>;
-      move(to: string): Promise<void>;
-      /** The person picks the place; the folder goes inside it with its own name (the main process checks the place). */
-      chooseAnother(folder: string): Promise<void>;
-  }
-  export function useFolderMove(client: HarnessClient, onChange: (s: AppState) => void): FolderMove;
-  /** The places the folder can move to: each synced place (but one it is anywhere inside) and "Choose another place…". */
-  export function MovePlaces({ state, move, children }: {
-      state: AppState;
-      move: FolderMove;
-      children?: ReactNode;
-  }): import("react").JSX.Element | null;
-  /**
-   * The quiet backup notice (spec 3d §2): move the folder to a synced place or another place the person picks,
-   * or say there is already a copy. Its status line is always there (screen readers hear it change): a move
-   * running, where the folder is now and what stayed behind. Each failed move shows its own message; the
-   * folder stays where it was. `move` is the app's (HarnessApp); without it the notice keeps its own.
-   */
-  export function BackupNotice({ client, state, onChange, move: shared }: {
-      client: HarnessClient;
-      state: AppState;
-      onChange: (s: AppState) => void;
-      move?: FolderMove;
-  }): import("react").JSX.Element | null;
-}
-
 declare module "@humanharness/ui/_internal/src/client" {
   import type { AnswerPart, ChatEntry, EngineStatus, HarnessClient, LayoutView } from "@humanharness/protocol";
   export * from "@humanharness/protocol";
@@ -990,7 +941,6 @@ declare module "@humanharness/ui/_internal/src/guide/settings" {
 }
 
 declare module "@humanharness/ui/_internal/src/layout/app" {
-  import type { FolderMove } from "@humanharness/ui/_internal/src/BackupNotice";
   import type { AppState, ChatSearchContext, EngineStatus, HarnessClient, LimitWindow, SetupStepsState } from "@humanharness/ui/_internal/src/client";
   import type { SearchIntent } from "@humanharness/ui/_internal/src/search/intent";
   /**
@@ -1005,7 +955,6 @@ declare module "@humanharness/ui/_internal/src/layout/app" {
       checkFailed: boolean;
       limits: LimitWindow[] | null;
       steps: SetupStepsState | null;
-      move: FolderMove;
       /** The scope open in the window, or null. */
       openScope: string | null;
       /** The chat's state, read when asked; null when no chat is on screen. */

@@ -3,10 +3,11 @@ import { createReadStream, promises as fs } from "node:fs";
 import path from "node:path";
 import type { FolderProblem, MoveError } from "@humanharness/protocol";
 import { type MoveJournal, type MoveStage, TEMP_MARK, clearJournal, copyIn, isProfileId, pruneReplaced, relativizeNoteFiles, writeJournal } from "@humanharness/workspace";
-import { pluginStateKey } from "./plugin-state";
 
 /** A move that failed with the reason the window shows. The old folder is untouched and still the app's folder. */
 export class MoveFailed extends Error {
+  /** How the core knows it (guarded-move.ts): the mod is bundled apart, so not by class. */
+  override name = "MoveFailed";
   constructor(
     readonly code: MoveError,
     cause?: unknown,
@@ -79,6 +80,8 @@ export interface MoveDeps {
    * follows the folder to the new key. Absent (no plugins, D0): nothing there is touched.
    */
   pluginStateRoot?: string;
+  /** A base's key under `pluginStateRoot`, from its real path (the shell's). */
+  pluginStateKey(realBase: string): string;
   ops?: Partial<MoveOps>;
   now?: () => number;
 }
@@ -242,7 +245,7 @@ export async function moveFolder(from: string, to: string, d: MoveDeps): Promise
     throw new MoveFailed("failed", err);
   }
   // Each base's plugin state key, taken while the old folder is still there (its real path).
-  const stateKeys = d.pluginStateRoot ? await Promise.all(rels.map((rel) => fs.realpath(path.join(source, rel)).then(pluginStateKey, () => null))) : [];
+  const stateKeys = d.pluginStateRoot ? await Promise.all(rels.map((rel) => fs.realpath(path.join(source, rel)).then(d.pluginStateKey, () => null))) : [];
   const temp = `${target}${TEMP_MARK}${randomBytes(6).toString("hex")}`;
   const copy = copyIn(temp, target);
   // With profiles the journal names every history from the start, so a crash before "config-saved" (after the config
@@ -392,7 +395,7 @@ export async function moveFolder(from: string, to: string, d: MoveDeps): Promise
     return { oldRemoved: false, historyMoved: false };
   }
   await pruneReplaced(path.dirname(d.historyDir(target)), now());
-  if (d.pluginStateRoot) await carryPluginState(d.pluginStateRoot, rels, stateKeys, target, ops);
+  if (d.pluginStateRoot) await carryPluginState(d.pluginStateRoot, rels, stateKeys, target, ops, d.pluginStateKey);
 
   // 6. The old folder goes to the Trash, only if nothing in it changed since the copy. The move is done either way.
   try {
@@ -414,7 +417,7 @@ export async function moveFolder(from: string, to: string, d: MoveDeps): Promise
  * After the move: each base's plugin state folder is renamed to the new base's key, so approvals survive it. A state
  * folder the new place already has is kept (the old one stays, and is logged). Never fails the move.
  */
-async function carryPluginState(root: string, rels: string[], oldKeys: (string | null)[], target: string, ops: MoveOps): Promise<void> {
+async function carryPluginState(root: string, rels: string[], oldKeys: (string | null)[], target: string, ops: MoveOps, pluginStateKey: MoveDeps["pluginStateKey"]): Promise<void> {
   for (const [i, rel] of rels.entries()) {
     const oldKey = oldKeys[i];
     try {
@@ -429,97 +432,5 @@ async function carryPluginState(root: string, rels: string[], oldKeys: (string |
     } catch (err) {
       console.error("Could not carry the plugin state to the new place", err);
     }
-  }
-}
-
-export interface GuardedMoveDeps<D = MoveDone> {
-  /** The refusals of the move that touch nothing (`precheckMove`): run before the checkpoint turn, so a bad place costs no turn. */
-  precheck?(): Promise<unknown>;
-  /** The app started quitting: a move not yet begun doesn't start. */
-  quitting?(): boolean;
-  /** Holds turns (and so restores, which check them) off while the folder changes (EngineGuards). */
-  guards: { beginFolderChange(isBusy: () => boolean): void; endFolderChange(): void; turnBlocked(): string | null };
-  /** A turn, a task operation or a restore is under way. */
-  isBusy(): boolean;
-  /**
-   * Before turns are held: the open task saves a checkpoint note, since the move ends its session
-   * (TaskManager.checkpointBeforeMove). A failure is logged and the move goes on.
-   */
-  checkpoint?(): Promise<void>;
-  /**
-   * True from the moment turns are held until the move ends: history writes and reads stop meanwhile (the
-   * checkpoint's own commit, before, still goes in).
-   */
-  holdHistory?(held: boolean): void;
-  /** Waits for the chat log and history writes of the last turn. */
-  flush(): Promise<void>;
-  /** Closes the runtime, which works on the old folder, without ending the open task. */
-  closeRuntime(): Promise<void>;
-  /** Settles once the last restore has finished. */
-  restoresSettled(): Promise<unknown>;
-  /** The runtime was closed: the open task's next follow-up starts a new session from its notes. */
-  resumeFromNotes(): Promise<void>;
-  /** The move itself (moveFolder). */
-  move(): Promise<D>;
-}
-
-/**
- * A move against turns and restores (spec 3d §2): refused while either runs, and both held off from its
- * first moment until it ends. The new place is checked first (no turn is spent on a place that is refused);
- * then the open task's checkpoint runs, as a turn of its own; then, unless the app started quitting or an
- * engine update or sign-out started, the busy check and the hold happen synchronously, so a send or a restore can't slip in between (one that started
- * meanwhile refuses the move). The answer is data: a failure is a reason, never a thrown error.
- */
-export async function guardedMove<D = MoveDone>(d: GuardedMoveDeps<D>): Promise<{ ok: true; done: D } | { ok: false; error: MoveError }> {
-  if (d.isBusy() || d.guards.turnBlocked() || d.quitting?.()) return { ok: false, error: "busy" };
-  if (d.precheck) {
-    try {
-      await d.precheck();
-    } catch (err) {
-      if (err instanceof MoveFailed) return { ok: false, error: err.code };
-      console.error("Could not check the new place", err);
-      return { ok: false, error: "failed" };
-    }
-  }
-  if (d.checkpoint) {
-    try {
-      await d.checkpoint();
-    } catch (err) {
-      console.error("Could not save a checkpoint before the move; the open task resumes from the notes there are", err);
-    }
-  }
-  // Quitting cancels the checkpoint; an engine update or sign-out may have started meanwhile.
-  if (d.quitting?.() || d.guards.turnBlocked()) return { ok: false, error: "busy" };
-  try {
-    d.guards.beginFolderChange(() => d.isBusy());
-  } catch {
-    return { ok: false, error: "busy" };
-  }
-  d.holdHistory?.(true);
-  let closing = false;
-  let resumed = false;
-  // Once the runtime is closed the engine session is gone, whether or not the move goes through.
-  const resume = async () => {
-    resumed = true;
-    await d.resumeFromNotes().catch((err: unknown) => console.error("Could not keep the open task", err));
-  };
-  try {
-    await d.flush();
-    // The runtime works on the old folder. The open task stays open and continues from its notes:
-    // recorded before the move, so a crash during it can't leave the old session id behind.
-    closing = true;
-    await d.closeRuntime();
-    await resume();
-    await d.restoresSettled();
-    return { ok: true, done: await d.move() };
-  } catch (err) {
-    if (err instanceof MoveFailed) return { ok: false, error: err.code };
-    console.error("Could not move the folder", err);
-    return { ok: false, error: "failed" };
-  } finally {
-    // Closing the runtime failed partway: its session may be gone all the same.
-    if (closing && !resumed) await resume();
-    d.holdHistory?.(false);
-    d.guards.endFolderChange();
   }
 }

@@ -88,29 +88,6 @@ describe("the profile switcher (profiles spec §5 'Where the switcher lives')", 
     expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Wait until the AI finishes, then try again.");
   });
 
-  it("Home's switcher is disabled while the folder moves", async () => {
-    const client = family();
-    const move = { moving: true, error: null, moved: null, failures: 0, trigger: { current: null }, move: async () => {}, chooseAnother: async () => {} };
-    await renderIn(
-      "en",
-      <Home
-        state={client.state}
-        client={client}
-        onChange={() => {}}
-        status={client.status}
-        limits={null}
-        onStart={() => {}}
-        onSetup={() => {}}
-        onSettings={() => {}}
-        onEngine={() => {}}
-        move={move}
-        onAddProfile={() => {}}
-      />,
-    );
-    expect(((await screen.findByRole("combobox", { name: "Choose student" })) as HTMLSelectElement).disabled).toBe(true);
-    expect((screen.getByRole("button", { name: "Add student" }) as HTMLButtonElement).disabled).toBe(true);
-  });
-
   it("is disabled while a turn runs", async () => {
     const client = family();
     await renderIn("en", <ProfileSwitcher client={client} state={client.state} onSwitched={() => {}} onAdd={() => {}} disabled />);

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import home from "../../mods/home/src/ui";
 import language from "../../mods/language/src/ui";
+import moveFolder from "../../mods/move-folder/src/ui";
 import { Home } from "../../mods/home/src/Home";
 import type { AppState, ModsView } from "../src/client";
 import { HarnessApp } from "../src/HarnessApp";
@@ -49,8 +50,9 @@ function withMod(ui: (ctx: CoreUiCtx) => void) {
       ui(c);
     },
   };
-  // The language mod's row is Settings' own here; it comes after the test mod's parts and boot strings.
-  startModLoader({ client: stub.client, registry, core: [home, words, language] });
+  // The language and move-folder mods draw their own parts of Settings; they come after the test mod's parts and
+  // boot strings.
+  startModLoader({ client: stub.client, registry, core: [home, words, moveFolder, language] });
   return { registry, stub, ctx: () => ctx };
 }
 
@@ -106,10 +108,11 @@ describe("ctx.place: Settings › General", () => {
     expect(setting("general.folder").textContent).toContain("/elsewhere/Demo");
   });
 
-  it("the folder row's places go under it while the core's own list is open, after it", async () => {
-    const { registry } = withMod(everyPlace());
+  it("parts under the folder row stand in the order they were registered, one added while it is open too", async () => {
+    const { registry, ctx } = withMod(() => {});
     await renderIn("en", <ModBlocksProvider registry={registry}><Page c={client()} /></ModBlocksProvider>, { theme: true });
     fireEvent.click(screen.getByRole("button", { name: "Move folder…" }));
+    act(() => void ctx().place("general.folderBelow", part("general.folderBelow")));
     inOrder(screen.getByRole("button", { name: "Choose another place…" }), screen.getByTestId("general.folderBelow"));
   });
 

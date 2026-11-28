@@ -162,7 +162,7 @@ const QUIT_TEST_WAIT_MS = 5_000;
 const guards = new EngineGuards();
 /** End-to-end test settings (development builds only; see test-hooks.ts). */
 const hooks = readTestHooks(process.env, app.isPackaged);
-/** The folder move running now (hh:moveFolder): quitting waits for it. */
+/** The work running on the folder now (folder-exclusive.ts): quitting waits for it. */
 let moving: Promise<unknown> | null = null;
 /** The move's folder change has begun (after its checkpoint turn): no history is opened until it ends. */
 let historyHeld = false;

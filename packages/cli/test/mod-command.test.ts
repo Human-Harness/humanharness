@@ -86,6 +86,22 @@ describe("mod check", { timeout: 120_000 }, () => {
     expect(r.out).not.toContain("✗");
   }, 120_000);
 
+  it("gives main a daily hook to register, as the app does", async () => {
+    const dir = path.join(home, "mods", "hello");
+    const daily = `import { defineMod } from "@humanharness/mod-sdk";
+export default defineMod({
+  id: "hello",
+  main(ctx) {
+    ctx.on.daily(() => {});
+  },
+});
+`;
+    write(dir, { "mod.json": modJson({ main: "main.ts" }), "main.ts": daily });
+    const r = await run(["mod", "check", "mods/hello"]);
+    expect(r.out).toContain("✓ main: ran (daily)");
+    expect(r.code).toBe(0);
+  }, 120_000);
+
   it("fails a mod.json that doesn't parse or doesn't validate", async () => {
     const dir = path.join(home, "mods", "bad");
     write(dir, { "mod.json": json({ id: "Bad Id", name: "x", version: "1", apiVersion: 1 }) });

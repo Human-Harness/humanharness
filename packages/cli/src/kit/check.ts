@@ -78,7 +78,7 @@ function fakeMainCtx(id: string, config: unknown, registered: string[]) {
     ...noopServices("mod check runs no engine"),
     id,
     config,
-    on: { beforeSend: reg("beforeSend"), turnStart: reg("turnStart"), turnEnd: reg("turnEnd"), taskOpen: reg("taskOpen"), taskClose: reg("taskClose"), instructions: reg("instructions"), agentTools: reg("agentTools") },
+    on: { beforeSend: reg("beforeSend"), turnStart: reg("turnStart"), turnEnd: reg("turnEnd"), taskOpen: reg("taskOpen"), taskClose: reg("taskClose"), daily: reg("daily"), instructions: reg("instructions"), agentTools: reg("agentTools") },
     ipc: (name: string) => reg(`ipc ${name}`)(),
     provide: () => undefined,
     mods: { get: () => undefined },

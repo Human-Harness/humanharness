@@ -2,7 +2,7 @@ import type { HarnessClient, ModRow, ModsView } from "../client";
 import { endQuiet } from "../open-file";
 import type { BlockComponent, BlockRegistry, ComposerReviewer, CorePlace, FileTarget, RowOptions, RowPlace, SettingsTabOptions, SetupStepKind, Slots, TaskPageOptions } from "./registry";
 
-const CORE_PLACES: readonly CorePlace[] = ["general.first", "general.folderAction", "general.folderBelow", "general.notice", "home.offer", "home.notice", "setup.folderIntro", "app.always"];
+const CORE_PLACES: readonly CorePlace[] = ["general.first", "general.folderAction", "general.folderBelow", "general.notice", "home.offer", "home.notice", "setup.folderIntro", "app.screen", "app.always"];
 /** Tells one `place` entry from another (a render's key). */
 let placed = 0;
 

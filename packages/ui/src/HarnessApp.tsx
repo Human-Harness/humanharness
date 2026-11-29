@@ -645,6 +645,7 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
         )}
         {/* Hatches §4.3: only a harness with a backend gets the card and its listener (D0). */}
         {state.hatches?.backend && <BackendCard client={client} />}
+        {corePlace(registry, "app.screen", { client, state, onChange: setState })}
       </div>
       {settings && (
         <SettingsPage

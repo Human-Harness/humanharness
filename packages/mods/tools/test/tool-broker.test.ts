@@ -1,9 +1,10 @@
+import "../../../shell/src/main/tools/shell-code";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { ToolMeta } from "@humanharness/harness-sdk";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { TOOL_BROKER_LIMITS, TOOL_CALLS, ToolBroker, type ToolBrokerDeps, localOrIp, toolAllowHost } from "../../src/main/tools/tool-broker";
+import { TOOL_BROKER_LIMITS, TOOL_CALLS, ToolBroker, type ToolBrokerDeps, localOrIp, toolAllowHost } from "../src/tool-broker";
 
 const SECRET = "tok-SECRET-1234";
 let userData: string;

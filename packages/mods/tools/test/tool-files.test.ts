@@ -2,7 +2,7 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FILES_LIMITS, globMatch, toolFiles } from "../../src/main/tools/tool-files";
+import { FILES_LIMITS, globMatch, toolFiles } from "../src/tool-files";
 
 let root: string;
 let base: string;

@@ -885,9 +885,18 @@ importers:
 
   packages/mods/tools:
     dependencies:
+      '@humanharness/harness-sdk':
+        specifier: workspace:*
+        version: link:../../harness-sdk
       '@humanharness/mod-sdk':
         specifier: workspace:*
         version: link:../../mod-sdk
+      '@humanharness/workspace':
+        specifier: workspace:*
+        version: link:../../workspace
+      electron:
+        specifier: ^44.7.0
+        version: 44.7.0(supports-color@7.2.0)
 
   packages/mods/usage:
     dependencies:

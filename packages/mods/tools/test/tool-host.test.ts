@@ -1,8 +1,9 @@
+import "../../../shell/src/main/tools/shell-code";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { BrokerAnswer } from "../../src/main/broker/broker";
+import type { BrokerAnswer } from "../../../shell/src/main/broker/broker";
 import {
   TOOLS_BUSY,
   TOOLS_OFF,
@@ -13,17 +14,17 @@ import {
   TOOL_RPC_IN_FLIGHT,
   ToolHost,
   type ToolHostAnswer,
-} from "../../src/main/tools/tool-host";
-import { TOOL_CSP, parseToolRpc } from "../../src/main/tools/tool-protocol";
+} from "../src/tool-host";
+import { TOOL_CSP, parseToolRpc } from "../src/tool-protocol";
 
-vi.mock("../../src/main/tools/tool-protocol", async (orig) => {
-  const real = await orig<typeof import("../../src/main/tools/tool-protocol")>();
+vi.mock("../src/tool-protocol", async (orig) => {
+  const real = await orig<typeof import("../src/tool-protocol")>();
   return { ...real, parseToolRpc: vi.fn(real.parseToolRpc) };
 });
 const parsed = vi.mocked(parseToolRpc);
 const refused = (reason: string) => ({ ok: false, refused: expect.stringContaining(reason) });
 
-const resources = path.resolve(__dirname, "../../resources");
+const resources = path.resolve(__dirname, "../../../shell/resources");
 
 type Listener = (...args: never[]) => unknown;
 

@@ -1,8 +1,9 @@
+import "../../../shell/src/main/tools/shell-code";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { PLUGIN_CSP } from "../../src/main/plugin-protocol";
+import { PLUGIN_CSP } from "../../../shell/src/main/plugin-protocol";
 import {
   TOOL_CSP,
   TOOL_FILE_MAX_BYTES,
@@ -16,7 +17,7 @@ import {
   resolveToolFile,
   toolHostUrl,
   toolOfSender,
-} from "../../src/main/tools/tool-protocol";
+} from "../src/tool-protocol";
 import { expectFast } from "../../../../test/support/timing";
 
 async function setup() {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error a plain ES module served to the sandbox
-import { runHost } from "../../resources/tool-host.mjs";
+import { runHost } from "../../../shell/resources/tool-host.mjs";
 
 // biome-ignore lint/suspicious/noExplicitAny: a tool's ctx is untyped here, as in a built bundle
 type Any = any;

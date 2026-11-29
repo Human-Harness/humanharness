@@ -35,13 +35,49 @@ describe("the tools mod's bundle", () => {
         },
       });
       expect(built, file).toEqual({ ok: true });
-      expect(await fs.readFile(outFile, "utf8"), file).not.toMatch(/shell\/src|@humanharness\/shell/);
+      const text = await fs.readFile(outFile, "utf8");
+      expect(text, file).not.toMatch(/shell\/src|@humanharness\/shell/);
+      // electron is the app's runtime: the mod only takes its types and is handed the rest, so none of it is built in.
+      expect(text, file).not.toMatch(/node_modules\/@?electron\//);
     }
   }, 60_000);
 
-  it("declares electron, so it stays outside the built mod, and never the shell", async () => {
+  it("declares electron only for development, and never the shell", async () => {
     const pkg = JSON.parse(await fs.readFile(path.join(mod, "package.json"), "utf8")) as Record<string, Record<string, string> | undefined>;
-    expect(Object.keys(pkg.dependencies ?? {})).toContain("electron");
+    expect(Object.keys(pkg.devDependencies ?? {})).toContain("electron");
+    for (const field of ["dependencies", "peerDependencies", "optionalDependencies"]) expect(Object.keys(pkg[field] ?? {}), field).not.toContain("electron");
     for (const field of ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]) expect(Object.keys(pkg[field] ?? {}), field).not.toContain("@humanharness/shell");
+  });
+
+  // The packager follows production dependencies from the shell: electron there would be packed into the app, and a
+  // universal build then fails on its binary.
+  it("no workspace package the shell depends on for production lists electron there", async () => {
+    const packages = path.resolve(mod, "../..");
+    type Pkg = { name: string; dependencies?: object; optionalDependencies?: object; peerDependencies?: object };
+    const workspace = new Map<string, Pkg>();
+    for (const root of [packages, path.join(packages, "mods")]) {
+      for (const dir of await fs.readdir(root)) {
+        const text = await fs.readFile(path.join(root, dir, "package.json"), "utf8").catch(() => undefined);
+        if (text) {
+          const pkg = JSON.parse(text) as Pkg;
+          workspace.set(pkg.name, pkg);
+        }
+      }
+    }
+    const seen = new Set<string>();
+    const found: string[] = [];
+    const todo = ["@humanharness/shell"];
+    for (let name = todo.pop(); name; name = todo.pop()) {
+      const pkg = workspace.get(name);
+      if (!pkg || seen.has(name)) continue;
+      seen.add(name);
+      for (const field of ["dependencies", "optionalDependencies", "peerDependencies"] as const) {
+        const deps = Object.keys(pkg[field] ?? {});
+        if (deps.includes("electron")) found.push(`${name} ${field}`);
+        todo.push(...deps);
+      }
+    }
+    expect(seen).toContain("@humanharness/mod-tools");
+    expect(found).toEqual([]);
   });
 });

@@ -31,7 +31,7 @@ import type { MaterialJobs } from "./material-jobs";
 import { modHistoryIgnores } from "./mods/services";
 import type { ModHost } from "./mods/host";
 import type { ResolvedMod } from "./mods/resolve";
-import { withModAgent } from "./mods/wiring";
+import { withModAgent, withModTaskServer } from "./mods/wiring";
 import { engineHold } from "./parallel-config";
 import type { PluginsController } from "./plugins";
 import { baseFor } from "./profile-base";
@@ -181,6 +181,8 @@ export function createRuntimeWiring(d: RuntimeWiringDeps) {
         : {}),
       // The asking slot names the caller (P3); createRuntime's only slot is "main".
       ...(tools ? { tools } : {}),
+      // A core mod's own server (`ctx.app.taskServer`), in the core's place.
+      ...(await withModTaskServer(() => d.modHost())),
       onModels: (offer: Parameters<NonNullable<RuntimeOptions["onModels"]>>[0]) =>
         void d.shared().update(engine.id, { models: offer.models, efforts: offer.efforts }).catch((err: unknown) => console.error("Could not save the engine's models", err)),
     };

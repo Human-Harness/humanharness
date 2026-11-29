@@ -5,6 +5,7 @@ import type { CoreAfterBriefInfo, CoreAgentInfo, CoreApp, CoreMainCtx, CoreSende
 import type { ModRow } from "@humanharness/protocol";
 import type { PushChannel } from "@humanharness/protocol/channels";
 import { isLines, modOff, modReloaded, readAgentTools } from "./agent-answers";
+import { CodeSeams } from "./code-seams";
 import { type ModsSettings, isModOn } from "./config";
 import { coreModOn } from "./core-mods";
 import { guarded } from "./guard";
@@ -227,6 +228,9 @@ export class ModHost {
           strings: { provide: add("strings") as unknown as CoreApp["strings"]["provide"] },
           onEngineChange: add("engineChange") as unknown as CoreApp["onEngineChange"],
           setupStep: (kind, provider) => this.provideKind(r, kind, provider),
+          taskServer: (provider) => this.seam(r, this.seams.provide(r.mod.json.id, "taskServer", provider)),
+          prepareTask: (fn) => this.seam(r, this.seams.provide(r.mod.json.id, "prepareTask", fn)),
+          phaseEnded: (fn) => this.seam(r, this.seams.provide(r.mod.json.id, "phaseEnded", fn)),
         }
       : undefined;
     const answer = (name: string, run: (args: unknown[], sender: CoreSender | undefined) => unknown): Disposer => {
@@ -288,7 +292,7 @@ export class ModHost {
         },
       },
       provide: (service) => void (r.service = service),
-      mods: { get: <T>(other: string) => (this.mods.get(other)?.on ? (this.mods.get(other)!.service as T) : undefined) },
+      mods: { get: <T>(other: string) => this.provided<T>(other) },
     };
   }
 
@@ -530,6 +534,26 @@ export class ModHost {
       if (res.ok && typeof res.value === "string" && res.value.trim()) sections.push(res.value);
     }
     return sections;
+  }
+
+  /** A seam's registration goes with its mod, as a hook does. */
+  private seam(r: Running, off: Disposer): Disposer {
+    r.disposers.push(off);
+    return off;
+  }
+
+  private readonly seams = new CodeSeams();
+  /** The task and job sessions' separate server a core mod gives (code-seams.ts); undefined with none. */
+  taskServer = () => this.seams.taskServer();
+  /** A core mod's `prepareTask`, never throwing; undefined with none. */
+  preparer = () => this.seams.preparer();
+  /** A core mod's `phaseEnded`, never throwing; undefined with none. */
+  phaseEnder = () => this.seams.phaseEnder();
+
+  /** What mod `id` provides, while it is on: for a core caller built before the host, so read it at each use. */
+  provided<T>(id: string): T | undefined {
+    const r = this.mods.get(id);
+    return r?.on ? (r.service as T | undefined) : undefined;
   }
 
   private provideKind(r: Running, kind: string, provider: CoreSetupStepKind): Disposer {

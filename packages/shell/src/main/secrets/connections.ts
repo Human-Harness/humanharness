@@ -3,11 +3,11 @@ import { constants, promises as fs } from "node:fs";
 import path from "node:path";
 import type { HarnessSecret, HarnessSetupStep } from "@humanharness/harness-sdk";
 import { hideSecrets } from "@humanharness/harness-sdk/plugin-fixtures";
+import { missingSecretMessage } from "@humanharness/mod-sdk/core";
 import type { ConnectionLastTest, ConnectionResult, ConnectionView, ConnectionsView } from "@humanharness/protocol";
 import type { SecretStore } from "./secret-store";
 
-/** What a tool's call says when a key it needs isn't stored (tools spec §9, §10). Used by slice 2's tool broker. */
-export const missingSecretMessage = (label: string): string => `${label} is not set — Settings › Connections`;
+export { missingSecretMessage };
 
 /** A connect step's test (tools spec §9): the tool it runs and the secrets it lists. */
 export interface ConnectTest {

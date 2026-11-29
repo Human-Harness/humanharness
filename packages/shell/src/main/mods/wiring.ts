@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { AgentToolSet } from "@humanharness/blocks";
 import { JOB_RESULT_TOOL, type LoadedHarness, STEP_OUTPUT_TOOL, allBlocks, blockToolName, documentsConfig } from "@humanharness/harness-sdk";
 import type { TurnEndInfo } from "@humanharness/mod-sdk";
+import type { CoreTaskServer } from "@humanharness/mod-sdk/core";
 import type { TurnEnd } from "../task-manager";
 import { modOff, modReloaded } from "./agent-answers";
 import type { ModHost } from "./host";
@@ -9,6 +10,15 @@ import type { ModHost } from "./host";
 /** D0: the host exists only if some mod could run. Settings › Mods still shows (empty) without one. */
 export const needsHost = (o: { declared: Record<string, unknown> | undefined; local: string[]; coreIds: string[] }) =>
   Object.keys(o.declared ?? {}).length > 0 || o.local.length > 0 || o.coreIds.length > 0;
+
+/**
+ * A core mod's own server as `RuntimeOptions.tools` (`ctx.app.taskServer`; the runtime opens it for task and job slots
+ * only). Without a mod host or a provider, nothing: the options are as before (D0).
+ */
+export async function withModTaskServer(mods: () => Pick<ModHost, "taskServer"> | null): Promise<{ tools?: CoreTaskServer }> {
+  const tools = await mods()?.taskServer();
+  return tools ? { tools } : {};
+}
 
 /** A task-manager turn end as a mod's `turnEnd` payload: the same, without the kind. */
 export function toTurnEnd(e: TurnEnd): TurnEndInfo {

@@ -1,12 +1,12 @@
 import { APP_SCOPE, MAIN_SCOPE, flushFileIndexes, moveJournal, noteSlug, notesPrefix, readNotes, recoverMove, tasksFile, writeNote } from "@humanharness/workspace";
-import { BrowserWindow, Notification, app, dialog, ipcMain, nativeImage, nativeTheme, powerMonitor, protocol, session, shell, type WebContents } from "electron";
+import { BrowserWindow, Notification, app, dialog, ipcMain, nativeImage, nativeTheme, powerMonitor, protocol as electronProtocol, session, shell, type WebContents } from "electron";
 import { CORE_MODS } from "./mods/core-mods";
 import type { CoreAppParts } from "./mods/core-app";
 import { coreDocuments } from "./mods/core-documents";
 import type { FileRestoreService } from "./history-restore";
 import { ConfigStore, historyDir } from "./config";
 import { DEFAULT_LANGUAGE, PROFILE_COLLECTION, hasEnginePresets, hasJobs, hasSecrets, contextPanelConfig, hasTools, languageName, pluginsAccepted, resolveInHarness } from "@humanharness/harness-sdk";
-import { MOD_SCHEME } from "./mods/mod-scheme";
+import { MOD_SCHEME, withModSchemes } from "./mods/mod-scheme";
 import { PLUGIN_SCHEME, PluginBackendHost } from "./plugin-host";
 import { PLUGIN_STATE_DIR } from "./plugin-state";
 import { PluginPointers } from "./plugin-load";
@@ -31,10 +31,10 @@ import { buildJobsHost, buildSingleJobs } from "./jobs/jobs-wiring";
 import { buildMaterial, buildMaterialJobs } from "./material-wiring";
 import { buildTaskAttention, keepNotification } from "./task-attention";
 import { cleanModels, pinnedBudget } from "./models";
-import { createToolsHost, slotTaskOf } from "./tools/tools-host";
+import { type ToolsHostDeps, createToolsHost, slotTaskOf } from "./tools/tools-host";
 import defaultLayoutJson from "./mods/default-layout.json";
 import { devDockIcon } from "./dock-icon";
-import { devEngine, mockToolsDir } from "./test-hooks";
+import { devEngine } from "./test-hooks";
 import { engineCommand, loginShellPath, resolveBinary } from "./engine-command";
 import { promises as fs } from "node:fs";
 import { getEngine } from "@humanharness/engines";
@@ -57,7 +57,7 @@ import { coreServices } from "./mods/core-services";
 import { shownLayout } from "./mods/layout";
 import { startControl } from "./mods/control";
 import { stopSetupProcess } from "./setup-runner";
-import { toolDataRequests } from "./data-requests";
+import { codeParts } from "./mods/code-parts";
 import type { LifecycleDeps } from "./index";
 
 /**
@@ -67,6 +67,8 @@ import type { LifecycleDeps } from "./index";
 export async function onLoaded(d: LifecycleDeps): Promise<void> {
   const { activeScope, baseOf, boardHost, commandDeps, connections, currentBase, currentHistory, dataStoreFor, dataWrites, emit, handle, hasNotice, here, hold, hooks, kickMaterial, materialStageDeps, ownCommits, personData, pickProfile, search, pluginLog, pluginPanels, readPhaseBrief, refreshDockBadge, runtime, scopeStoreFor, scoped, events, secretStore, sendToWindow, shellResources, switches, toolsLog, translateEngine, turnBlocked, turns, validConfig, workReferences } = d;
   const harness = d.harness;
+  // Electron's `protocol`, whose one registration also names the declared core mods' schemes (mods/mod-scheme.ts).
+  const protocol = withModSchemes(electronProtocol, harness.mods);
   app.setName(harness.name);
   app.setPath("userData", hooks.userData ?? path.join(app.getPath("appData"), "Human Harness", harness.id));
   if (harness.settings) {
@@ -137,7 +139,11 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
       appState: d.appState,
       dropDataStoresUnder: d.dropDataStoresUnder,
     });
+  // What a mod that runs the harness's code calls; the core's tools host shares it until it moves into that mod.
+  const agent = codeParts({ harness, hooks, shellResources, devTools: !app.isPackaged, d });
   const core: CoreAppParts = {
+    agent,
+    secrets: { declared: (harness.secrets ?? []).map((s) => s.id), store: secretStore },
     folder: { quitting: () => d.quitting, exclusive: (work, options) => exclusive()(work, options) },
     harness: { name: harness.name, ...(harness.tagline ? { tagline: harness.tagline } : {}), ...(harness.tone ? { tone: harness.tone } : {}), ...(harness.mods ? { mods: harness.mods } : {}) },
     services: coreServices({ userData: app.getPath("userData"), mock: hooks.mock === true, here, config: () => d.config, translateEngine, pickProfile, validConfig, baseOf }),
@@ -342,37 +348,17 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
     // Before "ready". Electron takes one call: with plugins, theirs above registers this scheme too.
     if (!pluginsAccepted(harness) && (hooks.pluginDirs?.length ?? 0) === 0) protocol.registerSchemesAsPrivileged([MOD_SCHEME, TOOL_SCHEME]);
     const sandbox = new ToolHost({ resources: shellResources, devTools: !app.isPackaged, electron: { BrowserWindow, session, ipcMain }, log: toolsLog });
-    const toolData = toolDataRequests({
-      store: async () => {
-        const c = await validConfig();
-        return c ? dataStoreFor(baseOf(c)) : null;
-      },
-      history: () => currentHistory(),
-      board: ownCommits,
-      blocked: () => (d.quitting ? "The app is closing" : turnBlocked()),
-      scopeExists: async (id) => (scoped() ? activeScope(id) : id === MAIN_SCOPE),
-      // A call in no scope (the UI's with none open, before a task): `_app` with scopes, `main` without.
-      noScope: () => (scoped() ? APP_SCOPE : MAIN_SCOPE),
-      serial: dataWrites,
-    });
-    const toolRecordings = mockToolsDir(hooks);
+    const { mockDir, references, exec } = agent.code;
     d.toolsHost = createToolsHost({
       harness,
       base: currentBase,
-      references: async () => {
-        const c = await validConfig();
-        return c ? (await workReferences(c, baseOf(c))).map((r) => ({ id: r.id, path: r.path })) : [];
-      },
+      references,
       userData: app.getPath("userData"),
       // The one key store; a harness with tools but no secrets has no key to read.
       store: secretStore() ?? { harnessValues: async () => ({}) },
-      data: toolData,
-      exec: {
-        resolve: async (cmd) => resolveBinary(cmd, await loginShellPath(commandDeps), commandDeps),
-        run: runFile,
-        // The tools host keeps only PATH, HOME and LANG of this, and sets TERM=dumb (Decision 6).
-        env: async () => ({ PATH: await loginShellPath(commandDeps), HOME: os.homedir(), LANG: process.env.LANG ?? "en_US.UTF-8" }),
-      },
+      data: agent.toolData,
+      // The tools host keeps only PATH, HOME and LANG of the env, and sets TERM=dumb (Decision 6).
+      exec: exec as ToolsHostDeps["exec"],
       fetch: globalThis.fetch,
       // Public addresses only, on every hop: a tool never reaches this computer or its network.
       allowHost: isPublicHost,
@@ -381,18 +367,7 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
       // Board mode: the lane whose slot asks; otherwise the open task (the `main` slot).
       slotTask: (key) => slotTaskOf(d.host ? d.host.lane(key)?.manager : d.tasks),
       jobRun: (key) => d.jobsHost?.runOf(key) ?? null,
-      // A call during the task's turn is saved on its reply (tools spec §8.2); otherwise it is only shown.
-      emitToTask: (task, event) => {
-        if (d.host) {
-          const lane = d.host.lane(task);
-          if (lane && !lane.controller.addToTurn(task, event)) lane.emit(event);
-          return;
-        }
-        if (turns.addToTurn(task, event)) return;
-        void d.tasks.runningTask().then((t) => {
-          if (t?.id === task) emit(event);
-        });
-      },
+      emitToTask: agent.emitToTask,
       changed: () => {
         if (d.toolsHost) sendToWindow(TOOLS_CHANGE_CHANNEL, d.toolsHost.info());
       },
@@ -417,7 +392,7 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
       // Mock mode replaying recordings (`dev --mock`, tools spec §12): tools run for real, their fetch and exec answer
       // from <recordings>/tools/<tool>/, keys are fixture-<id>. When that applies: mockToolsDir (test-hooks.ts).
       // Otherwise the real transport (D0).
-      ...(toolRecordings ? { mock: { dir: toolRecordings } } : {}),
+      ...(mockDir ? { mock: { dir: mockDir } } : {}),
       log: toolsLog,
     });
     registerToolsIpc(handle, d.toolsHost);

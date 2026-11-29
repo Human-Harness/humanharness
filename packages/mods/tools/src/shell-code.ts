@@ -6,7 +6,7 @@
  */
 export interface ShellCode {
   Broker: typeof import("../../../shell/src/main/broker/broker").Broker;
-  brokerChecks: Pick<typeof import("../../../shell/src/main/broker/broker-checks"), "CONTROLS" | "oneLine" | "str">;
+  brokerChecks: Pick<typeof import("../../../shell/src/main/broker/broker-checks"), "BROKER_LIMITS" | "CONTROLS" | "oneLine" | "str">;
   pluginProtocol: Pick<typeof import("../../../shell/src/main/plugin-protocol"), "PLUGIN_CSP" | "inside" | "only" | "plain" | "text" | "tooDeep">;
   readFixtureFiles: typeof import("../../../shell/src/main/plugin-fixture-files").readFixtureFiles;
   plainLine: typeof import("../../../shell/src/main/tools/one-line").plainLine;

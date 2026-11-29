@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const mod = path.resolve(__dirname, "..");
 /** The sandbox side of the tools mod (mods-6a): each is built on its own, whether main.ts imports it yet or not. */
-const MOVED = ["recorded-transport", "tool-broker", "tool-files", "tool-fixture-files", "tool-host", "tool-protocol"];
+const MOVED = ["recorded-transport", "tool-broker", "tool-files", "tool-fixture-files", "tool-host", "tool-protocol"].concat(["one-line", "tool-registry", "tool-trace", "tools-host", "tools-ipc", "tools-json"]);
 
 describe("the tools mod's bundle", () => {
   let out: string;

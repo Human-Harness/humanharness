@@ -170,6 +170,18 @@ export class ToolHost {
     this.s = null;
   }
 
+  /**
+   * Stops, and takes back what the host registered with Electron, which refuses a second handler: another host can then
+   * serve the same harness in the same app (the mod switched off and on again).
+   */
+  release(): void {
+    this.stop();
+    if (this.channelRegistered) this.d.electron.ipcMain.removeHandler(TOOL_RPC_CHANNEL);
+    this.channelRegistered = false;
+    for (const id of this.sessions) this.d.electron.session.fromPartition(`hh-tools-${id}`).protocol.unhandle("hh-tools");
+    this.sessions.clear();
+  }
+
   /** The harness's in-memory session (no `persist:`), set up once: its scheme, its request filter, no permissions. */
   private sessionOf(id: string): Session {
     const ses = this.d.electron.session.fromPartition(`hh-tools-${id}`);

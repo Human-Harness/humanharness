@@ -53,7 +53,7 @@ describe("tools pre-steps surface (tools spec §6; D0)", () => {
   });
 
   it("the tools host emits no pre call live: pre calls go only to the first turn", async () => {
-    const host = await read(path.join("tools", "tools-host.ts"));
+    const host = await read("../../../mods/tools/src/tools-host.ts");
     const called = group(host, host.indexOf("called: (e) =>"), /\{/);
     expect(called).toContain('if (e.caller === "pre")');
     expect(called.indexOf('if (e.caller === "pre")')).toBeLessThan(called.indexOf("d.emitToTask("));

@@ -12,6 +12,8 @@
     "@humanharness/workspace": "workspace:*"
   },
   "devDependencies": {
+    "@humanharness/protocol": "workspace:*",
+    "@humanharness/runtime": "workspace:*",
     "electron": "^44.7.0"
   }
 }

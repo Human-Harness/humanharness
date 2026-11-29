@@ -298,6 +298,11 @@ export interface CoreHarnessCode {
   readonly shellResources: string;
   /** A development build: a sandbox window may open its dev tools. */
   readonly devTools: boolean;
+  /**
+   * What a sandbox window is built with: Electron's `BrowserWindow`, `session` and `ipcMain`. Handed over, since a mod
+   * declares Electron for its types only (as a production dependency it would be packed into the app).
+   */
+  readonly electron: unknown;
   /** Commands: found on the login shell's PATH, run by the app's own `runFile`, with PATH, HOME and LANG. */
   readonly exec: {
     resolve(command: string): Promise<string | null>;

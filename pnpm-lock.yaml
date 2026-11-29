@@ -895,6 +895,12 @@ importers:
         specifier: workspace:*
         version: link:../../workspace
     devDependencies:
+      '@humanharness/protocol':
+        specifier: workspace:*
+        version: link:../../protocol
+      '@humanharness/runtime':
+        specifier: workspace:*
+        version: link:../../runtime
       electron:
         specifier: ^44.7.0
         version: 44.7.0(supports-color@7.2.0)

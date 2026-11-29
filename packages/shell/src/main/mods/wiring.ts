@@ -13,11 +13,18 @@ export const needsHost = (o: { declared: Record<string, unknown> | undefined; lo
 
 /**
  * A core mod's own server as `RuntimeOptions.tools` (`ctx.app.taskServer`; the runtime opens it for task and job slots
- * only). Without a mod host or a provider, nothing: the options are as before (D0).
+ * only). Without a mod host or a provider, nothing: the options are as before (D0). The catalogue is the one at build time;
+ * each request goes to the provider running then, since the runtime outlives a rebuilt host or a mod switched off and on.
  */
 export async function withModTaskServer(mods: () => Pick<ModHost, "taskServer"> | null): Promise<{ tools?: CoreTaskServer }> {
   const tools = await mods()?.taskServer();
-  return tools ? { tools } : {};
+  if (!tools) return {};
+  const request: CoreTaskServer["request"] = async (r, slot) => {
+    const now = await mods()?.taskServer();
+    if (!now) throw new Error("Tools are off");
+    return now.request(r, slot);
+  };
+  return { tools: { ...tools, request } };
 }
 
 /** A task-manager turn end as a mod's `turnEnd` payload: the same, without the kind. */

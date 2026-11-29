@@ -98,7 +98,8 @@ export function createToolsHost(d: ToolsHostDeps): ToolsHost {
 
   async function prepare(o: { action: string; scope: string; task: string; phase?: string }): Promise<PrepareAnswer> {
     const mod = modded();
-    if (mod && !mod.service) return { text: "", items: [], views: [] };
+    // Off: an action with pre-steps refuses to start; any other starts as before.
+    if (mod && !mod.service) return { text: "", items: [], views: [], ...(actionOf(o.action)?.pre?.length ? { failed: OFF } : {}) };
     const phase = o.phase !== undefined ? { phase: o.phase } : {};
     // The task's own trailer, as its commits will carry it: a pre-step's data write is the task's (plus `Tool:`).
     const trailer: HistoryTrailer = { task: o.task, action: o.action, ...(scoped() ? { scope: o.scope } : {}), ...phase };

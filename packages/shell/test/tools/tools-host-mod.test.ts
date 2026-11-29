@@ -54,7 +54,11 @@ function wire(mod: ToolsHostDeps["mod"]) {
       permissions: { edit: "folder", exec: false, web: false },
       data: {},
       tools: { count: "./tools/count.ts" },
-      actions: { draft: { label: "Draft", pre: [{ tool: "count" }] } } as never,
+      actions: {
+        draft: { label: "Draft", pre: [{ tool: "count" }] },
+        optional: { label: "Optional", pre: [{ tool: "count", optional: true }] },
+        chat: { label: "Chat" },
+      } as never,
     },
     base: async () => base,
     references: async () => [],
@@ -122,7 +126,10 @@ describe("the core's tools host while the tools mod is loaded", () => {
       expect(await t.registry.call(ui)).toEqual(OFF);
       expect(await t.uiCall("count", {})).toEqual(OFF);
       expect(await t.workspaceOptions()).toBeUndefined();
-      expect(await t.prepare({ action: "draft", scope: "main", task: TASK })).toEqual({ text: "", items: [], views: [] });
+      // An action with pre-steps (optional ones too) refuses to start; one without them is as before.
+      const empty = { text: "", items: [], views: [] };
+      for (const action of ["draft", "optional"]) expect(await t.prepare({ action, scope: "main", task: TASK })).toEqual({ ...empty, failed: "Tools are off" });
+      expect(await t.prepare({ action: "chat", scope: "main", task: TASK })).toEqual(empty);
       await t.phaseEnded({ task: TASK, action: "draft", scope: "main", phase: "outline" });
       expect(t.info()).toEqual({ ids: ["count"], off: "Tools are off" });
     };

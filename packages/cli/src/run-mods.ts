@@ -2,10 +2,11 @@
 // `agentTools()` and a core mod's `on.afterBrief` only. A mod's ctx here has those hooks, `config`, `log`, `dataDir`
 // and `tasks.running` live; the rest does nothing (no other hook is ever called, and there is no `ctx.app`).
 import { existsSync, promises as fs } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import type { LoadedHarness } from "@humanharness/harness-sdk";
 import type { TaskRef } from "@humanharness/mod-sdk";
-import { MAIN_SHARED_MODULES } from "@humanharness/mod-sdk/bundle";
+import { MAIN_SHARED_MODULES, buildHarnessMods } from "@humanharness/mod-sdk/bundle";
 import { CORE_MOD_SWITCHES, ModHost, type ResolvedMod, resolveMods } from "@humanharness/shell/tasks";
 import { coreModsDir } from "./kit/harness-project";
 import { noopServices } from "./mod-ctx";
@@ -55,7 +56,19 @@ export async function startRunMods({ harness, folder, warn, running, coreMods = 
   // A built core main reads the shared imports from here, as in the app.
   const g = globalThis as { __hhMainModules?: Record<string, Record<string, unknown>> };
   g.__hhMainModules = { ...g.__hhMainModules, ...MAIN_SHARED_MODULES };
-  const { mods, problems } = await resolveMods({ declared: harness.mods, harnessModsDir: path.join(harness.root, "mods"), local: [], core: coreMods });
+  const modsDir = path.join(harness.root, "mods");
+  // A run writes nothing into the harness: its mods that need a build are built aside, and kept until they have loaded.
+  const aside = await fs.mkdtemp(path.join(os.tmpdir(), "hh-run-mods-"));
+  const built = path.join(aside, "mods");
+  const build = await buildHarnessMods({
+    modsDir,
+    outDir: built,
+    skip: [...Object.keys(CORE_MOD_SWITCHES), ...Object.keys(coreMods)],
+    only: Object.keys(harness.mods ?? {}),
+    partial: true,
+  });
+  const { mods, problems } = await resolveMods({ declared: harness.mods, harnessModsDir: modsDir, harnessBuiltDir: built, local: [], core: coreMods });
+  const unbuilt = new Set(build.problems.map((p) => p.id));
   const idle = () => noopServices("`humanharness run` runs no engine for a mod");
   const host = new ModHost({
     config: { load: async () => undefined, saveFailed: async () => undefined },
@@ -74,8 +87,14 @@ export async function startRunMods({ harness, folder, warn, running, coreMods = 
     changed: () => undefined,
     coreOn: (id) => coreMods[id]?.on === true,
   });
-  await host.start(mods.map(fromSource));
+  try {
+    await host.start(mods.filter((m) => !unbuilt.has(m.json.id)).map(fromSource));
+  } finally {
+    await fs.rm(aside, { recursive: true, force: true });
+  }
   const broken = host.view().flatMap((m) => (m.problem ? [{ id: m.id, reason: m.problem }] : []));
-  for (const { id, reason } of [...problems, ...broken]) warn(`the mod "${id}" did not load: ${reason.replace(/\s+/g, " ")}`);
+  const failed = build.problems.map((p) => ({ id: p.id, reason: `${p.file}: ${p.reason}` }));
+  // A mod that failed its build is told once, with why.
+  for (const { id, reason } of [...failed, ...[...problems, ...broken].filter((p) => !unbuilt.has(p.id))]) warn(`the mod "${id}" did not load: ${reason.replace(/\s+/g, " ")}`);
   return host;
 }

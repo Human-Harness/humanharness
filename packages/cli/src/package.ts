@@ -7,6 +7,7 @@ import { hasTools } from "@humanharness/harness-sdk";
 import type { Configuration } from "electron-builder";
 import { checkHarness, formatFindings } from "./check";
 import { CliError, type Io, UsageError, parseCommand } from "./cli";
+import { buildMods } from "./mod-build";
 import { packageConfig } from "./package-config";
 import { CORE_DIR, shellDir } from "./paths";
 import { buildTools } from "./tool-build";
@@ -50,15 +51,14 @@ export async function packageCommand(o: PackageOptions): Promise<number> {
     return 1;
   }
   if (!signing) write(`No ${o.env.CSC_LINK ? "APPLE_API_KEY, APPLE_API_KEY_ID or APPLE_API_ISSUER" : "CSC_LINK"}: building an unsigned app (Gatekeeper will warn on other Macs).`);
-  // The app reads dist/tools.json at start: build it first, as `dev` does. Without tools nothing is written.
-  if (hasTools(harness)) {
-    try {
-      await buildTools(root, { write: true, harness });
-    } catch (err) {
-      if (!(err instanceof CliError)) throw err;
-      write(err.message);
-      return 1;
-    }
+  // The packaged harness carries dist/ (the built mods and tools.json), so build it first, as `dev` does.
+  try {
+    await buildMods(root);
+    if (hasTools(harness)) await buildTools(root, { write: true, harness });
+  } catch (err) {
+    if (!(err instanceof CliError)) throw err;
+    write(err.message);
+    return 1;
   }
   const deps = o.deps ?? defaultDeps(o.out);
   const buildDir = await fs.mkdtemp(path.join(os.tmpdir(), "hh-package-"));

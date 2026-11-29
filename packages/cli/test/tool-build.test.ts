@@ -10,7 +10,7 @@ import { initHarness } from "../src/init";
 import { main } from "../src/main";
 import { TOOL_P12_NOTE } from "../src/tool-host-node";
 import { buildTools } from "../src/tool-build";
-import { CORE, dropExampleTool, memoryIo, memoryStream, read, replaceIn, tempRoot, declareTools } from "./helpers";
+import { CORE, dropExampleMod, dropExampleTool,memoryIo, memoryStream, read, replaceIn, tempRoot, declareTools } from "./helpers";
 
 // Not about mods: the template's untouched sample mod passes without a real build (stub-mod-check.ts).
 vi.mock("../src/kit/check", async (real) => (await import("./stub-mod-check")).withStub(await real<typeof import("../src/kit/check")>()));
@@ -33,7 +33,7 @@ export default defineTool({
 });
 `;
 
-/** A harness repo from the template without its example tool; `tools` is added to its manifest (none: D0) and each file written. */
+/** A harness repo from the template without its example tool and mod; `tools` is added to its manifest (none: D0) and each file written. */
 async function harness(tools?: Record<string, string>): Promise<string> {
   const dir = path.join(root, `h${++n}`);
   await initHarness({ dir, core: CORE, install: false });
@@ -44,6 +44,7 @@ async function harness(tools?: Record<string, string>): Promise<string> {
     fs.mkdirSync(path.join(dir, "tools"), { recursive: true });
     for (const [id, code] of Object.entries(tools)) fs.writeFileSync(path.join(dir, "tools", `${id}.ts`), code);
   }
+  dropExampleMod(dir);
   return dir;
 }
 

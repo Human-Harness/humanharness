@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { AgentInfo, AgentTool, DailyInfo, Disposer, HoldVerdict, MainCtx, ModDefinition, PhaseMovedInfo, SendInfo, SendVerdict, TaskRef, TurnEndInfo } from "@humanharness/mod-sdk";
@@ -11,7 +12,7 @@ import { coreModOn } from "./core-mods";
 import { guarded } from "./guard";
 import { MOD_APP_CHANNELS } from "./app-channels";
 import { isPushChannel } from "./push-channels";
-import type { ResolvedMod } from "./resolve";
+import { type ResolvedMod, entryFile } from "./resolve";
 
 /** Spec §4.2: the beforeSend handlers run at most this long in total, then it sends; a hold's wait doesn't count. */
 export const BEFORE_SEND_MS = 6_000;
@@ -143,9 +144,14 @@ export class ModHost {
 
   private async load(r: Running): Promise<void> {
     if (r.mod.user) return this.loadUser(r);
-    const main = r.mod.json.main;
+    const unbuilt = (["main", "ui"] as const).find((part) => {
+      const entry = entryFile(r.mod, part);
+      return entry?.prebuilt && !existsSync(entry.file);
+    });
+    if (unbuilt) return void (r.problem = `${r.mod.json[unbuilt]} isn't built: run humanharness build`);
+    const main = entryFile(r.mod, "main");
     // No main part: nothing to import or run; the mod is on with its raw config and no hooks.
-    const why = main === undefined ? undefined : await this.run(r, pathToFileURL(path.join(r.mod.dir, main)).href);
+    const why = main === undefined ? undefined : await this.run(r, pathToFileURL(main.file).href);
     if (why === undefined) this.started(r);
     else r.problem = why;
   }

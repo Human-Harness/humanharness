@@ -138,6 +138,7 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
       dropDataStoresUnder: d.dropDataStoresUnder,
     });
   const core: CoreAppParts = {
+    secrets: { declared: (harness.secrets ?? []).map((s) => s.id), store: secretStore },
     folder: { quitting: () => d.quitting, exclusive: (work, options) => exclusive()(work, options) },
     harness: { name: harness.name, ...(harness.tagline ? { tagline: harness.tagline } : {}), ...(harness.tone ? { tone: harness.tone } : {}), ...(harness.mods ? { mods: harness.mods } : {}) },
     services: coreServices({ userData: app.getPath("userData"), mock: hooks.mock === true, here, config: () => d.config, translateEngine, pickProfile, validConfig, baseOf }),

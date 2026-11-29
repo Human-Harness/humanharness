@@ -4,6 +4,7 @@ import type { CoreApp, CoreContextRecord, CoreDailyInput, CorePhase } from "@hum
 import type { PickInput } from "@humanharness/policies";
 import type { EngineAnswer, EngineSessionOptions } from "@humanharness/runtime";
 import type { UsageRecord } from "../usage-log";
+import { type CoreSecretParts, coreSecrets } from "./core-secrets";
 
 /** A session as the app opens it (EngineSession, or a fake in tests). */
 export interface CoreSessionLike {
@@ -74,6 +75,8 @@ export interface CoreAppParts {
   saveDecision(o: { scope: string; action?: string; title: string; decision: string }): Promise<void>;
   /** The folder's exclusive service (folder-exclusive.ts). */
   folder: CoreApp["folder"];
+  /** The harness's keys (`ctx.app.secrets`, core-secrets.ts). Absent only in tests of other parts: none is declared. */
+  secrets?: CoreSecretParts;
 }
 
 /** Core mod `id`'s `ctx.app`: the app's parts, by engine id; its model is its own process's (`id`). */
@@ -139,6 +142,7 @@ export function coreAppFor(p: CoreAppParts, id: string): CoreApp {
     },
     documents: p.documents,
     folder: p.folder,
+    secrets: coreSecrets(p.secrets),
     person: {
       data: (request, options) => p.personData(request, options ?? {}),
       note: (o) => p.saveDecision(o),

@@ -186,6 +186,24 @@ export interface CoreFolderTools {
  */
 export type CoreExclusiveResult<R> = { ok: true; from: string; done: R; state: unknown } | { ok: false; error: string; state?: unknown };
 
+/** What a call that names a key the harness doesn't declare is refused with. */
+export const NO_SUCH_KEY = "This harness declares no such key";
+
+export type CoreSecretAnswer = { ok: true } | { ok: false; message: string };
+
+/**
+ * The harness's own keys (tools spec §9), in the app's one encrypted store: only the ids its manifest declares, and
+ * with none declared no store is built. A value goes to a mod's main process, never to the window or a log.
+ */
+export interface CoreSecrets {
+  /** The key is stored. Rejects for an undeclared id. */
+  has(id: string): Promise<boolean>;
+  set(id: string, value: string): Promise<CoreSecretAnswer>;
+  delete(id: string): Promise<CoreSecretAnswer>;
+  /** The stored values of `ids` (one that isn't stored is left out). Rejects when any is undeclared. */
+  values(ids: readonly string[]): Promise<Record<string, string>>;
+}
+
 /** The app's own services a core mod needs (Sidekick's main, moved out of the core). */
 export interface CoreApp {
   readonly harness: {
@@ -349,6 +367,8 @@ export interface CoreApp {
      */
     restoreFile(sender: CoreSender, file: unknown, commit: unknown, service: CoreFileRestore): Promise<unknown>;
   };
+  /** The harness's own keys. Core mods only: another mod has no `ctx.app`, so no key store. */
+  readonly secrets: CoreSecrets;
   /** What the documents mod needs of the app: the folder, its history, the tasks' review rounds. */
   readonly documents: {
     /** The harness lets the agent edit the folder: only then does a document have a review. */

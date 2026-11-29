@@ -14,16 +14,17 @@ Its config is `keys`, the list of keys the harness asks for. A `connect` setup s
   the `connect` setup step's body and Next (`setupStep("connect")`, core-only); the components are in `src/ui/`. The
   key's field (`SecretField`) stays in `@humanharness/ui`, which Plugins uses too. With the mod off the tab is gone and
   a `connect` step shows its heading and description only, with no Next.
-- `src/main.ts` runs only with `ctx.app` and at least one key. It answers the Connections channels
-  (`hh:connectionsGet`, `Set`, `Delete`, and `Test` only when a `connect` step names a test), pushes
-  `hh:connectionsChange`, and serves the `connect` setup step's view and check (`src/connect-step.ts`).
+- `src/main.ts` runs only with `ctx.app` and at least one key. It answers the mod's own calls (`get`, `set`,
+  `delete`, and `test` only when a `connect` step names a test), pushes `changed` with the view, and serves the
+  `connect` setup step's view and check (`src/connect-step.ts`).
+- `src/api.ts` is the window's side of those calls (`connectionsApi`), which `src/ui.tsx` hands to the components.
 - `src/connections.ts` is the controller. The encrypted key store is the app's, reached through `ctx.app.secrets`; a
   value goes in and never comes out to the window or a log. Test outcomes are kept in `connections.json`
   (`ctx.app.secrets.testsFile()`).
 - Test connection calls the `tools` mod's registry through `ctx.mods.get("tools")`; with that mod off it answers
   "Tools are off".
-- While this mod is off the channels answer as if the harness had no key
-  (`packages/shell/src/main/mods/app-channels.ts`), and a `connect` step cannot be completed.
+- While this mod is off `get` answers null and the other calls answer "Connections are off" (`src/api.ts`), and a
+  `connect` step cannot be completed.
 - The core builds no controller: it keeps the key store (`packages/shell/src/main/secrets/secret-store.ts`), and the
   app state's `connections` comes from the manifest.
 - The manifest side is `packages/harness-sdk/src/feature-mods.ts`.

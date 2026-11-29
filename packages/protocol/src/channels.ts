@@ -5,11 +5,10 @@
 import type { DataRecord } from "@humanharness/harness-sdk";
 import type { Event } from "@humanharness/engines";
 import type { DataQueryResult, DataRequest } from "@humanharness/workspace";
-import type { BackendClient, ConnectionsClient, EngineConfigClient, HarnessClient, JobsClient, MaterialClient, TasksClient, ToolsClient } from "./client";
+import type { BackendClient, EngineConfigClient, HarnessClient, JobsClient, MaterialClient, TasksClient, ToolsClient } from "./client";
 import type {
   ApproveOptions,
   AttentionView,
-  ConnectionsView,
   DataChangeView,
   DataOptions,
   FileRestoreAnswer,
@@ -160,10 +159,6 @@ export interface Invoke {
   "hh:attentionDismiss": Attention["dismiss"];
   "hh:attentionRead": Attention["read"];
   "hh:attentionOpen": Attention["open"];
-  "hh:connectionsGet": ConnectionsClient["get"];
-  "hh:connectionsSet": ConnectionsClient["set"];
-  "hh:connectionsDelete": ConnectionsClient["delete"];
-  "hh:connectionsTest": ConnectionsClient["test"];
   "hh:toolsCall": ToolsClient["call"];
   "hh:toolsTrace": ToolsClient["trace"];
   "hh:tasksList": TasksClient["list"];
@@ -228,7 +223,6 @@ export interface Push {
   "hh:pluginSurface": PluginSurfaceView;
   "hh:pluginData": PluginDataChange;
   "hh:attention": AttentionView;
-  "hh:connectionsChange": ConnectionsView;
   "hh:toolsChange": ToolsInfo;
   "hh:tasksChange": TasksState;
   "hh:jobsChange": JobSummary[];

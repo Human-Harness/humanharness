@@ -397,7 +397,7 @@ describe("Test connection (tools spec §9, slice 2)", () => {
     const c = client();
     c.connectionsTests = { jira: { ok: true } };
     const step: SetupStepView = { id: "keys", kind: "connect", label: "Connect", required: false, secrets: [{ id: "jira", label: "Jira API token" }, { id: "gh", label: "GitHub token" }] };
-    await renderIn("en", <ConnectStep client={c} step={step} onReady={() => {}} />, { theme: true });
+    await renderIn("en", <ConnectStep api={c.connections} step={step} onReady={() => {}} />, { theme: true });
     await screen.findByRole("group", { name: "Jira API token" });
     expect(moreButton("GitHub token")).toBeNull();
     await runTest("Jira API token");

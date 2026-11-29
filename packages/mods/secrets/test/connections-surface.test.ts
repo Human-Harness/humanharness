@@ -24,20 +24,18 @@ describe("connections surface (tools spec §9, D0)", () => {
   it("D0: the core registers no connections channel and builds no controller", async () => {
     // index.ts and app-lifecycle.ts, which holds its start-up blocks. The mod does both, and only with a key (main.test.ts).
     const index = (await Promise.all(["index.ts", "app-lifecycle.ts"].map(read))).join("\n");
-    for (const re of [/registerConnectionsIpc\(/, /\bconnections\(\)/, /new ConnectionsController\(/, /secretsSet|allSet\(/, /"hh:connections[A-Za-z]*"/]) {
+    for (const re of [/registerConnectionsIpc\(/, /\bconnections\(\)/, /new ConnectionsController\(/, /secretsSet|allSet\(/, /["'`]hh:connect/]) {
       expect(count(index, re), re.source).toBe(0);
     }
     const mod = await fs.readFile(path.resolve(__dirname, "../src/main.ts"), "utf8");
     expect(count(mod, /setupStep\("connect",/)).toBe(1);
     expect(count(mod, /new ConnectionsController\(/)).toBe(1);
     // The window hears of a change on one channel, named only in the controller's deps.
-    expect(count(mod, /"hh:connections[A-Za-z]*"/)).toBe(1);
-    expect(mod).toContain('changed: (view) => ctx.push("hh:connectionsChange", view),');
-    // No main file registers or names a connections channel (in a string; a comment may mention one), but
-    // mods/app-channels.ts, which lists them for the mod (it registers them only under hasSecrets: its tests).
+    expect(count(mod, /ctx\.push\(/)).toBe(1);
+    expect(mod).toContain("changed: (view) => ctx.push(CONNECTIONS_CHANGED, view),");
+    // No main file registers or names a connections channel (in a string; a comment may mention one).
     for (const f of (await fs.readdir(main, { recursive: true })).filter((f) => f.endsWith(".ts"))) {
-      if (f === path.join("mods", "app-channels.ts")) continue;
-      expect(await read(f), f).not.toMatch(/["'`]hh:connections/);
+      expect(await read(f), f).not.toMatch(/["'`]hh:connect/);
     }
   });
 

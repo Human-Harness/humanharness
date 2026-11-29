@@ -10,7 +10,7 @@ import type { Event, ToolCallView } from "@humanharness/engines";
 import type { DataQuery, DataQueryResult } from "@humanharness/workspace";
 import type { AnswerPick, ReviewSummary } from "@humanharness/harness-sdk/review";
 import type { GeneratedStrings } from "@humanharness/i18n";
-import type { AppConfig, AppState, ApproveOptions, ApprovedText, AttentionTarget, AttentionView, BackendState, ChatLoad, CommentInput, ConnectionResult, ConnectionsView, DataChangeView, DataDiffView, DataOptions, DocumentRead, EngineApproveResult, EngineConfigView, EngineStatus, FileDiffResult, FileRestoreResult, FileTimelineResult, FocusState, FolderPick, HistoryTaskView, JobSummary, LanguageChoose, LanguageStart, LanguageState, LinkRefusalView, LinkedHistoryView, LinkedView, MaterialAddResult, MaterialChoice, MaterialResult, MaterialView, ModeChoice, ModeResult, ModeSwitch, LayoutView, HomeChange, ModReloaded, ModReview, ModsView, PanelAnswer, PanelCall, PhaseResult, PluginDataChange, PluginDetail, PluginPick, PluginResult, PluginSurfaceView, PluginTestResult, PluginWorkHours, PluginsView, ProfileResult, ProfilesState, ReviewResult, ReviewSendResult, ReviewView, RunningSetup, ScopeView, ScopesView, SendOptions, SettingsResult, SettingsState, SetupOutput, SetupResult, SetupStep, SetupStepResult, SetupStepsState, TaskTurnNotice, TaskView, TasksState, TestResult, TextSize, ToolCallResult, ToolsInfo, UsageSummary } from "./views";
+import type { AppConfig, AppState, ApproveOptions, ApprovedText, AttentionTarget, AttentionView, BackendState, ChatLoad, CommentInput, DataChangeView, DataDiffView, DataOptions, DocumentRead, EngineApproveResult, EngineConfigView, EngineStatus, FileDiffResult, FileRestoreResult, FileTimelineResult, FocusState, FolderPick, HistoryTaskView, JobSummary, LanguageChoose, LanguageStart, LanguageState, LinkRefusalView, LinkedHistoryView, LinkedView, MaterialAddResult, MaterialChoice, MaterialResult, MaterialView, ModeChoice, ModeResult, ModeSwitch, LayoutView, HomeChange, ModReloaded, ModReview, ModsView, PanelAnswer, PanelCall, PhaseResult, PluginDataChange, PluginDetail, PluginPick, PluginResult, PluginSurfaceView, PluginTestResult, PluginWorkHours, PluginsView, ProfileResult, ProfilesState, ReviewResult, ReviewSendResult, ReviewView, RunningSetup, ScopeView, ScopesView, SendOptions, SettingsResult, SettingsState, SetupOutput, SetupResult, SetupStep, SetupStepResult, SetupStepsState, TaskTurnNotice, TaskView, TasksState, TestResult, TextSize, ToolCallResult, ToolsInfo, UsageSummary } from "./views";
 
 /** `client.jobs`: a harness's background jobs (spec §9.1). Only with `state.jobs`: otherwise main refuses every call (D0). */
 export interface JobsClient {
@@ -353,8 +353,6 @@ export interface HarnessClient {
     open(plugin: string, key: string): Promise<AttentionTarget>;
     onChange(listener: (view: AttentionView) => void): () => void;
   };
-  /** The harness's secrets, Settings › Connections (tools spec §9). Only with `state.connections` (D0). */
-  connections: ConnectionsClient;
   /** The harness's tools (tools spec §5). Only with `state.tools`; without, every call rejects (D0). */
   tools: ToolsClient;
   /** The harness's setup steps (setup-steps spec). A harness with none answers no steps and refuses every change. */
@@ -419,16 +417,6 @@ export interface TasksClient {
   resumeQueues(): Promise<void>;
 }
 
-/** Settings › Connections (tools spec §9). Only with `state.connections`: a main without secrets registers none (D0). */
-export interface ConnectionsClient {
-  get(): Promise<ConnectionsView | null>;
-  /** Stores a key (at most 8,192 characters once trimmed); its value never comes back. */
-  set(id: string, value: string): Promise<ConnectionResult>;
-  delete(id: string): Promise<ConnectionResult>;
-  /** Runs the key's test tool once (only for a key whose view says `test`); ok, or the error to show. */
-  test(id: string): Promise<ConnectionResult>;
-  onChange(listener: (view: ConnectionsView) => void): () => void;
-}
 /** The harness's tools (tools spec §5). Only with `state.tools`; without, every call rejects (D0). */
 export interface ToolsClient {
   /** Runs tool `id` as the UI (caller "ui"), in the open scope (or none), with no task. Refusals come back as data. */

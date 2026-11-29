@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type ConnectionResult, type ConnectionsView, Group, type HarnessClient, Rx, SecretField, SectionHead } from "@humanharness/ui";
+import { type ConnectionResult, type ConnectionsView, Group, Rx, SecretField, SectionHead } from "@humanharness/ui";
+import type { ConnectionsApi } from "../api";
 
 export interface Connections {
   /** null until the first answer. */
@@ -19,7 +20,7 @@ export interface Connections {
  * The harness's keys as main has them. Pushes may arrive out of order (overlapping set/delete), so neither a push nor
  * an answer is shown as is: each asks main for the view again, and only the answer to the latest ask is kept.
  */
-export function useConnections(client: HarnessClient): Connections {
+export function useConnections(api: ConnectionsApi): Connections {
   const { t } = useTranslation();
   const [view, setView] = useState<ConnectionsView | null>(null);
   const [unavailable, setUnavailable] = useState(false);
@@ -29,7 +30,7 @@ export function useConnections(client: HarnessClient): Connections {
 
   const refresh = useCallback(() => {
     const n = ++asked.current;
-    client.connections.get().then(
+    api.get().then(
       (v) => {
         if (!live.current || n !== asked.current) return;
         setUnavailable(v === null);
@@ -39,17 +40,17 @@ export function useConnections(client: HarnessClient): Connections {
         if (live.current && n === asked.current) setUnavailable(true);
       },
     );
-  }, [client]);
+  }, [api]);
 
   useEffect(() => {
     live.current = true;
     refresh();
-    const off = client.connections.onChange(() => refresh());
+    const off = api.onChange(() => refresh());
     return () => {
       live.current = false;
       off();
     };
-  }, [client, refresh]);
+  }, [api, refresh]);
 
   const answer = useCallback(
     async (call: () => Promise<ConnectionResult>): Promise<ConnectionResult> => {
@@ -72,12 +73,12 @@ export function useConnections(client: HarnessClient): Connections {
     view,
     unavailable,
     error,
-    save: (id, value) => answer(() => client.connections.set(id, value)),
-    remove: (id) => answer(() => client.connections.delete(id)),
+    save: (id, value) => answer(() => api.set(id, value)),
+    remove: (id) => answer(() => api.delete(id)),
     test: async (id) => {
       let result: ConnectionResult;
       try {
-        result = await client.connections.test(id);
+        result = await api.test(id);
       } catch {
         result = { ok: false, message: t("connections.testCouldNotRun") };
       }
@@ -88,9 +89,9 @@ export function useConnections(client: HarnessClient): Connections {
 }
 
 /** Settings › Connections (tools spec §9): one row per declared key, in manifest order. Only with `state.connections`. */
-export function ConnectionsTab({ client }: { client: HarnessClient }) {
+export function ConnectionsTab({ api }: { api: ConnectionsApi }) {
   const { t } = useTranslation();
-  const { view, unavailable, error, save, remove, test } = useConnections(client);
+  const { view, unavailable, error, save, remove, test } = useConnections(api);
   // Each refusal is a new alert (a new node), so the same text twice is announced twice.
   const [refusals, setRefusals] = useState(0);
   const counted = (result: ConnectionResult) => {

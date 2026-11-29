@@ -47,13 +47,14 @@ function wire(o: { keys?: unknown[]; setup?: unknown[]; tools?: () => ToolsServi
   const ctx = {
     config: { keys },
     app,
-    handle: (channel: string, fn: Handler) => (seen.handles.set(channel, fn), () => {}),
+    ipc: (name: string, fn: Handler) => (seen.handles.set(name, fn), () => {}),
     push: (channel: string, value: unknown) => void seen.pushed.push({ channel, value }),
     mods: { get: (id: string) => (seen.asked.push(id), id === "tools" ? o.tools?.() : undefined) },
     on: {},
   };
   const run = () => (mod as unknown as { main(ctx: unknown): unknown }).main(ctx);
-  const call = async (channel: string, ...args: unknown[]) => seen.handles.get(channel)!(...args);
+  // A call's arguments travel as one array.
+  const call = async (name: string, ...args: unknown[]) => seen.handles.get(name)!(args);
   return { run, call, seen, stored };
 }
 
@@ -74,30 +75,30 @@ describe("the secrets mod's main", () => {
   it("answers the Connections channels and serves the connect step; Test only when a step names one", async () => {
     const plain = wire({ setup: [{ ...CONNECT, test: undefined }] });
     await plain.run();
-    expect([...plain.seen.handles.keys()].sort()).toEqual(["hh:connectionsDelete", "hh:connectionsGet", "hh:connectionsSet"]);
+    expect([...plain.seen.handles.keys()].sort()).toEqual(["delete", "get", "set"]);
     expect([...plain.seen.kinds.keys()]).toEqual(["connect"]);
     const tested = wire({ setup: [CONNECT] });
     await tested.run();
-    expect([...tested.seen.handles.keys()].sort()).toEqual(["hh:connectionsDelete", "hh:connectionsGet", "hh:connectionsSet", "hh:connectionsTest"]);
+    expect([...tested.seen.handles.keys()].sort()).toEqual(["delete", "get", "set", "test"]);
   });
 
   it("a key goes in and never comes out to the window (S1)", async () => {
     const { run, call, seen, stored } = wire();
     await run();
-    expect(await call("hh:connectionsSet", "jira", KEY)).toEqual({ ok: true });
+    expect(await call("set", "jira", KEY)).toEqual({ ok: true });
     expect(stored.get("jira")).toBe(KEY);
-    const view = await call("hh:connectionsGet");
+    const view = await call("get");
     expect(view).toEqual({ connections: [{ ...KEYS[0], set: true }, { ...KEYS[1], set: false }] });
-    expect(seen.pushed).toEqual([{ channel: "hh:connectionsChange", value: view }]);
+    expect(seen.pushed).toEqual([{ channel: "changed", value: view }]);
     expect(JSON.stringify([view, seen.pushed])).not.toContain(KEY);
-    expect(await call("hh:connectionsDelete", "jira")).toEqual({ ok: true });
+    expect(await call("delete", "jira")).toEqual({ ok: true });
     expect(stored.size).toBe(0);
   });
 
   it("only a declared key is touched (S3)", async () => {
     const { run, call, stored } = wire();
     await run();
-    expect(await call("hh:connectionsSet", "slack", KEY)).toEqual({ ok: false, message: "This harness declares no such key" });
+    expect(await call("set", "slack", KEY)).toEqual({ ok: false, message: "This harness declares no such key" });
     expect(stored.size).toBe(0);
   });
 
@@ -106,7 +107,7 @@ describe("the secrets mod's main", () => {
     await run();
     const kind = seen.kinds.get("connect")!;
     expect(await kind.complete(CONNECT as CoreSetupStep, services)).toEqual({ ok: false, reason: "incomplete" });
-    await call("hh:connectionsSet", "jira", KEY);
+    await call("set", "jira", KEY);
     expect(await kind.complete(CONNECT as CoreSetupStep, services)).toEqual({ ok: true });
     expect(kind.view(CONNECT as CoreSetupStep, {})).toEqual({ secrets: [KEYS[0]] });
   });
@@ -115,8 +116,8 @@ describe("the secrets mod's main", () => {
     const calls: unknown[] = [];
     const { run, call, seen } = wire({ setup: [CONNECT], tools: () => ({ registry: { call: async (c) => (calls.push(c), { ok: false, error: `Refused ${KEY}` }) } }) });
     await run();
-    await call("hh:connectionsSet", "jira", KEY);
-    const answer = (await call("hh:connectionsTest", "jira")) as { ok: boolean; message: string };
+    await call("set", "jira", KEY);
+    const answer = (await call("test", "jira")) as { ok: boolean; message: string };
     expect(calls).toEqual([{ tool: "whoami", args: {}, caller: "ui", scope: null }]);
     expect(answer.ok).toBe(false);
     expect(JSON.stringify([answer, seen.pushed, await fs.readFile(path.join(root, "connections.json"), "utf8")])).not.toContain(KEY);
@@ -127,8 +128,8 @@ describe("the secrets mod's main", () => {
     const { run, call, seen } = wire({ setup: [CONNECT], tools: () => tools });
     await run();
     expect(seen.asked).toEqual([]);
-    expect(await call("hh:connectionsTest", "jira")).toEqual({ ok: false, message: "Tools are off" });
+    expect(await call("test", "jira")).toEqual({ ok: false, message: "Tools are off" });
     tools = { registry: { call: async () => ({ ok: true, result: null }) } };
-    expect(await call("hh:connectionsTest", "jira")).toEqual({ ok: true });
+    expect(await call("test", "jira")).toEqual({ ok: true });
   });
 });

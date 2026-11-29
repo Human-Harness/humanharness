@@ -7,6 +7,8 @@ export interface CoreSecretParts {
   declared: readonly string[];
   /** The app's one store, built when first asked for; null when the app has none. */
   store(): Pick<SecretStore, "storedHarness" | "setHarness" | "deleteHarness" | "harnessValues"> | null;
+  /** `connections.json`'s path in the app's folder for this harness. */
+  testsFile?: string;
 }
 
 export function coreSecrets(p: CoreSecretParts | undefined): CoreSecrets {
@@ -34,6 +36,10 @@ export function coreSecrets(p: CoreSecretParts | undefined): CoreSecrets {
     values: async (ids) => {
       only(ids);
       return ids.length > 0 ? store().harnessValues([...ids]) : {};
+    },
+    testsFile: () => {
+      if (!p?.testsFile) throw new Error("This app keeps no connection tests");
+      return p.testsFile;
     },
   };
 }

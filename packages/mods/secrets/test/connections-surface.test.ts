@@ -2,7 +2,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-const main = path.resolve(__dirname, "../src/main");
+const main = path.resolve(__dirname, "../../../shell/src/main");
 const read = (f: string) => fs.readFile(path.join(main, f), "utf8");
 
 /** The text from `start` to the end of the first balanced group `opener` finds (as hatches-surface.test.ts). */
@@ -26,9 +26,12 @@ describe("connections surface (tools spec §9, D0)", () => {
     const index = (await Promise.all(["index.ts", "app-lifecycle.ts"].map(read))).join("\n");
     expect(count(index, /registerConnectionsIpc\(/)).toBe(1);
     expect(index).toContain("  if (hasSecrets(harness)) registerConnectionsIpc(handle, connections());\n");
-    // The controller (and so the push) is built only there, or by a connect step's check, also under hasSecrets.
-    expect(index).toContain("      ...(hasSecrets(harness) ? { secretsSet: (ids: readonly string[]) => connections().allSet(ids) } : {}),\n");
-    expect(count(index, /\bconnections\(\)/)).toBe(3); // the definition and those two calls
+    // The core's controller (and so its push) is built only there. A connect step's check is the secrets mod's: it
+    // registers the kind, and only with a key (main.test.ts).
+    expect(index).not.toMatch(/secretsSet|allSet\(/);
+    expect(count(index, /\bconnections\(\)/)).toBe(2); // the definition and that call
+    const mod = await fs.readFile(path.resolve(__dirname, "../src/main.ts"), "utf8");
+    expect(count(mod, /setupStep\("connect",/)).toBe(1);
     expect(count(index, /new ConnectionsController\(/)).toBe(1);
     const ctl = group(index, index.indexOf("function connections(): ConnectionsController"), /\{/);
     expect(count(ctl, /new ConnectionsController\(/)).toBe(1);

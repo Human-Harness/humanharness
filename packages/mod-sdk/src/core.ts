@@ -202,6 +202,11 @@ export interface CoreSecrets {
   delete(id: string): Promise<CoreSecretAnswer>;
   /** The stored values of `ids` (one that isn't stored is left out). Rejects when any is undeclared. */
   values(ids: readonly string[]): Promise<Record<string, string>>;
+  /**
+   * Where Test connection's outcomes are kept, never a value: `connections.json` in the app's own folder for this
+   * harness, beside the key store. Throws when the app has no such folder.
+   */
+  testsFile(): string;
 }
 
 /** A separate MCP server task and job sessions get, as the runtime takes it (`RuntimeOptions.tools`). */

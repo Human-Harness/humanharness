@@ -781,9 +781,16 @@ importers:
 
   packages/mods/secrets:
     dependencies:
+      '@humanharness/harness-sdk':
+        specifier: workspace:*
+        version: link:../../harness-sdk
       '@humanharness/mod-sdk':
         specifier: workspace:*
         version: link:../../mod-sdk
+    devDependencies:
+      '@humanharness/protocol':
+        specifier: workspace:*
+        version: link:../../protocol
 
   packages/mods/setup-interview:
     dependencies:

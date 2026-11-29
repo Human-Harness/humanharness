@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONNECTIONS_IPC_CHANNELS, CONNECTIONS_TEST_CHANNEL, registerConnectionsIpc } from "../../src/main/secrets/connections-ipc";
+import { CONNECTIONS_IPC_CHANNELS, CONNECTIONS_TEST_CHANNEL, registerConnectionsIpc } from "../src/connections-ipc";
 
 const VIEW = { connections: [{ id: "jira", label: "Jira API token", set: false }] };
 

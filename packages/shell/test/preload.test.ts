@@ -211,7 +211,7 @@ describe("the preload's connections namespace", () => {
   it("uses only channels connections-ipc.ts registers and main sends", async () => {
     const used = new Set(electron.invoke.mock.calls.map((c) => c[0]));
     for (const ch of ["hh:connectionsGet", "hh:connectionsSet", "hh:connectionsDelete"]) expect(CONNECTIONS_IPC_CHANNELS).toContain(ch);
-    const ipc = await fs.readFile(path.resolve(__dirname, "../src/main/secrets/connections-ipc.ts"), "utf8");
+    const ipc = await fs.readFile(path.resolve(__dirname, "../../mods/secrets/src/connections-ipc.ts"), "utf8");
     for (const ch of CONNECTIONS_IPC_CHANNELS) expect(ipc).toContain(`handle("${ch}"`);
     expect([...used].filter((ch) => typeof ch === "string" && ch.startsWith("hh:connections")).every((ch) => (CONNECTIONS_IPC_CHANNELS as readonly unknown[]).includes(ch))).toBe(true);
     const main = await fs.readFile(path.resolve(__dirname, "../src/main/index.ts"), "utf8");

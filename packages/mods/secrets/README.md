@@ -10,8 +10,17 @@ Its config is `keys`, the list of keys the harness asks for. A `connect` setup s
 ## For agents
 
 - `mod.json`: id `secrets`, a `main` part only.
-- `src/main.ts` runs only with `ctx.app` and registers nothing yet: the feature's code is still the core's, and this
-  mod is its switch and its place in the manifest. While the mod is off the core's channels for it answer as if the
-  harness had none (`packages/shell/src/main/mods/app-channels.ts`).
+- `src/main.ts` runs only with `ctx.app` and at least one key. It answers the Connections channels
+  (`hh:connectionsGet`, `Set`, `Delete`, and `Test` only when a `connect` step names a test), pushes
+  `hh:connectionsChange`, and serves the `connect` setup step's view and check (`src/connect-step.ts`).
+- `src/connections.ts` is the controller. The encrypted key store is the app's, reached through `ctx.app.secrets`; a
+  value goes in and never comes out to the window or a log. Test outcomes are kept in `connections.json`
+  (`ctx.app.secrets.testsFile()`).
+- Test connection calls the `tools` mod's registry through `ctx.mods.get("tools")`; with that mod off it answers
+  "Tools are off".
+- While this mod is off the channels answer as if the harness had no key
+  (`packages/shell/src/main/mods/app-channels.ts`), and a `connect` step cannot be completed.
+- The core still builds its own controller for the app state, from `packages/shell/src/main/secrets/connections.ts`
+  (a re-export of this one).
 - The manifest side is `packages/harness-sdk/src/feature-mods.ts`.
-- Its test is `packages/shell/test/mods/feature-core-mods.test.ts`.
+- Tests are in `test/`; also `packages/shell/test/mods/feature-core-mods.test.ts`.

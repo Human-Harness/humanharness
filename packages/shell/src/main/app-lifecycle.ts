@@ -143,7 +143,7 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
   const agent = codeParts({ harness, hooks, shellResources, devTools: !app.isPackaged, electron: { BrowserWindow, session, ipcMain }, d });
   const core: CoreAppParts = {
     agent,
-    secrets: { declared: (harness.secrets ?? []).map((s) => s.id), store: secretStore },
+    secrets: { declared: (harness.secrets ?? []).map((s) => s.id), store: secretStore, testsFile: path.join(hooks.sharedDir ?? sharedConfigDir(), harness.id, "connections.json") },
     folder: { quitting: () => d.quitting, exclusive: (work, options) => exclusive()(work, options) },
     harness: { name: harness.name, ...(harness.tagline ? { tagline: harness.tagline } : {}), ...(harness.tone ? { tone: harness.tone } : {}), ...(harness.mods ? { mods: harness.mods } : {}) },
     services: coreServices({ userData: app.getPath("userData"), mock: hooks.mock === true, here, config: () => d.config, translateEngine, pickProfile, validConfig, baseOf }),
@@ -424,8 +424,6 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
       openAction: async () => (await d.tasks.runningTask())?.action,
       // A folder that ran tasks before these steps existed counts as set up (spec §8 Q3).
       ranBefore: (base) => fs.access(tasksFile(base)).then(() => true, () => false),
-      // A connect step is done once its secrets are set (tools spec §9); the schema gives one only with `secrets`.
-      ...(hasSecrets(harness) ? { secretsSet: (ids: readonly string[]) => connections().allSet(ids) } : {}),
       quitting: () => d.quitting,
       changed: (state) => sendToWindow("hh:setupSteps", state),
     });

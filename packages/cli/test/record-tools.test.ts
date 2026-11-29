@@ -94,8 +94,7 @@ function harness(tools: string[] | null): string {
   fs.writeFileSync(path.join(dir, "agent", "tasks", "look.md"), "# Task: look\n\nLook.\n");
   fs.writeFileSync(path.join(dir, "agent", "tasks", "study.md"), "# Task: study\n\nStudy.\n");
   const withTools = tools
-    ? `  tools: { ${tools.map((t) => `${t}: "./tools/${t}.ts"`).join(", ")} },
-  secrets: [{ id: "api", label: "API key", help: "Any text: the tests never send it." }],
+    ? `  mods: { tools: { ${tools.map((t) => `${t}: "./tools/${t}.ts"`).join(", ")} }, secrets: { keys: [{ id: "api", label: "API key", help: "Any text: the tests never send it." }] } },
 `
     : "";
   const pre = tools?.includes("prep") ? `, pre: [{ tool: "prep" }]` : "";

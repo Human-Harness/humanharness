@@ -20,13 +20,15 @@ export default defineHarness({
     stuck: { label: "Stuck", prompt: "./agent/tasks/stuck.md", cost: "light", pre: [{ tool: "wait", required: true }] },
   },
   path: ["look"],
-  tools: {
-    echo: "./tools/echo.ts",
-    fetcher: "./tools/fetcher.ts",
-    escape: "./tools/escape.ts",
-    wait: "./tools/wait.ts",
-    ai: "./tools/ai.ts",
+  mods: {
+    tools: {
+      echo: "./tools/echo.ts",
+      fetcher: "./tools/fetcher.ts",
+      escape: "./tools/escape.ts",
+      wait: "./tools/wait.ts",
+      ai: "./tools/ai.ts",
+    },
+    secrets: { keys: [{ id: "api", label: "API key", help: "Any text: the tests never send it anywhere." }] },
   },
-  secrets: [{ id: "api", label: "API key", help: "Any text: the tests never send it anywhere." }],
   author: "Human Harness tests",
 });

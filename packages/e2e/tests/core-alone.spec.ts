@@ -25,7 +25,7 @@ const coreLayout = {
   overlay: [{ mod: "search", block: "palette" }],
 };
 
-const modIds = ["context-panel", "documents", "history-view", "home", "language", "move-folder", "search", "setup-interview", "sidekick", "usage"];
+const modIds = ["backend", "context-panel", "documents", "history-view", "home", "language", "move-folder", "search", "secrets", "setup-interview", "sidekick", "tools", "usage"];
 /** Search stays on: with Home off, its ⌘K palette is the only way to start a task (a decision for Marco, not this spec). */
 const offIds = modIds.filter((id) => id !== "search");
 

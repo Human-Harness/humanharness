@@ -131,7 +131,7 @@ describe("hatches IPC surface (hatches D0)", () => {
   it("hatchesState carries enginePresets: true only with enginePresets (D0)", () => {
     expect(hatchesState(defineHarness(base))).toBeUndefined();
     expect(hatchesState(defineHarness({ ...base, enginePresets: true }))).toEqual({ enginePresets: true });
-    expect(hatchesState(defineHarness({ ...base, backend: "b.ts" }))).not.toHaveProperty("enginePresets");
+    expect(hatchesState(defineHarness({ ...base, mods: { backend: { entry: "b.ts" } } }))).not.toHaveProperty("enginePresets");
     expect(hatchesState(defineHarness({ ...base, enginePresets: true, linkedFolders: { repos: { label: "Repos", mode: "read" } } }))).toEqual({
       linkedFolders: { repos: { label: "Repos", mode: "read", history: "auto", many: false } },
       enginePresets: true,
@@ -170,10 +170,10 @@ describe("hatches IPC surface (hatches D0)", () => {
   });
 
   it("hatchesState carries backend: true only with a backend (D0)", () => {
-    expect(hatchesState(defineHarness({ ...base, backend: "b.ts" }))).toEqual({ backend: true });
+    expect(hatchesState(defineHarness({ ...base, mods: { backend: { entry: "b.ts" } } }))).toEqual({ backend: true });
     const linked = hatchesState(defineHarness({ ...base, linkedFolders: { repos: { label: "Repos", mode: "write" } } }));
     expect(linked).not.toHaveProperty("backend");
-    expect(hatchesState(defineHarness({ ...base, backend: "b.ts", linkedFolders: { repos: { label: "Repos", mode: "read" } } }))).toEqual({
+    expect(hatchesState(defineHarness({ ...base, mods: { backend: { entry: "b.ts" } }, linkedFolders: { repos: { label: "Repos", mode: "read" } } }))).toEqual({
       linkedFolders: { repos: { label: "Repos", mode: "read", history: "auto", many: false } },
       backend: true,
     });

@@ -22,11 +22,13 @@ export default defineHarness({
   permissions: { edit: "none", exec: false, web: false },
   // Mods this harness turns on, by id: its own in mods/<id>/, or a core mod. Each value is that mod's config.
   // layouts/main.json places their blocks.
-  mods: { example: {} },
+  mods: {
+    example: {},
+    // Code the AI (or a task's pre-steps) can call instead of doing mechanical work by hand. Each one is a file in tools/ with fixtures in tools/<id>/fixtures/.
+    tools: { "word-count": "./tools/word-count.ts" },
+  },
   // Blocks the AI shows by calling a tool (show_<name>), by name. The core adds `choices` and `save_note` to every harness.
   blocks: {},
-  // Code the AI (or a task's pre-steps) can call instead of doing mechanical work by hand. Each one is a file in tools/ with fixtures in tools/<id>/fixtures/.
-  tools: { "word-count": "./tools/word-count.ts" },
   // Tasks the person can start. Each one runs in its own engine session and ends with a note.
   actions: {
     example: {

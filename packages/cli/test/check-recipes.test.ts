@@ -3,7 +3,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { checkHarness } from "../src/check";
 import { initHarness } from "../src/init";
-import { CORE, dropExampleTool, replaceIn, tempRoot } from "./helpers";
+import { CORE, dropExampleTool, replaceIn, tempRoot, declareTools } from "./helpers";
 
 // Not about mods: the template's untouched sample mod passes without a real build (stub-mod-check.ts).
 vi.mock("../src/kit/check", async (real) => (await import("./stub-mod-check")).withStub(await real<typeof import("../src/kit/check")>()));
@@ -41,10 +41,10 @@ const TOOLS = {
 async function fixture(steps: string, brief: string | null = "Pick the failing pull requests.\n"): Promise<string> {
   const dir = path.join(root, `h${++n}`);
   await initHarness({ dir, core: CORE, install: false });
-  // The template's own example tool out first: the manifest gets one `tools` key, this test's.
+  // The template's own example tool out first: the manifest declares this test's tools only.
   dropExampleTool(dir);
   const tools = Object.keys(TOOLS).map((id) => `"${id}": "./tools/${id}.ts"`).join(", ");
-  replaceIn(dir, "harness.config.ts", "  actions: {\n", `  tools: { ${tools} },\n  actions: {\n`);
+  declareTools(dir, `{ ${tools} }`);
   replaceIn(dir, "harness.config.ts", 'questions: { tier: "light" },', `questions: { tier: "light" },\n  jobs: {\n    sync: { label: "Sync", on: { manual: true }, steps: ${steps} },\n  },`);
   fs.mkdirSync(path.join(dir, "tools"), { recursive: true });
   for (const [id, [description, returns]] of Object.entries(TOOLS)) fs.writeFileSync(path.join(dir, "tools", `${id}.ts`), tool(description, returns));

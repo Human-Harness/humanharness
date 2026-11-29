@@ -4,7 +4,7 @@ import { defineHarness, hasExpects, hasPre, PRE_TOKENS_DEFAULT } from "../src";
 const base = {
   id: "t", name: "T", core: "^0.1.0", engines: ["claude"], folder: { suggested: "Documents/T" }, instructions: "./AGENTS.md",
   permissions: { edit: "folder" as const, exec: false, web: false }, blocks: {}, author: "x",
-  tools: { "due-today": "./tools/due-today.ts", "warmup-cards": "./tools/warmup-cards.ts", "apply-evidence": "./tools/apply-evidence.ts" },
+  mods: { tools: { "due-today": "./tools/due-today.ts", "warmup-cards": "./tools/warmup-cards.ts", "apply-evidence": "./tools/apply-evidence.ts" } },
 };
 const study = (extra: Record<string, unknown> = {}) => ({ label: "Study", prompt: "./prompts/study.md", cost: "light" as const, ...extra });
 
@@ -64,7 +64,7 @@ describe("pre and expects in the manifest (tools spec §3, §6)", () => {
     expect(() => defineHarness({ ...base, actions: { study: study({ phases: phases(Array.from({ length: 11 }, () => "due-today")) }) } })).toThrow(/"expects"/);
   });
   it("refuses pre or expects in a harness without tools", () => {
-    const { tools: _t, ...noTools } = base;
+    const { mods: _m, ...noTools } = base;
     expect(() => defineHarness({ ...noTools, actions: { study: study({ pre: [{ tool: "due-today" }] }) } })).toThrow(/is not a tool of this harness/);
     expect(() => defineHarness({ ...noTools, actions: { study: study({ phases: [{ id: "main", label: "Main", expects: ["due-today"] }] }) } })).toThrow(
       /expects \\"due-today\\" is not a tool of this harness/,

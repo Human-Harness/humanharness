@@ -430,6 +430,12 @@ importers:
         specifier: ^4.6.5
         version: 4.6.5
 
+  packages/mods/backend:
+    dependencies:
+      '@humanharness/mod-sdk':
+        specifier: workspace:*
+        version: link:../../mod-sdk
+
   packages/mods/context-panel:
     dependencies:
       '@humanharness/harness-sdk':
@@ -770,6 +776,12 @@ importers:
         specifier: ^19.3.0
         version: 19.3.0(react@19.3.0)
 
+  packages/mods/secrets:
+    dependencies:
+      '@humanharness/mod-sdk':
+        specifier: workspace:*
+        version: link:../../mod-sdk
+
   packages/mods/setup-interview:
     dependencies:
       '@humanharness/mod-sdk':
@@ -870,6 +882,12 @@ importers:
       react-dom:
         specifier: ^19.3.0
         version: 19.3.0(react@19.3.0)
+
+  packages/mods/tools:
+    dependencies:
+      '@humanharness/mod-sdk':
+        specifier: workspace:*
+        version: link:../../mod-sdk
 
   packages/mods/usage:
     dependencies:
@@ -998,6 +1016,9 @@ importers:
       '@humanharness/material':
         specifier: workspace:*
         version: link:../material
+      '@humanharness/mod-backend':
+        specifier: workspace:*
+        version: link:../mods/backend
       '@humanharness/mod-context-panel':
         specifier: workspace:*
         version: link:../mods/context-panel
@@ -1022,12 +1043,18 @@ importers:
       '@humanharness/mod-search':
         specifier: workspace:*
         version: link:../mods/search
+      '@humanharness/mod-secrets':
+        specifier: workspace:*
+        version: link:../mods/secrets
       '@humanharness/mod-setup-interview':
         specifier: workspace:*
         version: link:../mods/setup-interview
       '@humanharness/mod-sidekick':
         specifier: workspace:*
         version: link:../mods/sidekick
+      '@humanharness/mod-tools':
+        specifier: workspace:*
+        version: link:../mods/tools
       '@humanharness/mod-usage':
         specifier: workspace:*
         version: link:../mods/usage

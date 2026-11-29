@@ -15,14 +15,14 @@ describe("secrets (tools spec §9)", () => {
   });
 
   it("takes a list of declared keys", () => {
-    const h = defineHarness({ ...base, secrets: [jira, { id: "github_pat", label: "GitHub token" }] });
+    const h = defineHarness({ ...base, mods: { secrets: { keys: [jira, { id: "github_pat", label: "GitHub token" }] } } });
     expect(h.secrets).toEqual([jira, { id: "github_pat", label: "GitHub token" }]);
     expect(hasSecrets(h)).toBe(true);
   });
 
   it("takes up to SECRETS_MAX keys", () => {
     const list = Array.from({ length: SECRETS_MAX }, (_, i) => ({ id: `k${i}`, label: "K" }));
-    expect(defineHarness({ ...base, secrets: list }).secrets).toHaveLength(10);
+    expect(defineHarness({ ...base, mods: { secrets: { keys: list } } }).secrets).toHaveLength(10);
   });
 
   it("refuses bad ids, duplicates, long labels, unknown fields, an empty list and more than 10", () => {
@@ -38,14 +38,14 @@ describe("secrets (tools spec §9)", () => {
       [],
       Array.from({ length: 11 }, (_, i) => ({ id: `k${i}`, label: "K" })),
     ];
-    for (const s of bad) expect(() => defineHarness({ ...base, secrets: s } as never)).toThrow();
+    for (const s of bad) expect(() => defineHarness({ ...base, mods: { secrets: { keys: s } } } as never)).toThrow();
   });
 
   it("refuses a hidden character or a line break in a label or help", () => {
-    expect(() => defineHarness({ ...base, secrets: [{ ...jira, label: "Jira‮" }] })).toThrow();
-    expect(() => defineHarness({ ...base, secrets: [{ ...jira, label: "Jira​" }] })).toThrow();
-    expect(() => defineHarness({ ...base, secrets: [{ ...jira, help: "a\nb" }] })).toThrow();
-    expect(() => defineHarness({ ...base, secrets: [{ ...jira, help: "a\rb" }] })).toThrow();
+    expect(() => defineHarness({ ...base, mods: { secrets: { keys: [{ ...jira, label: "Jira‮" }] } } })).toThrow();
+    expect(() => defineHarness({ ...base, mods: { secrets: { keys: [{ ...jira, label: "Jira​" }] } } })).toThrow();
+    expect(() => defineHarness({ ...base, mods: { secrets: { keys: [{ ...jira, help: "a\nb" }] } } })).toThrow();
+    expect(() => defineHarness({ ...base, mods: { secrets: { keys: [{ ...jira, help: "a\rb" }] } } })).toThrow();
   });
 });
 
@@ -53,19 +53,19 @@ describe("the connect setup step (tools spec §9)", () => {
   const connect = { id: "jira", kind: "connect" as const, label: "Connect Jira", secrets: ["jira"] };
 
   it("names declared secrets", () => {
-    const h = defineHarness({ ...base, secrets: [jira], setup: [connect] });
+    const h = defineHarness({ ...base, mods: { secrets: { keys: [jira] } }, setup: [connect] });
     expect(h.setup?.[0]).toMatchObject({ kind: "connect", secrets: ["jira"], required: false });
   });
 
   it("a secret may appear in several steps", () => {
-    const h = defineHarness({ ...base, secrets: [jira], setup: [connect, { ...connect, id: "again", required: true }] });
+    const h = defineHarness({ ...base, mods: { secrets: { keys: [jira] } }, setup: [connect, { ...connect, id: "again", required: true }] });
     expect(h.setup?.map((s) => s.id)).toEqual(["jira", "again"]);
   });
 
   it("refuses an undeclared secret, an empty list and a secret listed twice", () => {
-    expect(() => defineHarness({ ...base, secrets: [jira], setup: [{ ...connect, secrets: ["github"] }] })).toThrow(/\\"github\\" is not declared in secrets/);
-    expect(() => defineHarness({ ...base, secrets: [jira], setup: [{ ...connect, secrets: [] }] })).toThrow();
-    expect(() => defineHarness({ ...base, secrets: [jira], setup: [{ ...connect, secrets: ["jira", "jira"] }] })).toThrow(/listed twice/);
+    expect(() => defineHarness({ ...base, mods: { secrets: { keys: [jira] } }, setup: [{ ...connect, secrets: ["github"] }] })).toThrow(/\\"github\\" is not declared in secrets/);
+    expect(() => defineHarness({ ...base, mods: { secrets: { keys: [jira] } }, setup: [{ ...connect, secrets: [] }] })).toThrow();
+    expect(() => defineHarness({ ...base, mods: { secrets: { keys: [jira] } }, setup: [{ ...connect, secrets: ["jira", "jira"] }] })).toThrow(/listed twice/);
   });
 
   it("a connect step lists at most SECRETS_MAX ids", () => {
@@ -88,7 +88,7 @@ describe("the connect setup step (tools spec §9)", () => {
 
 describe("a connect step's test (tools spec §9, slice 2)", () => {
   const connect = { id: "jira", kind: "connect" as const, label: "Connect Jira", secrets: ["jira"] };
-  const withTools = { ...base, secrets: [jira], tools: { "jira-check": "./tools/jira-check.ts" } };
+  const withTools = { ...base, mods: { secrets: { keys: [jira] }, tools: { "jira-check": "./tools/jira-check.ts" } } };
   const meta = (params: Record<string, unknown>): ToolMeta => ({
     description: "Checks that the Jira key works.",
     agent: "none",
@@ -99,7 +99,7 @@ describe("a connect step's test (tools spec §9, slice 2)", () => {
   });
 
   it("D0: a connect step without test parses as before", () => {
-    const h = defineHarness({ ...base, secrets: [jira], setup: [connect] });
+    const h = defineHarness({ ...base, mods: { secrets: { keys: [jira] } }, setup: [connect] });
     expect(h.setup?.[0]).toEqual({ ...connect, required: false });
   });
 
@@ -107,7 +107,7 @@ describe("a connect step's test (tools spec §9, slice 2)", () => {
     const h = defineHarness({ ...withTools, setup: [{ ...connect, test: "jira-check" }] });
     expect(h.setup?.[0]).toMatchObject({ kind: "connect", test: "jira-check" });
     expect(() => defineHarness({ ...withTools, setup: [{ ...connect, test: "nope" }] })).toThrow(/\\"nope\\" is not a tool of this harness/);
-    expect(() => defineHarness({ ...base, secrets: [jira], setup: [{ ...connect, test: "jira-check" }] })).toThrow(/is not a tool of this harness/);
+    expect(() => defineHarness({ ...base, mods: { secrets: { keys: [jira] } }, setup: [{ ...connect, test: "jira-check" }] })).toThrow(/is not a tool of this harness/);
     expect(() => defineHarness({ ...withTools, setup: [{ ...connect, test: "toString" }] })).toThrow(/is not a tool of this harness/);
     expect(setupStepSchema.safeParse({ ...connect, test: "" }).success).toBe(false);
   });

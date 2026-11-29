@@ -25,7 +25,7 @@ const errors = (r: CheckResult) => r.findings.filter((f) => f.severity === "erro
 
 describe("check: sidekick (sidekick spec §3)", () => {
   const AFTER = '  questions: { tier: "light" },';
-  const withSidekick = (block: string) => (d: string) => replaceIn(d, "harness.config.ts", "mods: { example: {} },", `mods: { example: {}, sidekick: ${block} },`);
+  const withSidekick = (block: string) => (d: string) => replaceIn(d, "harness.config.ts", "    example: {},\n", `    example: {},\n    sidekick: ${block},\n`);
   const rules = (r: CheckResult) =>
     r.findings.filter((f) => f.rule === "sidekick-tips" || f.message.startsWith("mods.sidekick")).map((f) => `${f.severity}:${f.rule}`);
 

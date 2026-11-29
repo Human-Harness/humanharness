@@ -5,7 +5,8 @@ import { type Block, blockToolName } from "./block";
 import { CORE_BLOCKS, INPUT_CORE_BLOCKS, MODE_CORE_BLOCKS, PHASE_CORE_BLOCKS, RESERVED_BLOCK_NAMES } from "./core-blocks";
 import { dataSchema } from "./data";
 import { CORE_SHEET_SECTIONS, MATERIAL_STAGE_KEYS, hasMaterial, materialSchema } from "./material";
-import { backendSchema, hatchProblems, linkedFoldersSchema } from "./hatches";
+import { type FeatureFields, featureFields, markParsed, oldKeyProblems, undeclaredToolsProblems } from "./feature-mods";
+import { hatchProblems, linkedFoldersSchema } from "./hatches";
 import { JOB_RESULT_TOOL, jobProblems, jobsSchema } from "./jobs";
 import { DEFAULT_MODE_WORDS, MODE_ID } from "./modes";
 import { parallelSchema } from "./parallel";
@@ -13,7 +14,6 @@ import { PHASE_ID, TIME_BOX_MAX } from "./phases";
 import { harnessPluginsSchema, harnessSlotsSchema } from "./plugin";
 import { REVIEW_TOOLS, validApproveGlob } from "./review";
 import { PROFILE_COLLECTION, profileFormSpec, profilesSchema } from "./profiles";
-import { secretsSchema } from "./secrets";
 import { SETTING_NAME, checkSettingFields, settingFieldSchema, settingsSchema } from "./settings";
 import { type HarnessSetupStep, setupFormSpec, setupStepsSchema } from "./setup";
 import { contextPanelSchema } from "./context-panel";
@@ -21,7 +21,7 @@ import { documentsSchema } from "./documents-config";
 import { SIDEKICK_PROCESS, sidekickSchema } from "./sidekick";
 import { STEP_OUTPUT_TOOL, aiStepOf, recipeProblems } from "./recipes";
 import { preProblems, preSchema, preTokensSchema, expectsSchema } from "./steps";
-import { CORE_SERVER_NAMES, hasTools, toolsSchema } from "./tools";
+import { CORE_SERVER_NAMES, hasTools } from "./tools";
 
 /**
  * A mod id in the manifest's `mods` keys: the same rule as mod-sdk's `MOD_ID` (a test checks they match). A copy because
@@ -239,10 +239,6 @@ const manifestFields = z.object({
   plugins: harnessPluginsSchema.optional(),
   /** The harness's own plugin slots (plugins spec §3.4). Absent: only the core's (D0). */
   slots: harnessSlotsSchema.optional(),
-  /** Keys the person pastes for the harness's tools (tools spec §9). Absent: none (D0). */
-  secrets: secretsSchema.optional(),
-  /** Typed code the AI, the UI and the runner call (tools spec §3). Absent: none (D0). */
-  tools: toolsSchema.optional(),
   /** Suggested caps on turns running at once (parallel spec §3). Absent: one task at a time, as before (D7). */
   parallel: parallelSchema.optional(),
   /** Background jobs, by id (parallel spec §3): no chat, no person in the loop. Absent: none, and nothing changes (D0). */
@@ -251,8 +247,6 @@ const manifestFields = z.object({
   inbox: z.boolean().optional(),
   /** Folders outside the person's folder, linked per scope (hatches spec §3). Absent: none (D0). */
   linkedFolders: linkedFoldersSchema.optional(),
-  /** The harness's own process for its UI (hatches spec §4). Absent: none (D0). */
-  backend: backendSchema.optional(),
   /** Each scope may carry its own engine config in `.harness/engine/<scope>/` (hatches spec §5). Absent: none (D0). */
   enginePresets: z.literal(true).optional(),
   /** One line under the name on the home screen. */
@@ -269,7 +263,12 @@ const manifestFields = z.object({
   author: z.string().min(1),
   repo: z.url().optional(),
   donate: z.url().optional(),
-}).superRefine((m, ctx) => {
+}).superRefine((manifest, ctx) => {
+  // Tools, secrets and backend: each one's config is checked here, and the checks below read them as fields.
+  const m = { ...manifest, ...featureFields(manifest.mods, (i) => ctx.addIssue(i)) };
+  if (!m.mods || !Object.hasOwn(m.mods, "tools")) {
+    for (const p of undeclaredToolsProblems(m)) ctx.addIssue({ code: "custom", path: p.path, message: p.message });
+  }
   for (const name of Object.keys(m.blocks)) {
     if (RESERVED_BLOCK_NAMES.includes(name)) ctx.addIssue({ code: "custom", path: ["blocks", name], message: `"${name}" is a core block name` });
   }
@@ -291,7 +290,7 @@ const manifestFields = z.object({
   }
   // Tool ids (tools spec §3, Decision 1): never an action, a job, a block tool or a core MCP server name.
   for (const id of Object.keys(m.tools ?? {})) {
-    const issue = (message: string) => ctx.addIssue({ code: "custom", path: ["tools", id], message });
+    const issue = (message: string) => ctx.addIssue({ code: "custom", path: ["mods", "tools", id], message });
     if (Object.hasOwn(m.actions, id)) issue(`Tool id "${id}" clashes with an action id`);
     if (m.jobs && Object.hasOwn(m.jobs, id)) issue(`Tool id "${id}" clashes with a job id`);
     if (tools.has(id)) issue(`Tool id "${id}" clashes with a block tool name`);
@@ -471,14 +470,15 @@ const manifestFields = z.object({
       return;
     }
     if (s.kind === "connect") {
-      if (!m.secrets) return issue(["secrets"], "A connect step asks for the harness's secrets: declare secrets");
+      if (!m.secrets) return issue(["secrets"], "A connect step asks for the harness's secrets: declare secrets in mods.secrets");
       const seen = new Set<string>();
       for (const id of s.secrets) {
         if (seen.has(id)) issue(["secrets"], `"${id}" is listed twice`);
         seen.add(id);
         if (!m.secrets.some((x) => x.id === id)) issue(["secrets"], `"${id}" is not declared in secrets`);
       }
-      if (s.test !== undefined && !Object.hasOwn(m.tools ?? {}, s.test)) issue(["test"], `"${s.test}" is not a tool of this harness`);
+      if (s.test !== undefined && !m.tools) issue(["test"], `a connect step's test runs a tool: declare it in mods.tools ("${s.test}" is not a tool of this harness)`);
+      else if (s.test !== undefined && !Object.hasOwn(m.tools ?? {}, s.test)) issue(["test"], `"${s.test}" is not a tool of this harness`);
       return;
     }
     if (s.writes !== undefined && !Object.hasOwn(m.data, s.writes)) issue(["writes"], `Collection "${s.writes}" is not declared in data`);
@@ -548,7 +548,10 @@ const manifestFields = z.object({
   for (const p of hatchProblems(m)) ctx.addIssue({ code: "custom", path: p.path, message: p.message });
 });
 
-/** Refuses the old top-level `sidekick`, `context` and `documents` keys by name: `z.object` would drop them and the config would silently be gone. */
+/**
+ * Refuses the old top-level keys by name (`sidekick`, `context`, `documents`, `tools`, `secrets`, `backend`): `z.object`
+ * would drop them and the config would silently be gone.
+ */
 const manifestSchema = z.preprocess((value, ctx) => {
   if (typeof value === "object" && value !== null) {
     if ((value as { sidekick?: unknown }).sidekick !== undefined) {
@@ -560,11 +563,12 @@ const manifestSchema = z.preprocess((value, ctx) => {
     if ((value as { documents?: unknown }).documents !== undefined) {
       ctx.addIssue({ code: "custom", path: ["documents"], message: "Documents' config is a mod's: move the top-level `documents` key to `mods.documents`" });
     }
+    for (const p of oldKeyProblems(value)) ctx.addIssue({ code: "custom", path: [p.key], message: p.message });
   }
   return value;
-}, manifestFields);
+}, manifestFields.transform((m): z.output<typeof manifestFields> & FeatureFields => markParsed({ ...m, ...featureFields(m.mods) })));
 
-export type Harness = z.output<typeof manifestFields>;
+export type Harness = z.output<typeof manifestFields> & FeatureFields;
 export type HarnessInput = z.input<typeof manifestFields>;
 export type Permissions = Harness["permissions"];
 export type HarnessReference = Harness["folder"]["references"][number];

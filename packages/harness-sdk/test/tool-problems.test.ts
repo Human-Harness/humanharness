@@ -12,8 +12,7 @@ const base = {
   author: "x",
   actions: { study: { label: "Study", prompt: "./prompts/study.md", cost: "light" as const } },
   data: { tasks: { scoped: false, key: "id", schema: z.object({ id: z.string() }), agent: "read" as const } },
-  secrets: [{ id: "github", label: "GitHub token" }],
-  tools: { "due-today": "./tools/due-today.ts" },
+  mods: { secrets: { keys: [{ id: "github", label: "GitHub token" }] }, tools: { "due-today": "./tools/due-today.ts" } },
 };
 
 const meta = (over: Partial<ToolMeta> = {}): ToolMeta => ({
@@ -63,7 +62,7 @@ describe("toolProblems (tools spec §3.3)", () => {
   });
   it("secrets name declared secrets", () => {
     expect(msgs({}, { secrets: ["jira"] })).toContain('due-today: uses.secrets: "jira" is not declared in secrets');
-    const none = toolProblems(manifest({}, { secrets: undefined }), { version: 1, tools: { "due-today": meta({ uses: { secrets: ["github"] } }) } });
+    const none = toolProblems(manifest({}, { mods: { tools: base.mods.tools } }), { version: 1, tools: { "due-today": meta({ uses: { secrets: ["github"] } }) } });
     expect(none.map((p) => p.message)).toEqual(['due-today: uses.secrets: "github" is not declared in secrets']);
   });
   it("hosts and exec use the plugin patterns (HOST_PATTERN, bare cmd, * last)", () => {
@@ -87,7 +86,7 @@ describe("toolProblems (tools spec §3.3)", () => {
     // An id of 20 characters or more is still just its id.
     const long = "list-every-task-due-today";
     const json: ToolsJson = { version: 1, tools: { [long]: meta({ description: ` ${long} `, file: `tools/${long}.js` }) } };
-    expect(toolProblems(manifest({}, { tools: { [long]: `./tools/${long}.ts` } }), json).map((p) => p.message)).toEqual([
+    expect(toolProblems(manifest({}, { mods: { ...base.mods, tools: { [long]: `./tools/${long}.ts` } } }), json).map((p) => p.message)).toEqual([
       `${long}: an agent: call tool needs a description of at least 20 characters that says what it does`,
     ]);
     // An agent: "none" tool never reaches the agent: a short description is fine.
@@ -101,7 +100,7 @@ describe("toolProblems (tools spec §3.3)", () => {
     expect(missing).toEqual([{ tool: "due-today", message: "due-today: not built (run humanharness build)" }]);
     const extra = toolProblems(manifest(), { version: 1, tools: { "due-today": meta(), old: meta({ file: "tools/old.js" }) } });
     expect(extra).toEqual([{ tool: "old", message: "old: not a tool of this harness (run humanharness build)" }]);
-    const none = toolProblems(manifest({}, { tools: undefined }), { version: 1, tools: { "due-today": meta() } });
+    const none = toolProblems(manifest({}, { mods: { secrets: base.mods.secrets } }), { version: 1, tools: { "due-today": meta() } });
     expect(none.map((p) => p.message)).toEqual(["due-today: not a tool of this harness (run humanharness build)"]);
   });
 });

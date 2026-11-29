@@ -62,12 +62,23 @@ export function replaceIn(dir: string, file: string, from: string, to: string): 
  */
 export function dropExampleTool(dir: string): void {
   const cfg = read(dir, "harness.config.ts");
-  const line = cfg.match(/\n {2}\/\/ Code the AI[^\n]*\n {2}tools: \{ "word-count": "\.\/tools\/word-count\.ts" \},/)?.[0];
-  if (line === undefined) throw new Error("harness.config.ts has no example tool");
-  replaceIn(dir, "harness.config.ts", line, "");
+  const block = cfg.match(/mods: \{\n {4}example: \{\},\n {4}\/\/ Code the AI[^\n]*\n {4}tools: \{ "word-count": "\.\/tools\/word-count\.ts" \},\n {2}\},/)?.[0];
+  if (block === undefined) throw new Error("harness.config.ts has no example tool");
+  replaceIn(dir, "harness.config.ts", block, "mods: { example: {} },");
   replaceIn(dir, "HARNESS.md", "| (example) counting words | Code | word-count | the agent doesn't spend a turn counting |\n", "");
   fs.rmSync(path.join(dir, "tools"), { recursive: true });
   replaceIn(dir, "tsconfig.json", '"include": ["harness.config.ts", "ui", "tools"]', '"include": ["harness.config.ts", "ui"]');
+}
+
+/**
+ * Declares `tools` (and the keys they use) in a harness made with `init`, in its `mods` block, in place of the template's
+ * example tool when that is still declared. `tools` and `keys` are manifest source text.
+ */
+export function declareTools(dir: string, tools: string, keys?: string): void {
+  const cfg = read(dir, "harness.config.ts");
+  const block = cfg.match(/mods: \{\n {4}example: \{\},\n[^\n]*\n {4}tools: [^\n]*\n {2}\},|mods: \{ example: \{\} \},/)?.[0];
+  if (block === undefined) throw new Error("harness.config.ts has no mods block to add tools to");
+  replaceIn(dir, "harness.config.ts", block, `mods: { example: {}, tools: ${tools}${keys === undefined ? "" : `, secrets: { keys: ${keys} }`} },`);
 }
 
 /**

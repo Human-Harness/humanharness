@@ -9,7 +9,7 @@ import { initHarness } from "../src/init";
 import { MANIFEST } from "../src/paths";
 import { type RunOptions, runTask } from "../src/run";
 import { runCoreMods, startRunMods } from "../src/run-mods";
-import { CORE, memoryStream, replaceIn, tempRoot } from "./helpers";
+import { dropExampleTool, CORE, memoryStream, replaceIn, tempRoot } from "./helpers";
 
 // Not about the build: the tools build once per distinct set of tool sources, not once per test (cached-tool-build.ts).
 vi.mock("../src/tool-build", async (real) => (await import("./cached-tool-build")).withCache(await real<typeof import("../src/tool-build")>()));
@@ -55,6 +55,8 @@ ctx.stores.open("probe", {});
 const harnessDir = path.join(root, "my-harness");
 beforeAll(async () => {
   await initHarness({ dir: harnessDir, core: CORE, install: false });
+  // Without the example tool: these runs pick their own core mods, and the template's would need the core `tools` mod.
+  dropExampleTool(harnessDir);
   replaceIn(harnessDir, "harness.config.ts", "mods: { example: {} },", 'mods: { example: {}, probe: { word: "kiwi" } },');
   writeMod(path.join(harnessDir, "mods", "probe"), "probe", PROBE);
 });

@@ -10,7 +10,7 @@ import { initHarness } from "../src/init";
 import { main } from "../src/main";
 import { TOOL_P12_NOTE } from "../src/tool-host-node";
 import { buildTools } from "../src/tool-build";
-import { CORE, dropExampleTool, memoryIo, memoryStream, read, replaceIn, tempRoot } from "./helpers";
+import { CORE, dropExampleTool, memoryIo, memoryStream, read, replaceIn, tempRoot, declareTools } from "./helpers";
 
 // Not about mods: the template's untouched sample mod passes without a real build (stub-mod-check.ts).
 vi.mock("../src/kit/check", async (real) => (await import("./stub-mod-check")).withStub(await real<typeof import("../src/kit/check")>()));
@@ -40,7 +40,7 @@ async function harness(tools?: Record<string, string>): Promise<string> {
   dropExampleTool(dir);
   if (tools) {
     const map = Object.fromEntries(Object.keys(tools).map((id) => [id, `./tools/${id}.ts`]));
-    replaceIn(dir, "harness.config.ts", "  actions: {\n", `  tools: ${JSON.stringify(map)},\n  actions: {\n`);
+    declareTools(dir, JSON.stringify(map));
     fs.mkdirSync(path.join(dir, "tools"), { recursive: true });
     for (const [id, code] of Object.entries(tools)) fs.writeFileSync(path.join(dir, "tools", `${id}.ts`), code);
   }

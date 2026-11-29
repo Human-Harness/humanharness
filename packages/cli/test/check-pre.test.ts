@@ -3,7 +3,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { checkHarness } from "../src/check";
 import { initHarness } from "../src/init";
-import { CORE, dropExampleTool, replaceIn, tempRoot } from "./helpers";
+import { CORE, dropExampleTool, replaceIn, tempRoot, declareTools } from "./helpers";
 
 // Not about mods: the template's untouched sample mod passes without a real build (stub-mod-check.ts).
 vi.mock("../src/kit/check", async (real) => (await import("./stub-mod-check")).withStub(await real<typeof import("../src/kit/check")>()));
@@ -32,9 +32,9 @@ export default defineTool({
 async function fixture(pre: string | null, returns?: string): Promise<string> {
   const dir = path.join(root, `h${++n}`);
   await initHarness({ dir, core: CORE, install: false });
-  // The template's own example tool out first: the manifest gets one `tools` key, this test's.
+  // The template's own example tool out first: the manifest declares this test's tools only.
   dropExampleTool(dir);
-  replaceIn(dir, "harness.config.ts", "  actions: {\n", '  tools: { "due-today": "./tools/due-today.ts", "warmup-cards": "./tools/warmup-cards.ts" },\n  actions: {\n');
+  declareTools(dir, '{ "due-today": "./tools/due-today.ts", "warmup-cards": "./tools/warmup-cards.ts" }');
   if (pre) replaceIn(dir, "harness.config.ts", '      tier: "standard",\n', `      tier: "standard",\n      pre: ${pre},\n`);
   fs.mkdirSync(path.join(dir, "tools"), { recursive: true });
   fs.writeFileSync(path.join(dir, "tools", "due-today.ts"), tool("Lists the cards due today, oldest first.", returns));

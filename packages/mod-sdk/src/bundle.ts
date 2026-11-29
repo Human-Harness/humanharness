@@ -3,6 +3,7 @@ import * as zod from "zod";
 import * as modSdk from "./index";
 
 export { type BundleOptions, type BundleResult, bundleMod, SHARED_IMPORTS } from "./build";
+export { BUILT_FILES, type HarnessModsBuild, type ModBuildProblem, buildHarnessMods, modBuildMessage, needsBuild } from "./build";
 
 /**
  * The app's own copies a mod's main part may import: what main hands to the shims a built main part imports

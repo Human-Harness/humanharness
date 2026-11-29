@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { type ModJson, modJsonSchema } from "@humanharness/mod-sdk";
+import { BUILT_FILES, needsBuild } from "@humanharness/mod-sdk/build";
 import type { ModOrigin } from "./config";
 
 export interface ResolvedMod {
@@ -13,7 +14,21 @@ export interface ResolvedMod {
   config: Record<string, unknown> | undefined;
   /** In the app's home folder (`app/mods/`): `main`/`ui` name source files the app bundles; turning on needs a review. */
   user?: true;
+  /** A harness's own mod with an entry that needs a build: the folder with its built files (`dist/mods/<id>/`). */
+  built?: string;
 }
+
+/**
+ * The file the app loads for a mod's `main` or `ui`: the harness build's for an entry that needs one, else the file in
+ * the mod's folder (a user-layer mod's is built at run time, `ModBuilds`). Undefined without that part.
+ */
+export function entryFile(mod: ResolvedMod, part: "main" | "ui"): { file: string; prebuilt: boolean } | undefined {
+  const entry = mod.json[part];
+  if (entry === undefined) return undefined;
+  if (mod.built !== undefined && needsBuild(entry)) return { file: path.join(mod.built, BUILT_FILES[part]), prebuilt: true };
+  return { file: path.join(mod.dir, entry), prebuilt: false };
+}
+
 export interface ResolveProblem {
   id: string;
   reason: string;
@@ -38,6 +53,8 @@ const why = (err: unknown) => (err instanceof Error ? err.message : String(err))
 export async function resolveMods(o: {
   declared: Record<string, Record<string, unknown>> | undefined;
   harnessModsDir: string;
+  /** Where the harness's mods are built. Default: `dist/mods/` beside `harnessModsDir`. */
+  harnessBuiltDir?: string;
   local: string[];
   /** Every folder in `app/mods/` with a `mod.json` (`userModFolders`). */
   user?: string[];
@@ -52,7 +69,9 @@ export async function resolveMods(o: {
     try {
       const json = await readModJson(dir);
       if (json.id !== id) throw new Error(`mod.json says "${json.id}"`);
-      mods.push({ json, dir, origin: "harness", shipped: core ? "core" : "harness", config });
+      const needs = !core && [json.main, json.ui].some((entry) => entry !== undefined && needsBuild(entry));
+      const built = needs ? { built: path.join(o.harnessBuiltDir ?? path.join(o.harnessModsDir, "..", "dist", "mods"), id) } : {};
+      mods.push({ json, dir, origin: "harness", shipped: core ? "core" : "harness", config, ...built });
     } catch (err) {
       problems.push({ id, reason: why(err) });
     }

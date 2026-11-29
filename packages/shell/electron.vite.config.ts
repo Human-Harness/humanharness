@@ -1,4 +1,5 @@
 import path from "node:path";
+import { buildHarnessMods, modBuildMessage } from "@humanharness/mod-sdk/build";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "electron-vite";
 import { type Plugin, searchForWorkspaceRoot } from "vite";
@@ -54,12 +55,26 @@ function copyCoreMods(): Plugin {
   };
 }
 
+/**
+ * Builds the harness's own mods into `<harness>/dist/mods/`, as `humanharness build` does: the demo and the end-to-end
+ * suite start from this build alone.
+ */
+function buildOwnMods(): Plugin {
+  return {
+    name: "hh-build-harness-mods",
+    async writeBundle() {
+      const r = await buildHarnessMods({ modsDir: path.join(harnessDir, "mods"), outDir: path.join(harnessDir, "dist", "mods"), skip: Object.keys(CORE_MOD_SWITCHES) });
+      if (r.problems.length > 0) throw new Error(modBuildMessage(r.problems));
+    },
+  };
+}
+
 export default defineConfig({
   main: {
     // __SHELL_RESOURCES__: the plugin and tool hosts' files and the Dock icon, wherever HH_OUT_DIR puts main.
     define: { __HARNESS_DIR__: JSON.stringify(harnessDir), __SHELL_RESOURCES__: JSON.stringify(path.join(__dirname, "resources")) },
     // The build fails on a bare __dirname/__filename: its ESM shim once landed inside a bundled comment.
-    plugins: [noBareDirname(), copyCoreMods()],
+    plugins: [noBareDirname(), copyCoreMods(), buildOwnMods()],
     build: {
       ...out("main"),
       externalizeDeps: { exclude: workspacePackages },

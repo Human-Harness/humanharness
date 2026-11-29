@@ -27,8 +27,8 @@ Validated by `modJsonSchema` (strict: unknown fields are refused).
 | `apiVersion` | Must be `1` (`MOD_API_VERSION`). Another version is refused. |
 | `requires` | Up to 10 mod ids; a mod can't require itself. A mod loads only after the ones it requires are on, and turning one off turns its dependants off. |
 | `history` | Default `false`: the mod's data folder is kept out of the work folder's history. |
-| `main` | Built entry, relative to the mod's folder, no `..`, not absolute. Optional: absent means a UI-only mod, with no main part. (0b2 adds bundling `main.ts`.) |
-| `ui` | Built ui entry, same path rules. Optional: absent means the mod places no blocks. |
+| `main` | Entry, relative to the mod's folder, no `..`, not absolute ([TypeScript is built](mod-build.md)). Optional: absent means a UI-only mod. |
+| `ui` | Ui entry, same rules. Optional: absent means the mod places no blocks. |
 
 ## `defineMod` and `MainCtx`
 
@@ -231,7 +231,7 @@ When a build or the new `main` fails, `ModBuilds.fail` writes `<file>.error` (th
 
 ## `hh-mod://`
 
-`MOD_SCHEME` (`mod-scheme.ts`), registered as privileged before "ready" (standard, secure, CORS-enabled; no CSP bypass). `serveModUi` answers only `hh-mod://<id>/ui.js`, with at most the query `?v=<version>` (the window's cache buster after `hh:modReloaded`), and only for a mod that is on, isn't a core mod (the core's ui ships with the window) and has a `ui`. A user-layer mod is served from `mod-build/<id>/ui.js`, another local mod from its folder's `ui` file. Everything else is 404; responses are `no-store`.
+`MOD_SCHEME` (`mod-scheme.ts`), registered as privileged before "ready" (standard, secure, CORS-enabled; no CSP bypass). `serveModUi` answers only `hh-mod://<id>/ui.js`, with at most the query `?v=<version>` (the window's cache buster after `hh:modReloaded`), and only for a mod that is on, isn't a core mod (the core's ui ships with the window) and has a `ui`. A user-layer mod is served from `mod-build/<id>/ui.js`, any other from its folder's `ui` file or [its harness build](mod-build.md). Everything else is 404; responses are `no-store`.
 
 ## `AGENTS.md` and `hh.d.ts`
 

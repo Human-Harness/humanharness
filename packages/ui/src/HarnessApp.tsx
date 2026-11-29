@@ -181,7 +181,7 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
   /** A harness that declares `parallel`: its open tasks (spec §9.1). Plain mode asks nothing (D0). */
   const tasksState = useTasks(client, Boolean(state?.parallel));
   /** Board mode: the chat remounts on each change of the task shown (`epoch`); only a message put back outlives it. */
-  const { epoch, toStart } = useFocusEpoch(tasksState);
+  const { epoch, toStart, modStart } = useFocusEpoch(tasksState, { client, on: Boolean(state?.parallel) && screen === "work" });
   /** The job results that wait for the person, for the rail's Inbox count. */
   const railJobs = useJobs(client, Boolean(state?.jobs) && Boolean(state?.parallel?.inbox));
   /** Main moved the focus to another task (a notification click): that task's chat shows, even over a page or Settings. */
@@ -580,6 +580,7 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
                   <div className="hh-shell-chat" hidden={view.kind !== "chat"}>
                     <ChatView
                       key={state.parallel ? `${chatKey}:${epoch}` : chatKey}
+                      modStart={modStart}
                       client={client}
                       state={state}
                       components={blocks}

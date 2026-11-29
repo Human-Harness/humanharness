@@ -345,7 +345,10 @@ export interface PhaseView {
 export interface TaskTurnNotice {
   task: string;
   /** `context`: an "Add now" turn (context-panel spec §4.1), with the path it asks the agent to read. */
-  kind: "phase" | "wrap-up" | "context";
+  /** `start`: a mod's new task (`ctx.tasks.start`), for which the window drew no line. */
+  kind: "phase" | "wrap-up" | "context" | "start";
+  /** `kind: "start"` only: the person's line, never the prompt. */
+  title?: string;
   phase?: string;
   by?: "agent" | "person" | "app";
   back?: true;

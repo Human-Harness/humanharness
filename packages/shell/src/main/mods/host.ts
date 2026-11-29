@@ -264,9 +264,20 @@ export class ModHost {
       return off;
     };
     const { coreOn, ...core } = this.core(r, add);
+    const services = this.d.services(r.mod.json.id) as MainCtx<unknown>;
+    const start = services.tasks?.start;
+    // A ctx kept past the mod going off starts no task.
+    const guarded: MainCtx<unknown>["tasks"] | undefined = start && {
+      ...services.tasks,
+      start: async (task) => {
+        if (!r.on) throw modOff(r.mod.json.id);
+        await start(task);
+      },
+    };
     return {
-      ...(this.d.services(r.mod.json.id) as MainCtx<unknown>),
+      ...services,
       ...core,
+      ...(guarded ? { tasks: guarded } : {}),
       push: this.pusher(r),
       id: r.mod.json.id,
       config,

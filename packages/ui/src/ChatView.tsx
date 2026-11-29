@@ -47,6 +47,7 @@ import { ModeBar, ModeList } from "./ModeList";
 import { actionModes, tierBelow } from "./modes";
 import { NotesPage } from "./NotesPage";
 import { usePacedAnswer } from "./pace";
+import type { ModStart } from "./parallel/mod-start";
 import { PhaseStepper } from "./PhaseStepper";
 import { actionPhases, phaseModesOf } from "./phases";
 import { PluginChips } from "./plugins/PluginChips";
@@ -151,6 +152,7 @@ export function ChatView({
   onWorking,
   slim,
   materialPanel,
+  modStart,
 }: {
   client: HarnessClient;
   state: AppState;
@@ -187,6 +189,8 @@ export function ChatView({
    * nothing is carried.
    */
   draftKeep?: { current: string | null };
+  /** Board mode, a task a mod started: how this view begins, loading nothing. */
+  modStart?: ModStart;
   /** Harnesses with scopes: the open scope (its chat is the one on screen). */
   openScope?: string | null;
   /** The rail's Notes (UI refresh spec §4.2): each new number opens the Notes drawer. */
@@ -420,7 +424,8 @@ export function ChatView({
   const modeLabel = (id: string) => (state.modes && Object.hasOwn(state.modes, id) ? state.modes[id].label : id);
 
   useEffect(() => {
-    client.loadChat().then(
+    if (modStart?.(tookTurn.current, dispatch)) setLoaded(true);
+    else client.loadChat().then(
       ({ entries, switchedFrom, live }) => {
         dispatch({ type: "loaded", entries });
         // Board mode: the task's turn already runs; its user line is in `entries`, its events so far come again.
@@ -798,7 +803,8 @@ export function ChatView({
    * box's, or one asked from the harness's own UI) or the wrap-up. Its line goes first, then its events.
    */
   tookTurn.current = (n: TaskTurnNotice) => {
-    if (n.task !== tasks.current?.id) return;
+    // A "start" is a new task: the one on screen is still the old one.
+    if (n.kind !== "start" && n.task !== tasks.current?.id) return;
     closeQuestions();
     busy.current = true;
     stick.current = true;
@@ -808,6 +814,11 @@ export function ChatView({
     lastMode.current = null;
     setPhaseFailed(false);
     const at = new Date().toISOString();
+    if (n.kind === "start") {
+      if (flow) showNewTask();
+      dispatch({ type: "user", text: n.title ?? "", at });
+      return;
+    }
     // "Add now" (context-panel spec §4.1): the person's line names the file, as the chat log keeps it.
     if (n.kind === "context") {
       dispatch({ type: "user", text: t("context.addLine", { path: n.path ?? "" }), at });

@@ -13,7 +13,8 @@ import type {
 } from "@humanharness/protocol";
 import type { InvokeChannel } from "@humanharness/protocol/channels";
 import type { PluginBackendHost } from "./plugin-host";
-import type { PluginsController, PreparedStart } from "./plugins";
+import type { PluginsController } from "./plugins";
+import type { PreparedStart } from "./prepared-start";
 import { ScopeRequired } from "./task-manager";
 
 /**

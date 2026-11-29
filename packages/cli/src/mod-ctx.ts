@@ -7,7 +7,8 @@ export function noopServices(engineError: string) {
   const store = new Map<string, unknown>();
   return {
     engine: { run: async () => ({ ok: false, text: "", error: engineError }) },
-    tasks: { running: async () => null },
+    tasks: { running: async () => null, start: async () => undefined },
+    fixtures: false,
     notes: { titles: async () => [] },
     storage: { get: async <T>(k: string) => store.get(k) as T | undefined, set: async (k: string, v: unknown) => void store.set(k, v) },
     stores: { open: (name: string) => ({ name, readAll: async () => [], write: async () => undefined }) },

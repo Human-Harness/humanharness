@@ -56,11 +56,12 @@ export async function startRunMods({ harness, folder, warn, running, coreMods = 
   const g = globalThis as { __hhMainModules?: Record<string, Record<string, unknown>> };
   g.__hhMainModules = { ...g.__hhMainModules, ...MAIN_SHARED_MODULES };
   const { mods, problems } = await resolveMods({ declared: harness.mods, harnessModsDir: path.join(harness.root, "mods"), local: [], core: coreMods });
+  const idle = () => noopServices("`humanharness run` runs no engine for a mod");
   const host = new ModHost({
     config: { load: async () => undefined, saveFailed: async () => undefined },
     services: (id) => ({
-      ...noopServices("`humanharness run` runs no engine for a mod"),
-      ...(running ? { tasks: { running } } : {}),
+      ...idle(),
+      ...(running ? { tasks: { ...idle().tasks, running } } : {}),
       dataDir: async () => {
         const dir = path.join(folder, ".harness", "mods", id);
         await fs.mkdir(dir, { recursive: true });

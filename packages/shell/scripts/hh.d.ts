@@ -307,7 +307,21 @@ declare module "@humanharness/mod-sdk/_internal/src/types" {
       };
       readonly tasks: {
           running(): Promise<TaskRef | null>;
+          /**
+           * Starts a free question for the person with this exact `prompt`, on `tier` (absent: as a question they type);
+           * `title` is what the chat shows for it. The open task closes first, with its note, and the new task's commits
+           * carry `Mod: <id>`. Resolves once the app has taken it, not when its turns end; rejects, starting nothing, when
+           * the mod is off, the app can't start a task now, or the prompt is over the question limit. Call it from something
+           * the person just did. Optional in the type, as every member added to a published ctx; the app always gives it.
+           */
+          start?(task: {
+              title: string;
+              prompt: string;
+              tier?: Tier;
+          }): Promise<void>;
       };
+      /** True when the app runs on sample data (its test modes): a mod then uses fixtures and calls no outside service. */
+      readonly fixtures?: boolean;
       readonly notes: {
           titles(scope?: string): Promise<string[]>;
       };

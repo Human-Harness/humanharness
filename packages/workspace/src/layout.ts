@@ -14,6 +14,9 @@ export const APP_SCOPE = "_app";
 /** A scope id: a slug of its title. */
 export const SCOPE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
+/** A mod's id, as a commit's `Mod:` trailer and tasks.json keep it: mod.json's shape (mod-sdk's own, kept equal by a test). */
+export const MOD_ID = /^[a-z][a-z0-9-]{0,39}$/;
+
 export const isScopeId = (v: unknown): v is string => typeof v === "string" && SCOPE_ID.test(v);
 /** A scope id or `_app`: the name of a scope's folder or file. */
 export const isScopeDir = (v: unknown): v is string => v === APP_SCOPE || isScopeId(v);

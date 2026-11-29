@@ -150,6 +150,54 @@ describe("one chat per open task (parallel spec §6, Decision 6)", () => {
   });
 });
 
+describe("a task a mod starts in a parallel harness (ctx.tasks.start)", () => {
+  const chatOfA = [{ id: "u1", role: "user" as const, text: "The old question", blocks: [], activities: [], at: AT }];
+  /** Task a on screen; then main's pushes as it takes a mod's start: lane m has no row until its task is saved. */
+  async function modStart(after: Parameters<FakeClient["emit"]>[0][] = []) {
+    const c = client(true, tasksOf("a", "a"));
+    c.chat = [...chatOfA];
+    const load = vi.spyOn(c, "loadChat");
+    await open(c);
+    await screen.findByText("The old question");
+    act(() => c.tasks.set(tasksOf(null, "a")));
+    // One act: main's events may come before the new chat has drawn.
+    act(() => {
+      c.emitTaskTurn({ task: "m", kind: "start", title: "Explain" });
+      for (const e of after) c.emit(e);
+    });
+    return { c, load };
+  }
+
+  it("its chat takes the screen: the title once and the answer, none of the old conversation, and nothing is loaded for it", async () => {
+    const { c, load } = await modStart([{ type: "text", delta: "In 1913, " }]);
+    act(() => c.tasks.set(tasksOf("m", "a", "m")));
+    act(() => c.emit({ type: "text", delta: "it began." }));
+    await screen.findByText(/In 1913, it began\./);
+    expect(screen.getAllByText("Explain")).toHaveLength(1);
+    expect(screen.queryByText("The old question")).toBeNull();
+    act(() => c.emit({ type: "done", ok: true }));
+    // The same focus again: the chat stays.
+    act(() => c.tasks.set(tasksOf("m", "a", "m")));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(load).toHaveBeenCalledTimes(1);
+    // Back to the old task: its chat is loaded.
+    act(() => c.tasks.set(tasksOf("a", "a", "m")));
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+    await screen.findByText("The old question");
+  });
+
+  it("a first turn that fails at once shows, and stays while main is at the start view", async () => {
+    const { c, load } = await modStart([{ type: "done", ok: false, error: { code: "agent-crashed", detail: "The app is closing" } }]);
+    await screen.findByRole("alert");
+    act(() => c.tasks.set(tasksOf(null, "a")));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByText("Explain")).toBeTruthy();
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(screen.queryByText("The old question")).toBeNull();
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("the task switcher (task view one column)", () => {
   it("an open task picked in the switcher asks main to focus that task, and the chat follows main", async () => {
     const c = client(true, tasksOf("a", "a", "b"));

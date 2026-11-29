@@ -7,7 +7,9 @@ Its config is `entry`, the script the app runs. See `docs/architecture/hatches.m
 
 ## For agents
 
-- `mod.json`: id `backend`, a `main` part only.
+- `mod.json`: id `backend`, a `main` and a `ui` part.
+- `src/ui.tsx` draws the card shown when the backend gave up (`src/ui/BackendCard.tsx`) in the core-only place
+  `app.screen`, only with `state.hatches.backend`. `useBackend` stays in `@humanharness/ui`, for the harness's views.
 - `src/main.ts` runs only with `ctx.app` and an `entry`. It answers `hh:backendCall`, `hh:backendState` and
   `hh:backendRestart`, and pushes `hh:backendEvent` and `hh:backendStateChange`. The process starts when the app is
   set up (`on.appReady`), stops when the base is left (`on.baseLeave`), starts again after a folder move, a new folder

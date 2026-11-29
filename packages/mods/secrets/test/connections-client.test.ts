@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { ConnectionsView } from "../src/client";
-import { FakeClient } from "./fake-client";
+import type { ConnectionsView } from "../../../ui/src/client";
+import { FakeClient } from "../../../ui/test/fake-client";
 
 describe("client.connections (tools spec §9)", () => {
   it("the fake keeps state without values: set, then the view says set", async () => {

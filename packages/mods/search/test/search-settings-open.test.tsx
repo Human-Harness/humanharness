@@ -8,6 +8,7 @@ import { HarnessApp } from "../../../ui/src";
 import type { ModelsView, SettingsView } from "../../../ui/src/client";
 import { settingRows } from "../src/local";
 import { FakeClient } from "../../../ui/test/fake-client";
+import { secretsRegistry } from "../../../ui/test/secrets-mod";
 
 afterEach(cleanup);
 
@@ -140,7 +141,9 @@ describe("which settings search offers (§6)", () => {
     const client = new FakeClient(ready);
     client.state.settings = HARNESS;
     client.state.connections = { count: 2 };
-    const rows = [...settingRows(t, client.state, "what"), ...settingRows(t, client.state, "connections"), ...settingRows(t, client.state, "captain")];
+    // The Connections tab is the `secrets` core mod's, so its row comes from a registry that holds it.
+    const withSecrets = secretsRegistry();
+    const rows = [...settingRows(t, client.state, "what"), ...settingRows(t, client.state, "connections", withSecrets), ...settingRows(t, client.state, "captain")];
     expect(rows.map((h) => h.id)).toEqual(["setting:harness:nickname", "setting:connections.connections"]);
     const shown = JSON.stringify(rows.map(({ title, context, hint }) => ({ title, context, hint })));
     expect(shown).not.toContain("Secretname");

@@ -12,11 +12,12 @@ import { renderIn } from "./render";
 import { usageRegistry } from "./usage-mod";
 import { ModBlocksProvider } from "../src/layout/registry";
 import { languageRegistry } from "./language-mod";
+import { secretsRegistry } from "./secrets-mod";
 
 afterEach(cleanup);
 
 // The core mods whose parts are Settings rows.
-const mods = languageRegistry(usageRegistry());
+const mods = secretsRegistry(languageRegistry(usageRegistry()));
 const withMods = (ui: ReactElement) => <ModBlocksProvider registry={mods}>{ui}</ModBlocksProvider>;
 
 // The core's sources and the core mods' (a core mod's Settings tab writes its own rows).

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { approxTokens } from "../../src/main/context-record";
-import type { StepResult } from "../../src/main/tools/pre-steps";
-import { preparedSection } from "../../src/main/tools/prepared-section";
+import { approxTokens } from "../../../shell/src/main/context-record";
+import type { StepResult } from "../src/pre-steps";
+import { preparedSection } from "../src/prepared-section";
 
 const HEAD = [
   "## Prepared data",

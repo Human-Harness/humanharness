@@ -1,7 +1,7 @@
 import type { ToolMeta } from "@humanharness/harness-sdk";
 import { describe, expect, it } from "vitest";
-import { type StepCallBase, type StepRegistry, type StepValues, runToolStep } from "../../src/main/tools/pre-steps";
-import type { ToolAnswer, ToolCall } from "../../src/main/tools/tool-registry";
+import { type StepCallBase, type StepRegistry, type StepValues, runToolStep } from "../src/pre-steps";
+import type { ToolAnswer, ToolCall } from "../src/tool-registry";
 
 const meta: ToolMeta = {
   description: "Posts one ticket",

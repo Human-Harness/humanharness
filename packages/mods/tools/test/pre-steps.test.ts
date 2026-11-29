@@ -1,7 +1,7 @@
 import type { PreStep, ToolMeta } from "@humanharness/harness-sdk";
 import { describe, expect, it } from "vitest";
-import { runPreSteps, type StepRegistry } from "../../src/main/tools/pre-steps";
-import type { ToolAnswer, ToolCall } from "../../src/main/tools/tool-registry";
+import { runPreSteps, type StepRegistry } from "../src/pre-steps";
+import type { ToolAnswer, ToolCall } from "../src/tool-registry";
 
 const meta = (properties: Record<string, unknown> = {}): ToolMeta => ({
   description: "A tool the runner calls in these tests",

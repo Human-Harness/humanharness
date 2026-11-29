@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { expectsMisses } from "../../src/main/tools/expects";
-import type { TraceEntry } from "../../src/main/tools/tool-trace";
+import { expectsMisses } from "../src/expects";
+import type { TraceEntry } from "../src/tool-trace";
 
 /** A traced agent call of task t1 in its close part, unless the fields say otherwise. */
 const entry = (e: Partial<TraceEntry>): TraceEntry => ({

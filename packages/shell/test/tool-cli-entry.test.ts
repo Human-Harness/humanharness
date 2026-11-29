@@ -34,7 +34,7 @@ describe("@humanharness/shell/tools: the CLI's entry into the registry (A1)", ()
       }
     };
     await walk(path.join(main, "tools/tool-cli.ts"));
-    for (const f of ["tool-cli.ts", "tool-registry.ts", "tool-broker.ts", "tool-trace.ts", "tool-files.ts", "pre-steps.ts", "prepared-section.ts", "tools-json.ts"]) expect(seen.has(path.join(main, "tools", f)), f).toBe(true);
+    for (const f of ["tool-cli.ts", "tool-registry.ts", "tool-broker.ts", "tool-trace.ts", "tool-files.ts", "pre-steps.ts", "prepared-section.ts", "tools-json.ts"]) expect(seen.has(path.join(__dirname, "../../mods/tools/src", f)), f).toBe(true);
   });
 
   it("the import scan sees each import form, and only whole-statement type imports as type-only", () => {

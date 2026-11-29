@@ -15,7 +15,7 @@ import { runFile } from "../plugin-exec";
 import { readFixtureFiles } from "../plugin-fixture-files";
 import * as pluginProtocol from "../plugin-protocol";
 import { type TestHooks, mockToolsDir } from "../test-hooks";
-import { plainLine } from "../tools/one-line";
+import { plainLine } from "../jobs/one-line";
 import { slotTaskOf } from "../tools/tools-host";
 import { expectsMissRecord, preRecord } from "../usage-log";
 

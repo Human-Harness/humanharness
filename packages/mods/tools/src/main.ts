@@ -1,3 +1,4 @@
+import { type ActionLike, hasExpects, hasPre } from "@humanharness/harness-sdk";
 import { defineMod } from "@humanharness/mod-sdk";
 import type { CoreMainCtx } from "@humanharness/mod-sdk/core";
 import { type ShellCode, bindShellCode } from "./shell-code";
@@ -44,6 +45,10 @@ export default defineMod({
       changed: () => ctx.push(TOOLS_CHANGE_CHANNEL as `hh:${string}`, host.info()),
       // The app's Attention inbox; without one (a plain app) it does nothing.
       attention: async () => app.attention as unknown as Awaited<ReturnType<NonNullable<ToolsHostDeps["attention"]>>>,
+      // The pre-steps' and expects' rows (tools spec §6).
+      usage: (record) => app.usage.append(record as unknown as Parameters<typeof app.usage.append>[0]),
+      engine: () => code.engine(),
+      scoped: () => code.scoped(),
       // Mock mode replaying recordings (`dev --mock`, tools spec §12); otherwise the real transport (D0).
       ...(code.mockDir ? { mock: { dir: code.mockDir } } : {}),
       log,
@@ -51,6 +56,10 @@ export default defineMod({
     registerToolsIpc((channel, fn) => ctx.handle(channel, fn as Parameters<typeof ctx.handle>[1]), host);
     app.taskServer(() => host.workspaceOptions());
     app.toolsInfo(() => host.info());
+    // Only for a harness that declares them: with neither, a task starts and moves as without tools.
+    const declared = harness as { actions?: Record<string, ActionLike> };
+    if (hasPre(declared)) app.prepareTask((info) => host.prepare(info) as ReturnType<Parameters<typeof app.prepareTask>[0]>);
+    if (hasExpects(declared)) app.phaseEnded((info) => host.phaseEnded(info));
     ctx.provide(toolsService(host));
     ctx.on.dispose?.(() => {
       host.stop();

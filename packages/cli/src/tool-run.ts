@@ -6,7 +6,7 @@ import { type LoadedHarness, dataCollections, hasTools, loadHarness } from "@hum
 import { hideSecrets } from "@humanharness/harness-sdk/plugin-fixtures";
 import { type BrokerDataOp, isPublicHost, runFile } from "@humanharness/shell/plugins";
 import { dataWriteQueue, toolDataRequests } from "@humanharness/shell/tasks";
-import type { TraceEntry } from "@humanharness/shell/tools";
+import type { TraceEntry } from "@humanharness/mod-tools/cli";
 import { APP_SCOPE, DataStore, MAIN_SCOPE, ScopeStore, isScopeDir } from "@humanharness/workspace";
 import { CliError, type Io, UsageError, parseCommand } from "./cli";
 import { MANIFEST } from "./paths";

@@ -5,12 +5,14 @@ import path from "node:path";
 import type { PreStep, ToolMeta } from "@humanharness/harness-sdk";
 import type { Event, ToolCallView } from "@humanharness/runtime";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { ToolDataCall } from "../../src/main/data-requests";
-import { PREPARE_FAILED } from "../../src/main/task-manager";
-import type { ToolChannel, ToolHostAnswer, ToolHostCall } from "../../src/main/tools/tool-host";
-import { ToolTrace } from "../../src/main/tools/tool-trace";
-import { type ToolsHarness, type ToolsHostDeps, createToolsHost } from "../../src/main/tools/tools-host";
-import type { UsageRecord } from "../../src/main/usage-log";
+// The sandbox runs on the shell's code, bound first.
+import "../../../shell/src/main/tools/shell-code";
+import type { ToolDataCall } from "../../../shell/src/main/data-requests";
+import { PREPARE_FAILED } from "../../../shell/src/main/task-manager";
+import type { ToolChannel, ToolHostAnswer, ToolHostCall } from "../src/tool-host";
+import { ToolTrace } from "../src/tool-trace";
+import { type ToolsHarness, type ToolsHostDeps, createToolsHost } from "../src/tools-host";
+import type { UsageRecord } from "../../../shell/src/main/usage-log";
 
 const TASK = randomUUID();
 const AGENT_TASK = randomUUID();

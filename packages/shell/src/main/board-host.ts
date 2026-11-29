@@ -422,7 +422,9 @@ export function createBoardHost(d: BoardHostDeps, initial: { engineId: string | 
       },
       // A phase separator or wrap-up line belongs in this task's chat: only the window that shows it draws one.
       taskTurn: (notice) => {
-        if (board.isFocused(id)) d.taskDeps.taskTurn?.(notice);
+        if (!board.isFocused(id)) return;
+        if (notice.kind === "start") board.startDrawn(id);
+        d.taskDeps.taskTurn?.(notice);
       },
     };
     const deps = Object.defineProperties({}, { ...Object.getOwnPropertyDescriptors(d.taskDeps), ...Object.getOwnPropertyDescriptors(overrides) }) as TaskDeps;

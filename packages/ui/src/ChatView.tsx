@@ -47,6 +47,7 @@ import { ModeBar, ModeList } from "./ModeList";
 import { actionModes, tierBelow } from "./modes";
 import { NotesPage } from "./NotesPage";
 import { usePacedAnswer } from "./pace";
+import type { ModStart } from "./parallel/mod-start";
 import { PhaseStepper } from "./PhaseStepper";
 import { actionPhases, phaseModesOf } from "./phases";
 import { PluginChips } from "./plugins/PluginChips";
@@ -151,6 +152,7 @@ export function ChatView({
   onWorking,
   slim,
   materialPanel,
+  modStart,
 }: {
   client: HarnessClient;
   state: AppState;
@@ -187,6 +189,8 @@ export function ChatView({
    * nothing is carried.
    */
   draftKeep?: { current: string | null };
+  /** Board mode, a task a mod started: how this view begins, loading nothing. */
+  modStart?: ModStart;
   /** Harnesses with scopes: the open scope (its chat is the one on screen). */
   openScope?: string | null;
   /** The rail's Notes (UI refresh spec §4.2): each new number opens the Notes drawer. */
@@ -420,7 +424,8 @@ export function ChatView({
   const modeLabel = (id: string) => (state.modes && Object.hasOwn(state.modes, id) ? state.modes[id].label : id);
 
   useEffect(() => {
-    client.loadChat().then(
+    if (modStart?.(tookTurn.current, dispatch)) setLoaded(true);
+    else client.loadChat().then(
       ({ entries, switchedFrom, live }) => {
         dispatch({ type: "loaded", entries });
         // Board mode: the task's turn already runs; its user line is in `entries`, its events so far come again.

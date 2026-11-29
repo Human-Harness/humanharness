@@ -124,11 +124,11 @@ describe("ctx.tasks.start", () => {
     expect(t.sent).toEqual([ok]);
   });
 
-  it("in a parallel harness's lane it sends no notice: the new task's chat loads the line", async () => {
+  it("a parallel harness's lane sends the notice too: its window shows another task's chat until then", async () => {
     const t = await setup({ extra: { successor: async () => {} } });
     await t.explain(EXPLAIN);
     await t.manager.idle();
-    expect(t.sent).toEqual([ok]);
+    expect(t.sent).toEqual([{ task: "t1", kind: "start", title: "Explain" }, ok]);
   });
 
   it("a turn that never starts ends the one the window shows, with a failed done", async () => {

@@ -1928,8 +1928,8 @@ export class TaskManager {
     } catch (err) {
       console.error("taskOpened threw", err);
     }
-    // A mod's task starts in main, so the window is told to draw it. A parallel harness's chat loads it instead.
-    if (task.mod && !this.d.successor) this.tellTurn({ task: id, kind: "start", title: display });
+    // A mod's task starts in main, so the window is told to draw it, before any of its turn's events.
+    if (task.mod) this.tellTurn({ task: id, kind: "start", title: display });
     let done: Done;
     try {
       this.recordStart = current.id;

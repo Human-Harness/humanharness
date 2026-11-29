@@ -14,6 +14,8 @@ export default defineHarness({
     ask: { label: "Ask", prompt: "./agent/tasks/ask.md", cost: "light" },
   },
   path: ["ask"],
-  backend: "./backend/index.ts",
+  mods: {
+    backend: { entry: "./backend/index.ts" },
+  },
   author: "Human Harness tests",
 });

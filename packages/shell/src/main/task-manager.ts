@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { PREPARE_FAILED } from "@humanharness/mod-sdk/core";
 import { promises as fs } from "node:fs";
 import type { ModelProfile } from "@humanharness/engines";
 import {
@@ -291,8 +292,7 @@ export interface PrepareAnswer {
   failed?: string;
 }
 
-/** What the window shows when `prepare` itself threw: never the thrown text, which may hold anything. */
-export const PREPARE_FAILED = "the pre-steps could not run";
+export { PREPARE_FAILED };
 
 /** What `phaseMoved` gets (sidekick spec §2a.2). */
 export interface PhaseMoved {

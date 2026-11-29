@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { type HarnessJob, hasJobs } from "@humanharness/harness-sdk";
+import { isJobSlot } from "@humanharness/mod-sdk/core";
 import { type Event, type HarnessRuntime, type HarnessWorkspace, type Session, type SessionSlot, type TurnScope, runtimeOnSlot } from "@humanharness/runtime";
 import type { AppConfig, JobSummary, JobsInfo } from "@humanharness/protocol";
 import { APP_SCOPE, ATTENTION_LIMITS, type AttentionStore, type HistoryTrailer, MAIN_SCOPE } from "@humanharness/workspace";
@@ -17,8 +18,7 @@ import { type RecipeRunDeps, runRecipe } from "./recipe-runner";
 
 type Usage = Extract<Event, { type: "usage" }>;
 
-/** A job run's slot key (`job:<run>`): a data or material request on it is the run's, never the open task's. */
-export const isJobSlot = (key: string): boolean => key.startsWith("job:");
+export { isJobSlot };
 
 /** A job result's item key: one per job and scope, the last run's (parallel part 3 Task 8). */
 export const JOB_RESULT_KEY = "result";
@@ -124,6 +124,7 @@ export interface JobsHostDeps {
    */
   tools?: {
     registry: RecipeRunDeps["registry"];
+    runToolStep: RecipeRunDeps["runToolStep"];
     withRunTrailer: RecipeRunDeps["withRunTrailer"];
     limits: RecipeRunDeps["limits"];
     lastCall: RecipeRunDeps["lastCall"];
@@ -229,6 +230,7 @@ export function createJobsHost(d: JobsHostDeps) {
       gate: d.gate,
       log: logFor(base),
       registry: tools?.registry ?? offRegistry,
+      runToolStep: tools?.runToolStep ?? (async () => ({ ok: false, error: "Tools are off" })),
       withRunTrailer: tools ? (trailer, fn) => tools.withRunTrailer(trailer, fn) : (_trailer, fn) => fn(),
       // Fails closed: a limits read that throws reaches neither the web nor commands.
       limits: (job) => {

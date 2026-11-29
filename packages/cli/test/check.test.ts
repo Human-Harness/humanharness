@@ -5,7 +5,7 @@ import { type CheckResult, checkHarness, findBrand, formatFindings } from "../sr
 import { initHarness } from "../src/init";
 import { main } from "../src/main";
 import { TOOL_P12_NOTE } from "../src/tool-host-node";
-import { CORE, memoryIo, replaceIn, tempRoot, withExampleCard } from "./helpers";
+import { CORE, memoryIo, replaceIn, tempRoot, withExampleCard, declareTools } from "./helpers";
 
 // Not about mods: the template's untouched sample mod passes without a real build (stub-mod-check.ts).
 vi.mock("../src/kit/check", async (real) => (await import("./stub-mod-check")).withStub(await real<typeof import("../src/kit/check")>()));
@@ -654,8 +654,8 @@ describe("check: settings", () => {
 });
 
 describe("check: document kinds (document-reader spec §4.2)", () => {
-  const MODS = "mods: { example: {} },";
-  const withKinds = (kinds: string) => (d: string) => replaceIn(d, "harness.config.ts", MODS, `mods: { example: {}, documents: { kinds: { ${kinds} } } },`);
+  const MODS = "    example: {},\n";
+  const withKinds = (kinds: string) => (d: string) => replaceIn(d, "harness.config.ts", MODS, `    example: {},\n    documents: { kinds: { ${kinds} } },\n`);
   const tokenRules = (r: CheckResult) => r.findings.filter((f) => f.rule === "documents-tokens");
 
   it("a few short kinds give no finding", async () => {
@@ -679,7 +679,7 @@ describe("check: document kinds (document-reader spec §4.2)", () => {
 describe("check: setup steps (setup-steps spec §6)", () => {
   const setupRules = (r: CheckResult) => r.findings.filter((f) => f.rule.startsWith("setup-")).map((f) => `${f.severity}:${f.rule}`);
   const withSetup = (context: string) => (d: string) => {
-    replaceIn(d, "harness.config.ts", "  mods: { example: {} },", '  mods: { example: {}, "setup-interview": {} },');
+    replaceIn(d, "harness.config.ts", "    example: {},\n", '    example: {},\n    "setup-interview": {},\n');
     replaceIn(
       d,
       "harness.config.ts",
@@ -696,7 +696,7 @@ describe("check: setup steps (setup-steps spec §6)", () => {
   };
   // A second action with its own recording: mock/ holds a recording, and the interview's action has none.
   const withOtherRecording = (d: string) => {
-    replaceIn(d, "harness.config.ts", "    example: {", '    meet: { label: "Meet", description: "Says hello.", prompt: "./agent/tasks/meet.md", cost: "light", tier: "standard" },\n    example: {');
+    replaceIn(d, "harness.config.ts", "    example: {\n      label", '    meet: { label: "Meet", description: "Says hello.", prompt: "./agent/tasks/meet.md", cost: "light", tier: "standard" },\n    example: {\n      label');
     replaceIn(d, "HARNESS.md", "| (questions) |", "| meet | standard | light | Says hello |\n| (questions) |");
     fs.writeFileSync(path.join(d, "agent", "tasks", "meet.md"), "# Task: meet\n\nSay hello in {{language}}.\n");
     fs.mkdirSync(path.join(d, "mock"));
@@ -756,7 +756,7 @@ export default defineTool({
 `;
   /** The template (permissions all off, no secrets) with one tool, `due-today`. */
   const withTool = (code: string) => (d: string) => {
-    replaceIn(d, "harness.config.ts", "  actions: {\n", '  tools: { "due-today": "./tools/due-today.ts" },\n  actions: {\n');
+    declareTools(d, '{ "due-today": "./tools/due-today.ts" }');
     fs.mkdirSync(path.join(d, "tools"), { recursive: true });
     fs.writeFileSync(path.join(d, "tools", "due-today.ts"), code);
   };

@@ -76,7 +76,7 @@ describe("an AI step's output in the manifest (tools spec §7.1)", () => {
     id: "t", name: "T", core: "^0.1.0", engines: ["claude"], folder: { suggested: "Documents/T" }, instructions: "./AGENTS.md",
     permissions: { edit: "folder" as const, exec: false, web: false }, blocks: {}, author: "x",
     actions: { "triage-ci": { label: "Triage CI", prompt: "./prompts/triage.md", cost: "light" as const } },
-    tools: { "pr-ci": "./tools/pr-ci.ts" },
+    mods: { tools: { "pr-ci": "./tools/pr-ci.ts" } },
     jobs: { sync: { label: "Sync", on: { manual: true }, steps: [{ tool: "pr-ci", as: "ci" }, { ai: brief, input: ["ci"], output }] } },
   });
   /** The issue messages of a refused manifest (zod's own message escapes the quotes our messages hold). */

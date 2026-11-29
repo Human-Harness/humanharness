@@ -6,7 +6,8 @@ import type { ModHost } from "./host";
  * The app channels a core mod answers (`ctx.handle`): the reader's five, the nine of reviews and the file timeline's
  * three, all the documents mod's.
  * Sidekick's 26 left for the mod's own channels in 1b, the context panel's seven in context-cleanup, search's two in
- * search-cleanup, language's five in language-channels, the folder move in folder-channels.
+ * search-cleanup, language's five in language-channels, the folder move in folder-channels, Connections' four in
+ * connections-channels, tools' two and the backend's three in tools-backend-channels.
  */
 export const MOD_APP_CHANNELS = [
   "hh:readDocument",
@@ -28,10 +29,12 @@ export const MOD_APP_CHANNELS = [
   "hh:fileRestore",
 ] as const satisfies readonly InvokeChannel[];
 
+type AppChannel = (typeof MOD_APP_CHANNELS)[number];
+
 const notReady = () => ({ ok: false, reason: "not-ready" });
 
 /** What each call answers while the mod that handles it is off: what the window already handles. */
-const OFF: Record<(typeof MOD_APP_CHANNELS)[number], (args: unknown[]) => unknown> = {
+const OFF: Record<AppChannel, (args: unknown[]) => unknown> = {
   "hh:readDocument": () => ({ ok: false, reason: "not-ready" }),
   "hh:readImage": () => null,
   // One answer per path, as the window expects.

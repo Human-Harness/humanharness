@@ -1032,9 +1032,10 @@ declare module "@humanharness/ui/_internal/src/layout/registry" {
    * Settings › General's first row (a row: it always draws), the folder row's actions after Reveal, under that row, and
    * a notice between Profiles and About; Home's offer between the one-step-missing callout and Start, and a notice after
    * Pick up. `general.folderBelow` keeps room under the row for what is there: take the part away (its disposer) while
-   * it has nothing to show.
+   * it has nothing to show. `app.screen` is inside the screen (`.hh-screen`), after it: hidden and inert while Settings
+   * is open (the backend's card).
    */
-  export type CorePlace = "general.first" | "general.folderAction" | "general.folderBelow" | "general.notice" | "home.offer" | "home.notice" | "setup.folderIntro" | "app.always";
+  export type CorePlace = "general.first" | "general.folderAction" | "general.folderBelow" | "general.notice" | "home.offer" | "home.notice" | "setup.folderIntro" | "app.screen" | "app.always";
   /** What a core-only place's part gets: the app's client and state, and the way to say the state changed. */
   export interface CorePlaceProps extends SettingsAppProps {
       onChange(state: AppState): void;
@@ -1056,6 +1057,8 @@ declare module "@humanharness/ui/_internal/src/layout/registry" {
        */
       blocks: Record<string, ComponentType<any>>;
       stateBlocks: string[];
+      /** For a kind that `reportsReady`: whether Next may be pressed. The same function for the step's whole life. */
+      onReady(ready: boolean): void;
   }
   /**
    * A core mod's setup step kind on the setup screen (mods step 5): the step's `Body` under its head, and its Next.
@@ -1067,6 +1070,13 @@ declare module "@humanharness/ui/_internal/src/layout/registry" {
           step: SetupStepView;
           tasks: TaskView | null;
       }): boolean;
+      /**
+       * Next also waits until the body says `onReady(true)`, and takes focus when that follows an `onReady(false)`: a body
+       * that is ready from its first word leaves the focus where it was.
+       */
+      reportsReady?: boolean;
+      /** The key of the text for a Next refused as incomplete (default: the core's own). */
+      incomplete?: string;
       next(o: {
           step: SetupStepView;
           client: HarnessClient;

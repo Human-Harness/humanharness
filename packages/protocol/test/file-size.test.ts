@@ -12,7 +12,7 @@ describe("the file size ratchet (file-size spec §3)", () => {
     const files = countedFiles();
     expect(files).toContain("packages/shell/src/main/index.ts");
     expect(files).toContain("packages/mods/home/test/HarnessApp.test.tsx");
-    expect(files).toContain("docs/architecture/tools.md");
+    expect(files).toContain("docs/architecture/mods.md");
     expect(files.some((f) => f.includes("/node_modules/") || f.endsWith(".d.ts") || f.includes("/fixtures/") || f.startsWith("docs/superpowers/"))).toBe(false);
   });
 

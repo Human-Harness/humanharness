@@ -8,6 +8,7 @@ import { fileCommitListeners } from "./file-commits";
 import { askFile, restoreFlow } from "./file-restore";
 import { invoke, subscribe } from "./ipc";
 import { searchClient } from "./search";
+import { toolsClient } from "./tools";
 
 /** Told of every mode switch, whoever called `chooseMode` (the window or the harness's own UI). */
 const modeSwitches = new Set<(s: ModeSwitch) => void>();
@@ -212,21 +213,7 @@ const client: HarnessClient = {
     open: (plugin, key) => invoke("hh:attentionOpen", plugin, key),
     onChange: (listener) => subscribe("hh:attention", listener),
   },
-  // Main registers these only when the harness declares secrets (D0). Only `set` sends a value; none comes back.
-  connections: {
-    get: () => invoke("hh:connectionsGet"),
-    set: (id, value) => invoke("hh:connectionsSet", id, value),
-    delete: (id) => invoke("hh:connectionsDelete", id),
-    test: (id) => invoke("hh:connectionsTest", id),
-    onChange: (listener) => subscribe("hh:connectionsChange", listener),
-  },
-  // Main registers these only when the harness declares tools (D0). The page names a tool and its arguments, never a
-  // caller, task or scope.
-  tools: {
-    call: (id, args) => invoke("hh:toolsCall", id, args),
-    trace: (id) => invoke("hh:toolsTrace", id),
-    onChange: (listener) => subscribe("hh:toolsChange", listener),
-  },
+  tools: toolsClient(invoke, subscribe),
   // Main's board-mode inbox channels; plain mode refuses every call and never sends hh:tasksChange (D0).
   tasks: {
     list: () => invoke("hh:tasksList"),

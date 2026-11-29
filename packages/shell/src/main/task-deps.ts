@@ -1,7 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { ModelProfile } from "@humanharness/engines";
-import { DEFAULT_LANGUAGE, type LoadedHarness, hasExpects, hasModes, hasPre, inputBlocks, resolveInHarness } from "@humanharness/harness-sdk";
+import { DEFAULT_LANGUAGE, type LoadedHarness, hasModes, inputBlocks, resolveInHarness } from "@humanharness/harness-sdk";
 import { type PickInput, modelPolicy } from "@humanharness/policies";
 import type { ConfiguredApp, ContextItem } from "@humanharness/protocol";
 import type { PushChannel } from "@humanharness/protocol/channels";
@@ -27,6 +27,7 @@ import type { Turns } from "./gated-turns";
 import type { JobsHost } from "./jobs/jobs-host";
 import { cleanModels, manifestTier, nearestTier } from "./models";
 import type { ModHost } from "./mods/host";
+import { toolsOffPrepare } from "./mods/tools-off";
 import { toTurnEnd } from "./mods/wiring";
 import type { PluginsController } from "./plugins";
 import type { LinkedInstructions, ScopeAccess } from "./scope-access";
@@ -35,7 +36,6 @@ import { afterBriefWith } from "./setup-steps";
 import type { SharedConfigStore } from "./shared-config";
 import type { PhaseMoved, TaskDeps, TaskManager, TurnEnd } from "./task-manager";
 import { TaskStore, emptyTasks } from "./task-store";
-import type { ToolsHost } from "./tools/tools-host";
 import type { TurnController, TurnDeps, memoise } from "./turn-controller";
 import { UsageLog, compactionRecord, policyMeta, profileMeta, subagentRecord, usageRecord } from "./usage-log";
 
@@ -113,7 +113,6 @@ export interface TaskDepsDeps {
   modHost(): ModHost | null;
   pluginsCtl(): PluginsController | null;
   settingsCtl(): SettingsController | null;
-  toolsHost(): ToolsHost | null;
   /** Board mode's host, or null. */
   host(): BoardHost | null;
   /** The open task(s): a TaskManager, or board mode's TaskBoard. */
@@ -337,15 +336,15 @@ export function createTaskDeps(d: TaskDepsDeps): TaskDeps {
       if (!mods) return undefined;
       return (e: PhaseMoved) => void mods.phaseMoved(e);
     },
-    // An action's pre-steps and a part's expects (tools spec §6, §6.1). Getters: undefined without tools (no toolsHost)
-    // or when no action declares them (D0).
+    // An action's pre-steps and a part's expects (tools spec §6, §6.1): a core mod's own (`ctx.app.prepareTask`,
+    // `phaseEnded`). Getters, since the mods load later and may restart.
     get prepare() {
-      const tools = d.toolsHost();
-      return tools && hasPre(d.harness()) ? tools.prepare : undefined;
+      const seam = d.modHost()?.preparer();
+      // With no mod running the tools, an action with pre-steps refuses to start (D0: no `pre` declared, nothing).
+      return seam ? (seam as unknown as NonNullable<TaskDeps["prepare"]>) : toolsOffPrepare(d.harness());
     },
     get phaseEnded() {
-      const tools = d.toolsHost();
-      return tools && hasExpects(d.harness()) ? tools.phaseEnded : undefined;
+      return (d.modHost()?.phaseEnder() ?? undefined) as TaskDeps["phaseEnded"];
     },
     // Getters, because the harness is loaded after this object is built. Undefined without modes (task-modes D0).
     get modes() {

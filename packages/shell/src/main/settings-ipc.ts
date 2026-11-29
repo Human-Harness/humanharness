@@ -31,15 +31,13 @@ export interface SettingsIpcDeps {
   interruptTasks(): Promise<void>;
   dropRuntime(): Promise<void>;
   saveConfigPatch(patch: AppConfig, before: AppConfig): Promise<void>;
-  events: Pick<CoreEvents, "folderChanged">;
+  events: Pick<CoreEvents, "folderChanged"> & Partial<Pick<CoreEvents, "appReady" | "baseRebase">>;
   dropDataStoresUnder(root: string): void;
   settleScopes(): Promise<void>;
   scopesChanged(): Promise<void>;
   rebasePlugins(): Promise<void>;
   validConfig(): Promise<ConfiguredApp | null>;
   jobsReady(): Promise<void>;
-  backendRebase(): Promise<void>;
-  backendReady(): Promise<void>;
   applyAppearance(appearance: AppConfig["appearance"]): void;
   applyTextSize(size: TextSize | undefined): void;
   jobsChanged(): void;
@@ -65,8 +63,6 @@ export function settingsIpc(d: SettingsIpcDeps) {
     rebasePlugins,
     validConfig,
     jobsReady,
-    backendRebase,
-    backendReady,
     applyAppearance,
     applyTextSize,
     jobsChanged,
@@ -118,9 +114,10 @@ export function settingsIpc(d: SettingsIpcDeps) {
       await recordSetup(d.setupCtl(), async () => (await validConfig()) !== null);
       // Set up for the first time in this process: the jobs' start runs (Decision 7). Without jobs, nothing.
       void jobsReady().catch((err: unknown) => console.error("Could not start the jobs", err));
-      // The backend starts now that the app is set up, or follows a new folder. Without one, nothing (D0).
+      // What a core mod runs in the base (the harness's backend) starts now that the app is set up, or follows a new folder.
       const folderChanged = patch.folder !== undefined && patch.folder !== before.folder;
-      void (folderChanged ? backendRebase() : backendReady()).catch((err: unknown) => console.error("Could not start the backend", err));
+      if (folderChanged) events.baseRebase?.();
+      else events.appReady?.();
       if (patch.appearance) applyAppearance(patch.appearance);
       if (patch.textSize) applyTextSize(patch.textSize);
       // Board mode: the person's caps reach the running gate at once (parallel spec §7), under the engine's hold.

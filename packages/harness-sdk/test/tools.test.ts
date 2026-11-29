@@ -25,25 +25,25 @@ describe("tools in the manifest (tools spec §3)", () => {
     expect(hasTools(h)).toBe(false);
   });
   it("an empty tools map declares no tools", () => {
-    expect(hasTools(defineHarness({ ...base, tools: {} }))).toBe(false);
+    expect(hasTools(defineHarness({ ...base, mods: { tools: {} } }))).toBe(false);
   });
   it("maps ids to relative .ts/.js files", () => {
-    const h = defineHarness({ ...base, tools: { "due-today": "./tools/due-today.ts", ci: "./tools/ci.mjs" } });
+    const h = defineHarness({ ...base, mods: { tools: { "due-today": "./tools/due-today.ts", ci: "./tools/ci.mjs" } } });
     expect(h.tools).toEqual({ "due-today": "./tools/due-today.ts", ci: "./tools/ci.mjs" });
     expect(hasTools(h)).toBe(true);
   });
   it("refuses a bad id", () => {
-    expect(() => defineHarness({ ...base, tools: { Due: "./tools/a.ts" } })).toThrow();
+    expect(() => defineHarness({ ...base, mods: { tools: { Due: "./tools/a.ts" } } })).toThrow();
   });
   it("refuses an absolute path and a file that is not .ts/.mts/.js/.mjs", () => {
-    expect(() => defineHarness({ ...base, tools: { a: "/abs/a.ts" } })).toThrow();
-    expect(() => defineHarness({ ...base, tools: { a: "./tools/a.json" } })).toThrow();
+    expect(() => defineHarness({ ...base, mods: { tools: { a: "/abs/a.ts" } } })).toThrow();
+    expect(() => defineHarness({ ...base, mods: { tools: { a: "./tools/a.json" } } })).toThrow();
   });
   it("loadHarness refuses a tool file outside the harness folder", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hh-tools-"));
     try {
       const file = path.join(dir, "harness.config.mjs");
-      fs.writeFileSync(file, `export default ${JSON.stringify({ ...base, tools: { a: "./../escape.ts" } })};`);
+      fs.writeFileSync(file, `export default ${JSON.stringify({ ...base, mods: { tools: { a: "./../escape.ts" } } })};`);
       await expect(loadHarness(file)).rejects.toThrow("Path escapes the harness folder: ./../escape.ts");
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
@@ -51,31 +51,31 @@ describe("tools in the manifest (tools spec §3)", () => {
   });
   it("refuses more than 50 tools", () => {
     const tools = Object.fromEntries(Array.from({ length: 51 }, (_, i) => [`t${i}`, `./tools/t${i}.ts`]));
-    expect(() => defineHarness({ ...base, tools })).toThrow(/at most 50 tools/);
+    expect(() => defineHarness({ ...base, mods: { tools } })).toThrow(/at most 50 tools/);
   });
   it("refuses an id that clashes with an action", () => {
-    expect(() => defineHarness({ ...base, tools: { study: "./tools/a.ts" } })).toThrow(/clashes with an action/);
+    expect(() => defineHarness({ ...base, mods: { tools: { study: "./tools/a.ts" } } })).toThrow(/clashes with an action/);
   });
   it("refuses an id that clashes with a job", () => {
     const jobs = { nightly: { label: "Nightly", prompt: "./prompts/n.md", on: { manual: true } } };
-    expect(() => defineHarness({ ...base, jobs, tools: { nightly: "./tools/a.ts" } })).toThrow(/clashes with a job/);
+    expect(() => defineHarness({ ...base, jobs, mods: { tools: { nightly: "./tools/a.ts" } } })).toThrow(/clashes with a job/);
   });
   it("refuses an id that clashes with a block tool name, the harness's or the core's", () => {
     const card = defineBlock({ description: "A card", visible: true, schema: manifestZ.object({ t: manifestZ.string() }), example: { t: "x" } });
-    expect(() => defineHarness({ ...base, blocks: { card }, tools: { show_card: "./tools/a.ts" } })).toThrow(/clashes with a block tool/);
-    expect(() => defineHarness({ ...base, tools: { job_result: "./tools/a.ts" } })).toThrow(/clashes with a block tool/);
+    expect(() => defineHarness({ ...base, blocks: { card }, mods: { tools: { show_card: "./tools/a.ts" } } })).toThrow(/clashes with a block tool/);
+    expect(() => defineHarness({ ...base, mods: { tools: { job_result: "./tools/a.ts" } } })).toThrow(/clashes with a block tool/);
   });
   it("refuses an id that is a core MCP server name", () => {
     for (const id of ["ui", "data", "translate", "review", "material", "tools"]) {
-      expect(() => defineHarness({ ...base, tools: { [id]: "./tools/a.ts" } })).toThrow(/core MCP server/);
+      expect(() => defineHarness({ ...base, mods: { tools: { [id]: "./tools/a.ts" } } })).toThrow(/core MCP server/);
     }
   });
   it("refuses the harness id tools with its own MCP servers when it declares tools: they would shadow the core tools server", () => {
-    expect(() => defineHarness({ ...base, id: "tools", mcp: ["./mcp.ts"], tools: { a: "./tools/a.ts" } })).toThrow(/"tools\\?" is a built-in MCP server name/);
+    expect(() => defineHarness({ ...base, id: "tools", mcp: ["./mcp.ts"], mods: { tools: { a: "./tools/a.ts" } } })).toThrow(/"tools\\?" is a built-in MCP server name/);
     // Without servers of its own nothing is named after the id; without tools there is no core tools server (D0).
-    expect(defineHarness({ ...base, id: "tools", tools: { a: "./tools/a.ts" } }).id).toBe("tools");
+    expect(defineHarness({ ...base, id: "tools", mods: { tools: { a: "./tools/a.ts" } } }).id).toBe("tools");
     expect(defineHarness({ ...base, id: "tools", mcp: ["./mcp.ts"] }).id).toBe("tools");
-    expect(defineHarness({ ...base, id: "tools", mcp: ["./mcp.ts"], tools: {} }).id).toBe("tools");
+    expect(defineHarness({ ...base, id: "tools", mcp: ["./mcp.ts"], mods: { tools: {} } }).id).toBe("tools");
   });
 });
 

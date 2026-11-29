@@ -248,6 +248,9 @@ importers:
       '@humanharness/mod-sdk':
         specifier: workspace:*
         version: link:../mod-sdk
+      '@humanharness/mod-tools':
+        specifier: workspace:*
+        version: link:../mods/tools
       '@humanharness/policies':
         specifier: workspace:*
         version: link:../policies
@@ -429,6 +432,49 @@ importers:
       zod:
         specifier: ^4.6.5
         version: 4.6.5
+
+  packages/mods/backend:
+    dependencies:
+      '@humanharness/harness-sdk':
+        specifier: workspace:*
+        version: link:../../harness-sdk
+      '@humanharness/mod-sdk':
+        specifier: workspace:*
+        version: link:../../mod-sdk
+      '@humanharness/ui':
+        specifier: workspace:*
+        version: link:../../ui
+      '@humanharness/workspace':
+        specifier: workspace:*
+        version: link:../../workspace
+      react-i18next:
+        specifier: ^17.0.16
+        version: 17.0.16(i18next@26.4.3(typescript@7.0.2))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@7.0.2)
+    devDependencies:
+      '@humanharness/blocks':
+        specifier: workspace:*
+        version: link:../../blocks
+      '@humanharness/protocol':
+        specifier: workspace:*
+        version: link:../../protocol
+      '@testing-library/react':
+        specifier: ^16.3.3
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@types/react':
+        specifier: ^19.3.0
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.0)
+      happy-dom:
+        specifier: ^20.14.6
+        version: 20.14.6
+      react:
+        specifier: ^19.3.0
+        version: 19.3.0
+      react-dom:
+        specifier: ^19.3.0
+        version: 19.3.0(react@19.3.0)
 
   packages/mods/context-panel:
     dependencies:
@@ -770,6 +816,43 @@ importers:
         specifier: ^19.3.0
         version: 19.3.0(react@19.3.0)
 
+  packages/mods/secrets:
+    dependencies:
+      '@humanharness/harness-sdk':
+        specifier: workspace:*
+        version: link:../../harness-sdk
+      '@humanharness/mod-sdk':
+        specifier: workspace:*
+        version: link:../../mod-sdk
+      '@humanharness/ui':
+        specifier: workspace:*
+        version: link:../../ui
+      react-i18next:
+        specifier: ^17.0.16
+        version: 17.0.16(i18next@26.4.3(typescript@7.0.2))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@7.0.2)
+    devDependencies:
+      '@humanharness/protocol':
+        specifier: workspace:*
+        version: link:../../protocol
+      '@testing-library/react':
+        specifier: ^16.3.3
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@types/react':
+        specifier: ^19.3.0
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.0)
+      happy-dom:
+        specifier: ^20.14.6
+        version: 20.14.6
+      react:
+        specifier: ^19.3.0
+        version: 19.3.0
+      react-dom:
+        specifier: ^19.3.0
+        version: 19.3.0(react@19.3.0)
+
   packages/mods/setup-interview:
     dependencies:
       '@humanharness/mod-sdk':
@@ -870,6 +953,28 @@ importers:
       react-dom:
         specifier: ^19.3.0
         version: 19.3.0(react@19.3.0)
+
+  packages/mods/tools:
+    dependencies:
+      '@humanharness/harness-sdk':
+        specifier: workspace:*
+        version: link:../../harness-sdk
+      '@humanharness/mod-sdk':
+        specifier: workspace:*
+        version: link:../../mod-sdk
+      '@humanharness/workspace':
+        specifier: workspace:*
+        version: link:../../workspace
+    devDependencies:
+      '@humanharness/protocol':
+        specifier: workspace:*
+        version: link:../../protocol
+      '@humanharness/runtime':
+        specifier: workspace:*
+        version: link:../../runtime
+      electron:
+        specifier: ^44.7.0
+        version: 44.7.0(supports-color@7.2.0)
 
   packages/mods/usage:
     dependencies:
@@ -998,6 +1103,9 @@ importers:
       '@humanharness/material':
         specifier: workspace:*
         version: link:../material
+      '@humanharness/mod-backend':
+        specifier: workspace:*
+        version: link:../mods/backend
       '@humanharness/mod-context-panel':
         specifier: workspace:*
         version: link:../mods/context-panel
@@ -1022,12 +1130,18 @@ importers:
       '@humanharness/mod-search':
         specifier: workspace:*
         version: link:../mods/search
+      '@humanharness/mod-secrets':
+        specifier: workspace:*
+        version: link:../mods/secrets
       '@humanharness/mod-setup-interview':
         specifier: workspace:*
         version: link:../mods/setup-interview
       '@humanharness/mod-sidekick':
         specifier: workspace:*
         version: link:../mods/sidekick
+      '@humanharness/mod-tools':
+        specifier: workspace:*
+        version: link:../mods/tools
       '@humanharness/mod-usage':
         specifier: workspace:*
         version: link:../mods/usage

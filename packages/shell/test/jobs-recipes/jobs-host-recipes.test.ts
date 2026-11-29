@@ -7,7 +7,8 @@ import { type Event, type HarnessWorkspace, type SessionSlot, type SlotOptions, 
 import type { HistoryTrailer } from "@humanharness/workspace";
 import { JobLog } from "../../src/main/jobs/job-log";
 import { type JobsHostDeps, createJobsHost, singleGate } from "../../src/main/jobs/jobs-host";
-import type { ToolAnswer, ToolCall } from "../../src/main/tools/tool-registry";
+import { runToolStep } from "../../../mods/tools/src/pre-steps";
+import type { ToolAnswer, ToolCall } from "../../../mods/tools/src/tool-registry";
 import type { UsageRecord } from "../../src/main/usage-log";
 
 afterEach(() => vi.restoreAllMocks());
@@ -97,6 +98,7 @@ function fakeTools(answers: Record<string, Answer> = {}) {
       meta: async () => null,
       note: async (x) => void notes.push(x),
     },
+    runToolStep,
     lastCall: async () => ({ tool: "notify", resultSummary: "a string" }),
     readAiBrief: async (p) => {
       briefs.push(p);

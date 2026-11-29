@@ -343,7 +343,7 @@ export class FakeClient implements HarnessClient {
   get backendCalls(): unknown[][] {
     return this.backend.call.mock.calls;
   }
-  /** The backend sends `event` (as hh:backendEvent would). */
+  /** The backend sends `event` (as the backend mod's event push would). */
   backendEmit(event: string, data: unknown): void {
     for (const l of this.backendListeners) l({ event, data });
   }
@@ -1630,7 +1630,7 @@ export class FakeClient implements HarnessClient {
     },
   };
 
-  /** client.connections (tools spec §9): the declared secrets and which are set; values are never kept. */
+  /** The secrets mod's calls (`connectionsApi`; tools spec §9): the declared secrets and which are set; values are never kept. */
   connectionsDeclared: { id: string; label: string; help?: string }[] = [];
   connectionsSet = new Set<string>();
   /** What connections was asked to do, in order, without values: ["set", id], ["delete", id], ["test", id]. */

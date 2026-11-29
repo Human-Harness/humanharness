@@ -10,7 +10,7 @@ import { runTask } from "../src/run";
 import { TOOL_P12_NOTE } from "../src/tool-host-node";
 import { recordedArgs } from "../src/run-tools";
 import type { ToolRunDeps } from "../src/tool-run";
-import { CORE, dropExampleTool, memoryStream, replaceIn, tempRoot } from "./helpers";
+import { CORE, dropExampleTool, memoryStream, replaceIn, tempRoot, declareTools } from "./helpers";
 
 // Not about mods: the template's untouched sample mod passes without a real build (stub-mod-check.ts).
 vi.mock("../src/kit/check", async (real) => (await import("./stub-mod-check")).withStub(await real<typeof import("../src/kit/check")>()));
@@ -199,15 +199,10 @@ describe("tools in a terminal run (tools spec §6, §12)", () => {
   it("a refused start's message is one plain line with the keys hidden", { timeout: 60_000 }, async () => {
     const dir = path.join(root, `loud-${++n}`);
     await initHarness({ dir, core: CORE, install: false });
-    // The template's example tool out first: the test's own `tools:` is then the manifest's only one (end follow-up M26).
+    // The template's example tool out first: the test then declares its own tools (end follow-up M26).
     dropExampleTool(dir);
     replaceIn(dir, "harness.config.ts", "web: false", "web: true");
-    replaceIn(
-      dir,
-      "harness.config.ts",
-      "  actions: {\n",
-      '  tools: { loud: "./tools/loud.ts", keyed: "./tools/keyed.ts" },\n  secrets: [{ id: "api", label: "API key", help: "Any text." }],\n  actions: {\n',
-    );
+    declareTools(dir, '{ loud: "./tools/loud.ts", keyed: "./tools/keyed.ts" }', '[{ id: "api", label: "API key", help: "Any text." }]');
     replaceIn(dir, "harness.config.ts", '      tier: "standard",\n', '      tier: "standard",\n      pre: [{ tool: "loud", required: true }],\n');
     fs.mkdirSync(path.join(dir, "tools"), { recursive: true });
     // loud declares no key, so the registry hides none: only the run's own hiding keeps the typed key out.
@@ -233,7 +228,7 @@ describe("tools in a terminal run (tools spec §6, §12)", () => {
     const dir = path.join(root, `broken-${++n}`);
     await initHarness({ dir, core: CORE, install: false });
     dropExampleTool(dir);
-    replaceIn(dir, "harness.config.ts", "  actions: {\n", '  tools: { broken: "./tools/broken.ts" },\n  actions: {\n');
+    declareTools(dir, '{ broken: "./tools/broken.ts" }');
     fs.mkdirSync(path.join(dir, "tools"), { recursive: true });
     fs.writeFileSync(path.join(dir, "tools", "broken.ts"), 'import { nothing } from "./missing";\nexport default nothing;\n');
     const out = memoryStream();

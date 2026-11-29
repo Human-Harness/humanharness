@@ -27,7 +27,6 @@ function setup(over: Partial<ExclusiveDeps> = {}) {
     quitting: () => false,
     profilesCtl: () => null,
     pluginsCtl: () => ({ stop: say("plugins stop") }),
-    backend: () => ({ stop: say("backend stop") }),
     host: () => null,
     tasks: () => ({ resumeFromNotes: say("resume from notes") }),
     moving: () => running,
@@ -56,7 +55,6 @@ function setup(over: Partial<ExclusiveDeps> = {}) {
     closeRuntime: say("close runtime"),
     pluginLog: () => {},
     rebasePlugins: say("rebase plugins"),
-    backendRebase: say("rebase backend"),
     appState: async () => {
       log.push("app state");
       return { name: "state" } as never;
@@ -80,7 +78,6 @@ const QUIESCE = [
   "flush file indexes",
   "close runtime",
   "plugins stop",
-  "backend stop",
   "resume from notes",
   "restores settled",
 ];
@@ -96,13 +93,45 @@ describe("folder.exclusive", () => {
       "turns free",
       "not moving",
       "rebase plugins",
-      "rebase backend",
       "folderChanged",
       "app state",
       "drop stores /old",
       "baseGone /old",
     ]);
     expect(t.running()).toBeNull();
+  });
+
+  it.each([false, true])("awaits the core mods' leaving before the work, and says the rebase after it (the work fails: %s)", async (fail) => {
+    const log: string[] = [];
+    const t = setup({
+      events: {
+        folderChanged: () => {},
+        baseGone: async () => {},
+        baseLeave: async () => {
+          await new Promise((r) => setTimeout(r, 5));
+          log.push("left");
+        },
+        baseRebase: () => void log.push("rebase"),
+      },
+    });
+    await t.exclusive(async () => {
+      log.push("work");
+      if (fail) throw new MoveFailed("mismatch");
+      return DONE;
+    });
+    expect(log).toEqual(["left", "work", "rebase"]);
+  });
+
+  it("says neither when it is refused before anything stopped", async () => {
+    const said = vi.fn();
+    const events = { folderChanged: () => {}, baseGone: async () => {}, baseLeave: async () => void said("leave"), baseRebase: () => void said("rebase") };
+    await setup({ events, folderBusy: () => true }).exclusive(async () => DONE);
+    await setup({ events }).exclusive(async () => DONE, {
+      precheck: async () => {
+        throw new MoveFailed("exists");
+      },
+    });
+    expect(said).not.toHaveBeenCalled();
   });
 
   it("is moving from its first step until the work ends, so a second call is refused untouched", async () => {
@@ -129,7 +158,7 @@ describe("folder.exclusive", () => {
       throw new MoveFailed("mismatch");
     });
     expect(result).toEqual({ ok: false, error: "mismatch", state: { name: "state" } });
-    expect(t.log.slice(t.log.indexOf("history free"))).toEqual(["history free", "turns free", "not moving", "rebase plugins", "rebase backend", "folderChanged", "app state"]);
+    expect(t.log.slice(t.log.indexOf("history free"))).toEqual(["history free", "turns free", "not moving", "rebase plugins", "folderChanged", "app state"]);
   });
 
   it.each([

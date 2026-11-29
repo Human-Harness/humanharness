@@ -5,9 +5,12 @@ import path from "node:path";
 import vm from "node:vm";
 import { type LoadedHarness, TOOL_ID, loadHarness } from "@humanharness/harness-sdk";
 import { hideSecrets } from "@humanharness/harness-sdk/plugin-fixtures";
-import type { BrokerAnswer, runFile } from "@humanharness/shell/plugins";
-import { ToolBroker, type ToolBrokerDeps, ToolRegistry, type ToolRegistryDeps, type ToolsState, type TraceEntry, readToolsJson, toolFiles } from "@humanharness/shell/tools";
+import { ToolBroker, type ToolBrokerDeps, ToolRegistry, type ToolRegistryDeps, type ToolsState, type TraceEntry, bindShellCode, readToolsJson, toolFiles } from "@humanharness/mod-tools/cli";
+import { type BrokerAnswer, type runFile, toolsShellCode } from "@humanharness/shell/plugins";
 import { MANIFEST } from "./paths";
+
+// The tools run on the shell's broker and a few more of its parts, handed over before any of their code runs.
+bindShellCode(toolsShellCode);
 
 /**
  * The terminal's way to run a harness's built tools (tools spec §11; slice 5 threat row A1): `tool test`, `tool run`

@@ -6,7 +6,7 @@ import { type Collection, type DataKey, type LoadedHarness, hasTools, loadHarnes
 import { fixtureTransport } from "@humanharness/harness-sdk/plugin-fixtures";
 import type { ToolFixture } from "@humanharness/harness-sdk/tool-fixtures";
 import type { BrokerDataOp, runFile } from "@humanharness/shell/plugins";
-import { type TraceEntry, readToolFixtures } from "@humanharness/shell/tools";
+import { type TraceEntry, readToolFixtures } from "@humanharness/mod-tools/cli";
 import { CliError, UsageError } from "./cli";
 import { MANIFEST } from "./paths";
 import { fixtureSecrets } from "./plugin-test";

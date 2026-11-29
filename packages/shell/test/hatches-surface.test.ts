@@ -131,30 +131,26 @@ describe("hatches IPC surface (hatches D0)", () => {
   it("hatchesState carries enginePresets: true only with enginePresets (D0)", () => {
     expect(hatchesState(defineHarness(base))).toBeUndefined();
     expect(hatchesState(defineHarness({ ...base, enginePresets: true }))).toEqual({ enginePresets: true });
-    expect(hatchesState(defineHarness({ ...base, backend: "b.ts" }))).not.toHaveProperty("enginePresets");
+    expect(hatchesState(defineHarness({ ...base, mods: { backend: { entry: "b.ts" } } }))).not.toHaveProperty("enginePresets");
     expect(hatchesState(defineHarness({ ...base, enginePresets: true, linkedFolders: { repos: { label: "Repos", mode: "read" } } }))).toEqual({
       linkedFolders: { repos: { label: "Repos", mode: "read", history: "auto", many: false } },
       enginePresets: true,
     });
   });
 
-  it("backend channels are registered only under hasBackend (D0)", async () => {
-    // index.ts and app-ipc.ts, which registers the channels.
-    const ipcSrc = await read("app-ipc.ts");
-    const index = (await read("index.ts")) + ipcSrc;
-    expect(count(index, /registerBackendIpc\(/)).toBe(1);
-    const block = group(index, index.indexOf("if (hasBackend(d.harness))"), /\{/);
-    expect(block).toContain("registerBackendIpc(d.handle, { supervisor: d.backend });");
-    // The supervisor is made only by buildBackend (backend-ipc.ts) through backendFor, which answers null without a
-    // backend; nothing else spawns one.
-    expect(count(index, /\bbuildBackend\(/)).toBe(1);
-    expect(count(block, /\bbuildBackend\(/)).toBe(1);
-    // Set there, through the start-up blocks' setter (index.ts's lifecycle), and nowhere else.
-    expect(count(ipcSrc, /\bbackend = /)).toBe(1);
-    expect(count(index, /\bbackend = /)).toBe(2);
-    expect(index).toContain("set backend(v) {\n    backend = v;");
-    expect(index).toMatch(/\bd\.backend = buildBackend\(d\.harness, \{/);
-    const ipc = await read(path.join("backend", "backend-ipc.ts"));
+  it("the backend's names are registered only by the backend mod, and only under hasBackend (D0)", async () => {
+    // The core builds no supervisor and registers nothing.
+    const index = (await read("index.ts")) + (await read("app-ipc.ts")) + (await read("app-lifecycle.ts"));
+    for (const re of [/registerBackendIpc\(/, /\bbuildBackend\(/, /\bbackend = /]) expect(count(index, re), re.source).toBe(0);
+    // The mod: nothing without a declared backend, and the supervisor is made only by buildBackend (backend-ipc.ts)
+    // through backendFor, which answers null without a backend; nothing else spawns one.
+    const mod = await fs.readFile(path.resolve(__dirname, "../../mods/backend/src/main.ts"), "utf8");
+    expect(count(mod, /registerBackendIpc\(/)).toBe(1);
+    expect(count(mod, /\bbuildBackend\(/)).toBe(1);
+    expect(mod.indexOf('!== "string") return;')).toBeGreaterThan(0);
+    expect(mod.indexOf('!== "string") return;')).toBeLessThan(mod.indexOf("buildBackend(app"));
+    // The backend mod's source.
+    const ipc = await read(path.join("..", "..", "..", "mods", "backend", "src", "backend-ipc.ts"));
     const build = group(ipc, ipc.indexOf("export function buildBackend("), /\{/);
     expect(count(ipc, /\bbackendFor\(/)).toBe(2); // the definition and buildBackend's call
     expect(build).toMatch(/return backendFor\(harness, \{/);
@@ -162,17 +158,16 @@ describe("hatches IPC surface (hatches D0)", () => {
     expect(count(ipc, /BackendProcess\.start\(/)).toBe(1);
     expect(count(build, /BackendProcess\.start\(/)).toBe(1);
     for (const f of (await fs.readdir(main, { recursive: true })).filter((f) => f.endsWith(".ts"))) {
-      if (f.startsWith("backend")) continue;
       const text = await read(f);
-      expect(text, f).not.toMatch(/new BackendSupervisor|hh:backend|BackendProcess\.start/);
+      expect(text, f).not.toMatch(/new BackendSupervisor|BackendProcess\.start/);
     }
   });
 
   it("hatchesState carries backend: true only with a backend (D0)", () => {
-    expect(hatchesState(defineHarness({ ...base, backend: "b.ts" }))).toEqual({ backend: true });
+    expect(hatchesState(defineHarness({ ...base, mods: { backend: { entry: "b.ts" } } }))).toEqual({ backend: true });
     const linked = hatchesState(defineHarness({ ...base, linkedFolders: { repos: { label: "Repos", mode: "write" } } }));
     expect(linked).not.toHaveProperty("backend");
-    expect(hatchesState(defineHarness({ ...base, backend: "b.ts", linkedFolders: { repos: { label: "Repos", mode: "read" } } }))).toEqual({
+    expect(hatchesState(defineHarness({ ...base, mods: { backend: { entry: "b.ts" } }, linkedFolders: { repos: { label: "Repos", mode: "read" } } }))).toEqual({
       linkedFolders: { repos: { label: "Repos", mode: "read", history: "auto", many: false } },
       backend: true,
     });

@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { type ClaudeScript, claudeTextLines, fakeClaudeCommand, writeScript } from "@humanharness/fake-agent";
 import { initHarness } from "../src/init";
 import { runTask } from "../src/run";
-import { CORE, dropExampleTool, memoryStream, replaceIn, tempRoot } from "./helpers";
+import { CORE, dropExampleTool, memoryStream, replaceIn, tempRoot, declareTools } from "./helpers";
 
 // Not about the build: the tools build once per distinct set of tool sources, not once per test (cached-tool-build.ts).
 vi.mock("../src/tool-build", async (real) => (await import("./cached-tool-build")).withCache(await real<typeof import("../src/tool-build")>()));
@@ -49,9 +49,9 @@ export default defineTool({
 async function fixture(withPre: boolean): Promise<string> {
   const dir = path.join(root, `h${++n}`);
   await initHarness({ dir, core: CORE, install: false });
-  // The template's own example tool out first: the manifest gets one `tools` key, this test's.
+  // The template's own example tool out first: the manifest declares this test's tools only.
   dropExampleTool(dir);
-  replaceIn(dir, "harness.config.ts", "  actions: {\n", '  tools: { "due-today": "./tools/due-today.ts" },\n  actions: {\n');
+  declareTools(dir, '{ "due-today": "./tools/due-today.ts" }');
   if (withPre) replaceIn(dir, "harness.config.ts", '      tier: "standard",\n', '      tier: "standard",\n      pre: [{ tool: "due-today", as: "today" }],\n');
   fs.mkdirSync(path.join(dir, "tools"), { recursive: true });
   fs.writeFileSync(path.join(dir, "tools", "due-today.ts"), tool);

@@ -35,10 +35,12 @@ export default defineHarness({
     capped: { label: "Capped", on: { manual: true }, scope: "none", steps: triageSteps(true), maxAi: 1, onLimit: "write-a" },
     broken: { label: "Broken", on: { manual: true }, scope: "none", steps: [{ tool: "boom" }] },
   },
-  tools: {
-    "check-items": "./tools/check-items.ts",
-    "apply-triage": "./tools/apply-triage.ts",
-    boom: "./tools/boom.ts",
+  mods: {
+    tools: {
+      "check-items": "./tools/check-items.ts",
+      "apply-triage": "./tools/apply-triage.ts",
+      boom: "./tools/boom.ts",
+    },
   },
   author: "Human Harness tests",
 });

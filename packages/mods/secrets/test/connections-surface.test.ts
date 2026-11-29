@@ -1,0 +1,67 @@
+import { promises as fs } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+const main = path.resolve(__dirname, "../../../shell/src/main");
+const read = (f: string) => fs.readFile(path.join(main, f), "utf8");
+
+/** The text from `start` to the end of the first balanced group `opener` finds (as hatches-surface.test.ts). */
+function group(text: string, start: number, opener = /[({]/): string {
+  if (start < 0) throw new Error("not found");
+  const open = text.slice(start).search(opener) + start;
+  const close = text[open] === "(" ? ")" : "}";
+  let depth = 0;
+  for (let i = open; i < text.length; i++) {
+    if (text[i] === text[open]) depth++;
+    else if (text[i] === close && --depth === 0) return text.slice(start, i + 1);
+  }
+  throw new Error("unbalanced");
+}
+
+const count = (text: string, re: RegExp) => [...text.matchAll(new RegExp(re.source, "g"))].length;
+
+describe("connections surface (tools spec §9, D0)", () => {
+  it("D0: the core registers no connections channel and builds no controller", async () => {
+    // index.ts and app-lifecycle.ts, which holds its start-up blocks. The mod does both, and only with a key (main.test.ts).
+    const index = (await Promise.all(["index.ts", "app-lifecycle.ts"].map(read))).join("\n");
+    for (const re of [/registerConnectionsIpc\(/, /\bconnections\(\)/, /new ConnectionsController\(/, /secretsSet|allSet\(/, /["'`]hh:connect/]) {
+      expect(count(index, re), re.source).toBe(0);
+    }
+    const mod = await fs.readFile(path.resolve(__dirname, "../src/main.ts"), "utf8");
+    expect(count(mod, /setupStep\("connect",/)).toBe(1);
+    expect(count(mod, /new ConnectionsController\(/)).toBe(1);
+    // The window hears of a change on one channel, named only in the controller's deps.
+    expect(count(mod, /ctx\.push\(/)).toBe(1);
+    expect(mod).toContain("changed: (view) => ctx.push(CONNECTIONS_CHANGED, view),");
+    // No main file registers or names a connections channel (in a string; a comment may mention one).
+    for (const f of (await fs.readdir(main, { recursive: true })).filter((f) => f.endsWith(".ts"))) {
+      expect(await read(f), f).not.toMatch(/["'`]hh:connect/);
+    }
+  });
+
+  it("D0: the SecretStore is built only for plugins or secrets", async () => {
+    // index.ts and app-lifecycle.ts, which holds its start-up blocks.
+    const index = (await Promise.all(["index.ts", "app-lifecycle.ts"].map(read))).join("\n");
+    expect(count(index, /new SecretStore\(/)).toBe(1);
+    const store = group(index, index.indexOf("function secretStore(): SecretStore | null"), /\{/);
+    expect(store).toMatch(
+      /^function secretStore\(\): SecretStore \| null \{\s*if \(!pluginsAccepted\(harness\) && \(hooks\.pluginDirs\?\.length \?\? 0\) === 0 && !hasSecrets\(harness\)\) return null;/,
+    );
+    expect(count(store, /new SecretStore\(/)).toBe(1);
+    // Reached only through secretStore(): the plugins' controller and the mods' `ctx.app.secrets` (handed over unbuilt).
+    expect(count(index, /\bsecretStore\(\)/)).toBe(2); // the definition and the plugins' call
+    expect(index).toContain("store: secretStore, testsFile:");
+    // No other main file builds one.
+    for (const f of (await fs.readdir(main, { recursive: true })).filter((f) => f.endsWith(".ts") && f !== "index.ts" && f !== "app-lifecycle.ts")) {
+      expect(await read(f), f).not.toMatch(/new SecretStore\(/);
+    }
+  });
+
+  it("appState carries connections only when the harness declares secrets (D0)", async () => {
+    // index.ts and app-state.ts, which holds appState.
+    const index = (await Promise.all(["index.ts", "app-state.ts"].map(read))).join("\n");
+    const state = group(index, index.indexOf("async function appState(): Promise<AppState>"), /\{/);
+    expect(state).toContain("...(hasSecrets(harness) ? { connections: { count: harness.secrets!.length } } : {}),");
+    expect(count(index, /\bconnections: \{ count:/)).toBe(1);
+  });
+});

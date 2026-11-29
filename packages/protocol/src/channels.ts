@@ -5,11 +5,10 @@
 import type { DataRecord } from "@humanharness/harness-sdk";
 import type { Event } from "@humanharness/engines";
 import type { DataQueryResult, DataRequest } from "@humanharness/workspace";
-import type { BackendClient, ConnectionsClient, EngineConfigClient, HarnessClient, JobsClient, MaterialClient, TasksClient, ToolsClient } from "./client";
+import type { EngineConfigClient, HarnessClient, JobsClient, MaterialClient, TasksClient } from "./client";
 import type {
   ApproveOptions,
   AttentionView,
-  ConnectionsView,
   DataChangeView,
   DataOptions,
   FileRestoreAnswer,
@@ -36,7 +35,6 @@ import type {
   TaskView,
   TasksState,
   TextSize,
-  ToolsInfo,
 } from "./views";
 
 type H = HarnessClient;
@@ -160,12 +158,6 @@ export interface Invoke {
   "hh:attentionDismiss": Attention["dismiss"];
   "hh:attentionRead": Attention["read"];
   "hh:attentionOpen": Attention["open"];
-  "hh:connectionsGet": ConnectionsClient["get"];
-  "hh:connectionsSet": ConnectionsClient["set"];
-  "hh:connectionsDelete": ConnectionsClient["delete"];
-  "hh:connectionsTest": ConnectionsClient["test"];
-  "hh:toolsCall": ToolsClient["call"];
-  "hh:toolsTrace": ToolsClient["trace"];
   "hh:tasksList": TasksClient["list"];
   "hh:tasksFocus": TasksClient["focus"];
   "hh:tasksCancelQueued": TasksClient["cancelQueued"];
@@ -196,9 +188,6 @@ export interface Invoke {
   "hh:materialRemove": MaterialClient["remove"];
   "hh:materialOpen": MaterialClient["open"];
   "hh:materialCite": MaterialClient["cite"];
-  "hh:backendCall": BackendClient["call"];
-  "hh:backendState": BackendClient["state"];
-  "hh:backendRestart": () => void;
   "hh:engineConfig": EngineConfigClient["get"];
   "hh:engineApprove": EngineConfigClient["approve"];
   "hh:engineRevoke": EngineConfigClient["revoke"];
@@ -228,18 +217,12 @@ export interface Push {
   "hh:pluginSurface": PluginSurfaceView;
   "hh:pluginData": PluginDataChange;
   "hh:attention": AttentionView;
-  "hh:connectionsChange": ConnectionsView;
-  "hh:toolsChange": ToolsInfo;
   "hh:tasksChange": TasksState;
   "hh:jobsChange": JobSummary[];
   "hh:setupSteps": SetupStepsState;
   "hh:profiles": ProfilesState;
   "hh:materialStatus": MaterialView;
   "hh:textSize": TextSize;
-  /** `{ event, data }`; the preload checks it. */
-  "hh:backendEvent": unknown;
-  /** A `BackendState`; the preload checks it. */
-  "hh:backendStateChange": unknown;
   "hh:engineConfigChanged": string | null;
 }
 

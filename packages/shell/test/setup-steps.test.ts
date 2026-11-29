@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { type HarnessSetupStep, type SetupFormStep, defineHarness, setupFormSpec, z } from "@humanharness/harness-sdk";
 import type { SettingsResult, SetupStepsState } from "@humanharness/protocol";
 import { APP_SCOPE, DataStore, runDataRequest } from "@humanharness/workspace";
+import { connectStepKind } from "../../mods/secrets/src/connect-step";
 import { SetupSteps, recordSetup, setupStepViews } from "../src/main/setup-steps";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "hh-steps-"));
@@ -42,7 +43,7 @@ function setup(
     ranBefore?: boolean | (() => Promise<boolean>);
     settingFails?: boolean;
     writeFails?: boolean;
-    /** The connections controller's `allSet`; absent: no such dep. */
+    /** The connections controller's `allSet`, as the secrets mod's connect kind asks it; absent: nothing is set. */
     secretsSet?: (ids: readonly string[]) => Promise<boolean>;
   } = {},
 ) {
@@ -72,12 +73,15 @@ function setup(
     settingValues: async () => values,
     openAction: async () => open,
     // A mod serves the interview kind; here a stand-in for it: done once its record is written.
-    kind: (k) => (k === "interview" ? { complete: async (_step, s) => ((await s.written()) ? { ok: true } : { ok: false, reason: "incomplete" }), view: () => ({}) } : undefined),
+    // The connect kind is the secrets mod's own.
+    kind: (k) => {
+      if (k === "connect") return connectStepKind([], opts.secretsSet ?? (async () => false));
+      return k === "interview" ? { complete: async (_step, s) => ((await s.written()) ? { ok: true } : { ok: false, reason: "incomplete" }), view: () => ({}) } : undefined;
+    },
     ranBefore: async () => (typeof opts.ranBefore === "function" ? opts.ranBefore() : (opts.ranBefore ?? false)),
     quitting: () => quitting,
     changed: (s) => void pushed.push(s),
     now: () => new Date(NOW),
-    ...(opts.secretsSet ? { secretsSet: opts.secretsSet } : {}),
   });
   const file = () => (folder ? JSON.parse(fs.readFileSync(path.join(folder, ".harness", "setup.json"), "utf8")) : null);
   return { ctl, store, folder, pushed, settingSets, file, setOpen: (a?: string) => (open = a), quit: () => (quitting = true) };
@@ -301,7 +305,7 @@ describe("SetupSteps: a connect step (tools spec §9)", () => {
       { id: "jira", label: "Jira API token", help: "Paste it." },
       { id: "slack", label: "Slack token" },
     ];
-    expect(setupStepViews({ setup: [connect], actions: {}, data: {}, secrets })).toEqual([
+    expect(setupStepViews({ setup: [connect], actions: {}, data: {} }, () => connectStepKind(secrets, async () => false))).toEqual([
       { id: "jira", kind: "connect", label: "Connect Jira", required: false, secrets: [{ id: "jira", label: "Jira API token", help: "Paste it." }, { id: "github", label: "GitHub token" }] },
     ]);
   });

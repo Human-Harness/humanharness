@@ -28,7 +28,7 @@ describe("the template's example tool (tools spec §11)", () => {
       files: { "notes/a.md": "one two  three\nfour" },
       expect: { result: { path: "notes/a.md", words: 4 } },
     });
-    expect(read(dir, "harness.config.ts")).toContain('tools: { "word-count": "./tools/word-count.ts" }');
+    expect(read(dir, "harness.config.ts")).toContain('    tools: { "word-count": "./tools/word-count.ts" },\n');
     expect(read(dir, "HARNESS.md")).toContain("|---|---|---|---|\n| (example) counting words | Code | word-count | the agent doesn't spend a turn counting |\n");
   });
 

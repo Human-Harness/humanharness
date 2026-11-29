@@ -186,6 +186,190 @@ export interface CoreFolderTools {
  */
 export type CoreExclusiveResult<R> = { ok: true; from: string; done: R; state: unknown } | { ok: false; error: string; state?: unknown };
 
+/** What a call that names a key the harness doesn't declare is refused with. */
+export const NO_SUCH_KEY = "This harness declares no such key";
+
+export type CoreSecretAnswer = { ok: true } | { ok: false; message: string };
+
+/**
+ * The harness's own keys (tools spec §9), in the app's one encrypted store: only the ids its manifest declares, and
+ * with none declared no store is built. A value goes to a mod's main process, never to the window or a log.
+ */
+export interface CoreSecrets {
+  /** The key is stored. Rejects for an undeclared id. */
+  has(id: string): Promise<boolean>;
+  set(id: string, value: string): Promise<CoreSecretAnswer>;
+  delete(id: string): Promise<CoreSecretAnswer>;
+  /** The stored values of `ids` (one that isn't stored is left out). Rejects when any is undeclared. */
+  values(ids: readonly string[]): Promise<Record<string, string>>;
+  /**
+   * Where Test connection's outcomes are kept, never a value: `connections.json` in the app's own folder for this
+   * harness, beside the key store. Throws when the app has no such folder.
+   */
+  testsFile(): string;
+}
+
+/** A separate MCP server task and job sessions get, as the runtime takes it (`RuntimeOptions.tools`). */
+export interface CoreTaskServer {
+  /** The server's catalogue file. */
+  catalogue: string;
+  /** One request of the server's; `slot` names the asking session. */
+  request(request: unknown, slot: { key: string }): Promise<unknown>;
+  /** The server's built entry. */
+  entry?: string;
+}
+
+/** A tool call as the chat shows it (the runtime's `ToolCallView`, typed loosely here). */
+export type CoreToolCallView = object;
+
+/** What `prepareTask` answers: what a new task's first message carries ahead of its first turn. */
+export interface CorePreparedTask {
+  /** The first message's part ("" for none). */
+  text: string;
+  /** Its start items in the task's context record. */
+  items: CoreContextItem[];
+  /** The calls made, as the chat shows them on the first turn. */
+  views: CoreToolCallView[];
+  /** The task does not start; the window shows this, so it must be safe to show. */
+  failed?: string;
+}
+
+/** What the app shows when `prepareTask` threw: never the thrown text, which may hold anything. */
+export const PREPARE_FAILED = "the pre-steps could not run";
+
+/** A job run's slot key (`job:<run>`): what is asked on it is the run's, never the open task's. */
+export const isJobSlot = (key: string): boolean => key.startsWith("job:");
+
+/** What a call says when a key it needs isn't stored (tools spec §9, §10). */
+export const missingSecretMessage = (label: string): string => `${label} is not set — Settings › Connections`;
+
+/** What pre-steps and earlier recipe steps answered, by step name: what a `when` and a step's args read. */
+export type StepValues = Map<string, { ok: true; value: unknown } | { ok: false; tool: string }>;
+
+/**
+ * What a job run's slot may reach (its `permissions` narrowed from the harness's, jobs J2): a tool it calls never
+ * fetches with `web: false` or runs a command with `exec: false`, whatever the job runs. A task's or the UI's call has
+ * none (the harness's permissions, which `uses` already sits inside).
+ */
+export interface JobLimits {
+  job: string;
+  web: boolean;
+  exec: boolean;
+}
+
+/** The loaded harness, for a mod that runs its code: the manifest's keys as the loader fills them, typed loosely. */
+export interface CoreLoadedHarness {
+  readonly id: string;
+  /** The harness's folder. */
+  readonly root: string;
+  readonly permissions: unknown;
+  readonly actions: Readonly<Record<string, unknown>>;
+  readonly jobs?: Readonly<Record<string, unknown>>;
+  readonly tools?: Readonly<Record<string, string>>;
+  readonly secrets?: readonly unknown[];
+  readonly backend?: unknown;
+}
+
+/** The task a slot runs now, with its history trailer. */
+export interface CoreSlotTask {
+  id: string;
+  scope: string;
+  trailer?: unknown;
+}
+
+/**
+ * What a mod that runs the harness's own code needs of the app, beside `secrets`, `toolData`, `toolCall`, `attention`,
+ * `usage` and `mainEntry`. Typed loosely (the mod casts), so `mod-sdk` takes no dependency on the shell.
+ */
+export interface CoreHarnessCode {
+  readonly harness: CoreLoadedHarness;
+  /** The set-up app's base folder; null without one. */
+  base(): Promise<string | null>;
+  /** The reference folders the agent reads now. */
+  references(): Promise<{ id: string; path: string }[]>;
+  /** The harness has scopes. */
+  scoped(): boolean;
+  /** The open scope; null without one, and always without scopes. */
+  openScope(): Promise<string | null>;
+  /** The task slot `slot` runs now (in board mode, the lane's; otherwise the open task); null without one. */
+  slotTask(slot: string): Promise<CoreSlotTask | null>;
+  /** The job run whose slot is `slot`; null without one. */
+  jobRun(slot: string): { id: string; job?: string; scope: string; trailer?: unknown } | null;
+  /** The set-up engine's id as the config says it ("" without one), for a usage row. */
+  engine(): Promise<string>;
+  /** Mock mode replaying recordings: their folder; null when the real transport applies. */
+  readonly mockDir: string | null;
+  /** Where the shell's own files for a sandbox window are. */
+  readonly shellResources: string;
+  /** A development build: a sandbox window may open its dev tools. */
+  readonly devTools: boolean;
+  /**
+   * What a sandbox window is built with: Electron's `BrowserWindow`, `session` and `ipcMain`. Handed over, since a mod
+   * declares Electron for its types only (as a production dependency it would be packed into the app).
+   */
+  readonly electron: unknown;
+  /**
+   * Settles once the app's own window is open (at once, later on). A hidden window opened before it would be the app's
+   * first one: what a mod's main opens by itself waits for this.
+   */
+  windowOpen(): Promise<void>;
+  /** Commands: found on the login shell's PATH, run by the app's own `runFile`, with PATH, HOME and LANG. */
+  readonly exec: {
+    resolve(command: string): Promise<string | null>;
+    /** The shell's `runFile`. */
+    run: unknown;
+    env(): Promise<{ PATH: string; HOME: string; LANG: string }>;
+  };
+  readonly fetch: typeof fetch;
+  /** A public address: never this computer or its network. */
+  isPublicHost(hostname: string): Promise<boolean>;
+  /**
+   * The shell's own code the mod's runs on, until it moves too: the broker and its checks, the sandbox protocol's and
+   * fixtures' helpers, the token estimate, one-line text and the tools' usage rows.
+   */
+  readonly shell: Readonly<Record<"Broker" | "brokerChecks" | "pluginProtocol" | "readFixtureFiles" | "approxTokens" | "plainLine" | "preRecord" | "expectsMissRecord", unknown>>;
+}
+
+/** The app's Attention inbox, for an item a mod raises about itself. */
+export interface CoreAttention {
+  /** `shown`: visible after the call; `notify`: new or newly unread. Neither without an inbox (a plain app). */
+  raise(
+    origin: { kind: "plugin" | "task" | "job" | "tool"; id: string },
+    item: { key: string; severity: "info" | "warn" | "action"; title: string; body?: string },
+  ): Promise<{ shown: boolean; notify: boolean }>;
+  /** The condition is over: the item goes. */
+  resolve(origin: { kind: "plugin" | "task" | "job" | "tool"; id: string }, key: string): Promise<void>;
+}
+
+/** A tool call's data context: its scope (null: none), the tool, and the calling task's history trailer. */
+export interface CoreToolDataCall {
+  scope: string | null;
+  tool: string;
+  /** Absent: `withTrailer`'s, else none (the commit names the tool alone). */
+  trailer?: unknown;
+}
+
+/** What a backend's `init` is built from, in the base the app is in now. */
+export interface CoreBackendBase {
+  base: string;
+  language: string;
+  /** With profiles, the active profile's id. */
+  profile?: string;
+  /** The base's scope entries (`@humanharness/workspace`'s `ScopeEntry`; the mod casts them); [] without scopes. */
+  scopes: unknown[];
+  /** Scope `id`'s entries as a turn would use their links now; absent without linked folders. */
+  links?: (id: string) => Promise<unknown[]>;
+}
+
+/** What the mod that runs the harness's backend needs of the app, beside `harnessCode`, `userData` and `folder`. */
+export interface CoreBackend {
+  readonly coreVersion: string;
+  /** How the backend's file is run (`@humanharness/blocks`'s `Launcher`): the app's own binary as Node. */
+  readonly launcher: { command: string; args: string[]; env: Record<string, string> };
+  /** Read once the pending scope writes have ended; null before setup. */
+  base(): Promise<CoreBackendBase | null>;
+}
+
 /** The app's own services a core mod needs (Sidekick's main, moved out of the core). */
 export interface CoreApp {
   readonly harness: {
@@ -324,7 +508,7 @@ export interface CoreApp {
   /** The app's private data folder, outside every base. */
   readonly userData: string;
   /** A built entry beside the app's main one. */
-  mainEntry(name: "translate-server"): string;
+  mainEntry(name: "translate-server" | "tools-server"): string;
   readonly usage: {
     /** Adds `line` to the current base's usage log; with no base (not set up, no active profile) nothing is written. */
     append(line: { at: string; engine: string; phase: string; ok: boolean; readonly [key: string]: unknown }): Promise<void>;
@@ -349,6 +533,39 @@ export interface CoreApp {
      */
     restoreFile(sender: CoreSender, file: unknown, commit: unknown, service: CoreFileRestore): Promise<unknown>;
   };
+  /**
+   * Gives task and job sessions (no other) a separate MCP server, while the mod is on. Asked each time a runtime is
+   * built; undefined adds none. One mod's at a time: another's registration throws.
+   */
+  taskServer(provider: () => Promise<CoreTaskServer | undefined>): Disposer;
+  /**
+   * Runs before a new task's session opens, with no time limit and no strikes. A throw, or `failed`, refuses the start
+   * with that message (a throw's is `PREPARE_FAILED`). One mod's at a time.
+   */
+  prepareTask(fn: (info: { action: string; scope: string; task: string; phase?: string }) => Promise<CorePreparedTask>): Disposer;
+  /**
+   * A task left a part (a move, or its close). It may run after the task ended; no strikes, and a throw is only logged.
+   * One mod's at a time.
+   */
+  phaseEnded(fn: (info: { task: string; action: string; scope: string; phase: string }) => Promise<void>): Disposer;
+  /** A call made during task `taskId`: in its chat, and saved on its reply when a turn is on. */
+  toolCall(taskId: string, view: CoreToolCallView): void;
+  /** Runs `fn` with `trailer` as the history trailer of the `toolData` calls it makes. */
+  withTrailer<T>(trailer: unknown, fn: () => Promise<T>): Promise<T>;
+  /** A data request as a tool makes it: the tool's checks, turns-blocked refusals and `Tool:` history commits. */
+  toolData(request: unknown, call: CoreToolDataCall): Promise<unknown>;
+  /**
+   * What the window's state says of the harness's tools now (`AppState.tools`), in place of what the app derives from the
+   * manifest, while the mod is on. Asked each time the state is read; one mod's at a time.
+   */
+  toolsInfo(provider: () => { ids: string[]; off?: string }): Disposer;
+  readonly attention: CoreAttention;
+  /** The rest of what a mod that runs the harness's own code needs. */
+  harnessCode(): CoreHarnessCode;
+  /** The harness backend's needs (`ctx.app.backend`). */
+  readonly backend: CoreBackend;
+  /** The harness's own keys. Core mods only: another mod has no `ctx.app`, so no key store. */
+  readonly secrets: CoreSecrets;
   /** What the documents mod needs of the app: the folder, its history, the tasks' review rounds. */
   readonly documents: {
     /** The harness lets the agent edit the folder: only then does a document have a review. */
@@ -457,6 +674,23 @@ export type CoreMainCtx<C = undefined> = MainCtx<C> & {
     windowClosed(fn: (senderId: number) => void | Promise<void>): Disposer;
     /** The base folder was moved, changed or switched with the profile: what was checked against it no longer holds. */
     folderChanged(fn: () => void | Promise<void>): Disposer;
+    /**
+     * The next four are what a process of the mod's own follows (it runs in the base). None has a time limit or counts a
+     * strike, and what one throws is only said to have thrown.
+     *
+     * `appReady`: the app may be set up now, so start if not started yet. Said after the app's start, after a saved
+     * setting that keeps the folder, and at once to a mod loaded after the start. It may come more than once.
+     */
+    appReady(fn: () => void | Promise<void>): Disposer;
+    /** The base is about to be left (a folder move, a profile switch): stop what works in it. Awaited before it goes on. */
+    baseLeave(fn: () => void | Promise<void>): Disposer;
+    /**
+     * Start again in whichever base is the app's now: after a folder move (moved or not), a profile switch or a new
+     * folder in Settings. Check `app.folder.quitting()`: it is said while the app closes too.
+     */
+    baseRebase(fn: () => void | Promise<void>): Disposer;
+    /** The scopes or their links changed. */
+    scopesChanged(fn: () => void | Promise<void>): Disposer;
     /** The mod goes (turned off, or the app quits): release what no other moment does. Run at once, never awaited. */
     dispose?(fn: () => void): Disposer;
   };

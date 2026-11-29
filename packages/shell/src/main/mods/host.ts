@@ -5,6 +5,7 @@ import type { CoreAfterBriefInfo, CoreAgentInfo, CoreApp, CoreMainCtx, CoreSende
 import type { ModRow } from "@humanharness/protocol";
 import type { PushChannel } from "@humanharness/protocol/channels";
 import { isLines, modOff, modReloaded, readAgentTools } from "./agent-answers";
+import { CodeSeams } from "./code-seams";
 import { type ModsSettings, isModOn } from "./config";
 import { coreModOn } from "./core-mods";
 import { guarded } from "./guard";
@@ -17,7 +18,7 @@ export const BEFORE_SEND_MS = 6_000;
 export const HOOK_MS = 5_000;
 export const STRIKES = 3;
 
-type HookName = "beforeSend" | "turnStart" | "turnEnd" | "taskOpen" | "taskClose" | "betweenTasks" | "phaseMoved" | "daily" | "close" | "instructions" | "agentTools" | "refresh" | "firstMessage" | "contextChanged" | "dataChanged" | "restored" | "baseGone" | "historyCommit" | "windowClosed" | "folderChanged" | "strings" | "engineChange" | "afterBrief" | "dispose";
+type HookName = "beforeSend" | "turnStart" | "turnEnd" | "taskOpen" | "taskClose" | "betweenTasks" | "phaseMoved" | "daily" | "close" | "instructions" | "agentTools" | "refresh" | "firstMessage" | "contextChanged" | "dataChanged" | "restored" | "baseGone" | "historyCommit" | "windowClosed" | "folderChanged" | "appReady" | "baseLeave" | "baseRebase" | "scopesChanged" | "strings" | "engineChange" | "afterBrief" | "dispose";
 const HOOKS: readonly HookName[] = ["beforeSend", "turnStart", "turnEnd", "taskOpen", "taskClose", "betweenTasks", "phaseMoved", "daily", "close", "instructions", "agentTools"];
 /** A local calendar day, YYYY-MM-DD. */
 export const localDay = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -50,6 +51,8 @@ export interface HostDeps {
   modPush?: (id: string, name: string, value: unknown) => void;
   /** Core mod `id`'s `ctx.app` (core-app.ts). Absent: core mods get no `app`. Harness and local mods never get either. */
   coreApp?: (id: string) => CoreApp | undefined;
+  /** Whether the app already said `appReady`: a host built later (a restart) tells its mods as they load. */
+  appReady?: () => boolean;
 }
 
 /** What the host needs to load a user-layer mod (`ModBuilds` in user-layer.ts). */
@@ -135,6 +138,7 @@ export class ModHost {
     delete r.problem;
     r.strikes = 0;
     r.on = true;
+    if (this.ready || this.d.appReady?.()) for (const fn of r.hooks.get("appReady") ?? []) void this.unlimited(r, "appReady", fn);
   }
 
   private async load(r: Running): Promise<void> {
@@ -227,6 +231,10 @@ export class ModHost {
           strings: { provide: add("strings") as unknown as CoreApp["strings"]["provide"] },
           onEngineChange: add("engineChange") as unknown as CoreApp["onEngineChange"],
           setupStep: (kind, provider) => this.provideKind(r, kind, provider),
+          taskServer: (provider) => this.seam(r, this.seams.provide(r.mod.json.id, "taskServer", provider)),
+          prepareTask: (fn) => this.seam(r, this.seams.provide(r.mod.json.id, "prepareTask", fn)),
+          phaseEnded: (fn) => this.seam(r, this.seams.provide(r.mod.json.id, "phaseEnded", fn)),
+          toolsInfo: (provider) => this.seam(r, this.seams.provide(r.mod.json.id, "toolsInfo", provider)),
         }
       : undefined;
     const answer = (name: string, run: (args: unknown[], sender: CoreSender | undefined) => unknown): Disposer => {
@@ -237,7 +245,7 @@ export class ModHost {
       r.disposers.push(off);
       return off;
     };
-    const events = ["firstMessage", "afterBrief", "dataChanged", "restored", "baseGone", "historyCommit", "windowClosed", "folderChanged", "dispose"] as const;
+    const events = ["firstMessage", "afterBrief", "dataChanged", "restored", "baseGone", "historyCommit", "windowClosed", "folderChanged", "appReady", "baseLeave", "baseRebase", "scopesChanged", "dispose"] as const;
     return {
       ...(app ? { app } : {}),
       handle: (name, fn) => answer(name, (args) => fn(...args)),
@@ -288,7 +296,7 @@ export class ModHost {
         },
       },
       provide: (service) => void (r.service = service),
-      mods: { get: <T>(other: string) => (this.mods.get(other)?.on ? (this.mods.get(other)!.service as T) : undefined) },
+      mods: { get: <T>(other: string) => this.provided<T>(other) },
     };
   }
 
@@ -479,6 +487,35 @@ export class ModHost {
   folderChanged(): Promise<void> {
     return this.each("folderChanged", undefined);
   }
+  private ready = false;
+  /** The app may be set up now: what waits for that starts, if it hasn't. */
+  appReady(): void {
+    this.ready = true;
+    this.tell("appReady");
+  }
+  /** The base is about to be left: resolves when every listener is done with it. */
+  async baseLeave(): Promise<void> {
+    await Promise.all(this.listeners("baseLeave").map(([r, fn]) => this.unlimited(r, "baseLeave", fn)));
+  }
+  /** The app's base is the one to work in now (after a move or a switch). */
+  baseRebase(): void {
+    this.tell("baseRebase");
+  }
+  /** The scopes or their links changed. */
+  scopesChanged(): void {
+    this.tell("scopesChanged");
+  }
+  private tell(name: HookName): void {
+    for (const [r, fn] of this.listeners(name)) void this.unlimited(r, name, fn);
+  }
+  /** A moment a mod's own process follows: it may take as long as it needs, with no strikes. What it throws may hold anything, so it isn't logged. */
+  private async unlimited(r: Running, name: HookName, fn: Fn): Promise<void> {
+    try {
+      await (fn as () => unknown)();
+    } catch {
+      console.error(`Mod ${r.mod.json.id}: its ${name} threw`);
+    }
+  }
   /** The engine changes, or its set-up is reset: the core mods that listen (`ctx.app.onEngineChange`) hear it. */
   engineChanged(): Promise<void> {
     return this.each("engineChange", undefined);
@@ -530,6 +567,28 @@ export class ModHost {
       if (res.ok && typeof res.value === "string" && res.value.trim()) sections.push(res.value);
     }
     return sections;
+  }
+
+  /** A seam's registration goes with its mod, as a hook does. */
+  private seam(r: Running, off: Disposer): Disposer {
+    r.disposers.push(off);
+    return off;
+  }
+
+  private readonly seams = new CodeSeams();
+  /** The task and job sessions' separate server a core mod gives (code-seams.ts); undefined with none. */
+  taskServer = () => this.seams.taskServer();
+  /** A core mod's `prepareTask`, never throwing; undefined with none. */
+  preparer = () => this.seams.preparer();
+  /** A core mod's `phaseEnded`, never throwing; undefined with none. */
+  phaseEnder = () => this.seams.phaseEnder();
+  /** A core mod's `toolsInfo` as it is now; undefined with none. */
+  toolsInfo = () => this.seams.toolsInfo();
+
+  /** What mod `id` provides, while it is on: for a core caller built before the host, so read it at each use. */
+  provided<T>(id: string): T | undefined {
+    const r = this.mods.get(id);
+    return r?.on ? (r.service as T | undefined) : undefined;
   }
 
   private provideKind(r: Running, kind: string, provider: CoreSetupStepKind): Disposer {
@@ -707,6 +766,12 @@ export class ModHost {
   /** Whether some mod, on or off, has this id. */
   has(id: string): boolean {
     return this.mods.has(id);
+  }
+
+  /** Whether the app has core mod `id` and it is not on (the person's switch, its default, a failure). */
+  switchedOff(id: string): boolean {
+    const r = this.mods.get(id);
+    return r !== undefined && r.mod.shipped === "core" && !r.on;
   }
 
   /** A mod as resolved and whether it is on (the `hh-mod` scheme serves only an on mod's ui). */

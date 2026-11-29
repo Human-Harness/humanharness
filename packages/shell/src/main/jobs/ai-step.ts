@@ -1,12 +1,12 @@
 import type { ModelProfile } from "@humanharness/engines";
 import { type AiStep, aiOutputSchema, STEP_OUTPUT_TOOL } from "@humanharness/harness-sdk";
+import type { StepValues } from "@humanharness/mod-sdk/core";
 import { type Event, type HarnessWorkspace, type SessionSlot, type SlotSendOptions, STEP_CLAUDE_ONLY, StepClaudeOnlyError } from "@humanharness/runtime";
 import { pauseOutOfQuota, resetOf } from "../gated-turns";
-import type { StepValues } from "../tools/pre-steps";
-import { plainLine } from "../tools/one-line";
 import type { TurnGate } from "../turn-gate";
 import { capTokens } from "../usage-log";
 import { jobRunTrailer } from "./job-runner";
+import { plainLine } from "./one-line";
 import { dataSection } from "./step-data";
 
 type Usage = Extract<Event, { type: "usage" }>;

@@ -77,7 +77,7 @@ export default defineHarness({
   blocks: {},
   actions: { look: { label: "Look", prompt: "./agent/tasks/look.md", cost: "light" } },
   path: ["look"],
-  tools: { echo: "./tools/echo.ts"${o.big ? ', big: "./tools/big.ts"' : ""}${o.thrower ? ', thrower: "./tools/thrower.ts"' : ""} },
+  mods: { tools: { echo: "./tools/echo.ts"${o.big ? ', big: "./tools/big.ts"' : ""}${o.thrower ? ', thrower: "./tools/thrower.ts"' : ""} } },
   author: "Human Harness tests",
 });
 `,

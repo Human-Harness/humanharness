@@ -1,12 +1,12 @@
 import { APP_SCOPE, MAIN_SCOPE, flushFileIndexes, moveJournal, noteSlug, notesPrefix, readNotes, recoverMove, tasksFile, writeNote } from "@humanharness/workspace";
-import { BrowserWindow, Notification, app, dialog, ipcMain, nativeImage, nativeTheme, powerMonitor, protocol, session, shell, type WebContents } from "electron";
+import { BrowserWindow, Notification, app, dialog, ipcMain, nativeImage, nativeTheme, powerMonitor, protocol as electronProtocol, session, shell, type WebContents } from "electron";
 import { CORE_MODS } from "./mods/core-mods";
 import type { CoreAppParts } from "./mods/core-app";
 import { coreDocuments } from "./mods/core-documents";
 import type { FileRestoreService } from "./history-restore";
 import { ConfigStore, historyDir } from "./config";
-import { DEFAULT_LANGUAGE, PROFILE_COLLECTION, hasEnginePresets, hasJobs, hasSecrets, contextPanelConfig, hasTools, languageName, pluginsAccepted, resolveInHarness } from "@humanharness/harness-sdk";
-import { MOD_SCHEME } from "./mods/mod-scheme";
+import { DEFAULT_LANGUAGE, PROFILE_COLLECTION, hasEnginePresets, hasJobs, contextPanelConfig, hasTools, languageName, pluginsAccepted, resolveInHarness } from "@humanharness/harness-sdk";
+import { MOD_SCHEME, withModSchemes } from "./mods/mod-scheme";
 import { PLUGIN_SCHEME, PluginBackendHost } from "./plugin-host";
 import { PLUGIN_STATE_DIR } from "./plugin-state";
 import { PluginPointers } from "./plugin-load";
@@ -16,9 +16,6 @@ import { SettingsController } from "./settings";
 import { SetupSteps, recordSetup } from "./setup-steps";
 import { SharedConfigStore, sharedConfigDir } from "./shared-config";
 import { EngineSession } from "@humanharness/runtime";
-import { TOOLS_CHANGE_CHANNEL, registerToolsIpc } from "./tools/tools-ipc";
-import { TOOL_SCHEME } from "./tools/tool-protocol";
-import { ToolHost } from "./tools/tool-host";
 import { startPackagedUpdater } from "./updater";
 import { UsageLog, dayTokens } from "./usage-log";
 import { appHome } from "./mods/services";
@@ -31,10 +28,9 @@ import { buildJobsHost, buildSingleJobs } from "./jobs/jobs-wiring";
 import { buildMaterial, buildMaterialJobs } from "./material-wiring";
 import { buildTaskAttention, keepNotification } from "./task-attention";
 import { cleanModels, pinnedBudget } from "./models";
-import { createToolsHost, slotTaskOf } from "./tools/tools-host";
 import defaultLayoutJson from "./mods/default-layout.json";
 import { devDockIcon } from "./dock-icon";
-import { devEngine, mockToolsDir } from "./test-hooks";
+import { devEngine } from "./test-hooks";
 import { engineCommand, loginShellPath, resolveBinary } from "./engine-command";
 import { promises as fs } from "node:fs";
 import { getEngine } from "@humanharness/engines";
@@ -42,12 +38,10 @@ import { harnessLayer, writeLayers } from "./mods/home-folder";
 import { folderExclusive } from "./folder-exclusive";
 import { folderTools } from "./folder-tools";
 import { hostMode } from "./board-host";
-import { isPublicHost } from "./material-fetch";
 import { jobOriginKnown } from "./jobs/jobs-host";
 import { manualFiles } from "./mods/manual";
 import os from "node:os";
 import path from "node:path";
-import { registerConnectionsIpc } from "./secrets/connections-ipc";
 import { resolveReferences } from "./references";
 import { runFile } from "./plugin-exec";
 import { runningPlugins } from "./plugin-running";
@@ -57,7 +51,8 @@ import { coreServices } from "./mods/core-services";
 import { shownLayout } from "./mods/layout";
 import { startControl } from "./mods/control";
 import { stopSetupProcess } from "./setup-runner";
-import { toolDataRequests } from "./data-requests";
+import { codeParts } from "./mods/code-parts";
+import { coreBackend } from "./mods/core-backend";
 import type { LifecycleDeps } from "./index";
 
 /**
@@ -65,8 +60,10 @@ import type { LifecycleDeps } from "./index";
  * harness declares, the privileged schemes (Electron takes them only before "ready"). index.ts sets `harness` first.
  */
 export async function onLoaded(d: LifecycleDeps): Promise<void> {
-  const { activeScope, baseOf, boardHost, commandDeps, connections, currentBase, currentHistory, dataStoreFor, dataWrites, emit, handle, hasNotice, here, hold, hooks, kickMaterial, materialStageDeps, ownCommits, personData, pickProfile, search, pluginLog, pluginPanels, readPhaseBrief, refreshDockBadge, runtime, scopeStoreFor, scoped, events, secretStore, sendToWindow, shellResources, switches, toolsLog, translateEngine, turnBlocked, turns, validConfig, workReferences } = d;
+  const { activeScope, baseOf, boardHost, commandDeps, currentBase, currentHistory, dataStoreFor, hasNotice, here, hold, hooks, kickMaterial, materialStageDeps, ownCommits, personData, pickProfile, search, pluginLog, pluginPanels, readPhaseBrief, refreshDockBadge, runtime, scopeStoreFor, scoped, events, secretStore, sendToWindow, shellResources, switches, translateEngine, turnBlocked, validConfig, workReferences } = d;
   const harness = d.harness;
+  // Electron's `protocol`, whose one registration also names the declared core mods' schemes (mods/mod-scheme.ts).
+  const protocol = withModSchemes(electronProtocol, harness.mods);
   app.setName(harness.name);
   app.setPath("userData", hooks.userData ?? path.join(app.getPath("appData"), "Human Harness", harness.id));
   if (harness.settings) {
@@ -116,7 +113,6 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
       quitting: () => d.quitting,
       profilesCtl: () => d.profilesCtl,
       pluginsCtl: () => d.pluginsCtl,
-      backend: () => d.backend,
       host: () => d.host,
       tasks: () => d.tasks,
       moving: () => d.moving,
@@ -133,11 +129,16 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
       closeRuntime: d.closeRuntime,
       pluginLog,
       rebasePlugins: d.rebasePlugins,
-      backendRebase: d.backendRebase,
       appState: d.appState,
       dropDataStoresUnder: d.dropDataStoresUnder,
     });
+  // What a mod that runs the harness's code calls.
+  const agent = codeParts({ harness, hooks, shellResources, devTools: !app.isPackaged, electron: { BrowserWindow, session, ipcMain }, d });
+  d.windowOpened = agent.windowOpened;
   const core: CoreAppParts = {
+    agent,
+    backend: coreBackend(d),
+    secrets: { declared: (harness.secrets ?? []).map((s) => s.id), store: secretStore, testsFile: path.join(hooks.sharedDir ?? sharedConfigDir(), harness.id, "connections.json") },
     folder: { quitting: () => d.quitting, exclusive: (work, options) => exclusive()(work, options) },
     harness: { name: harness.name, ...(harness.tagline ? { tagline: harness.tagline } : {}), ...(harness.tone ? { tone: harness.tone } : {}), ...(harness.mods ? { mods: harness.mods } : {}) },
     services: coreServices({ userData: app.getPath("userData"), mock: hooks.mock === true, here, config: () => d.config, translateEngine, pickProfile, validConfig, baseOf }),
@@ -253,7 +254,7 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
   // otherwise no scheme, no controller, no window, no IPC handler and no file.
   if (pluginsAccepted(harness) || (hooks.pluginDirs?.length ?? 0) > 0) {
     // Before "ready" (spike S2): the backend windows' own scheme. Nothing else registers one.
-    protocol.registerSchemesAsPrivileged(hasTools(harness) ? [MOD_SCHEME, PLUGIN_SCHEME, TOOL_SCHEME] : [MOD_SCHEME, PLUGIN_SCHEME]);
+    protocol.registerSchemesAsPrivileged([MOD_SCHEME, PLUGIN_SCHEME]);
     // The app's own per-harness folder (outside every base, B8/B13): pointers, approvals, keys, the inbox's tag key.
     const appDir = path.join(hooks.sharedDir ?? sharedConfigDir(), harness.id);
     const host = new PluginBackendHost({ resources: shellResources, devTools: !app.isPackaged, electron: { BrowserWindow, session, ipcMain }, log: pluginLog });
@@ -266,7 +267,7 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
       devDirs: hooks.pluginDirs ?? [],
       pointers: new PluginPointers(path.join(appDir, "plugins.json")),
       // Keys only where the OS encrypts them (Decision 17): never in the clear on a Linux without a keyring. The one
-      // store, shared with Settings › Connections; never null here (this block runs only when it is built).
+      // store, shared with the harness's own secrets; never null here (this block runs only when it is built).
       secrets: secretStore()!,
       appDir,
       base: currentBase,
@@ -332,96 +333,8 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
       log: pluginLog,
     });
   }
-  // hh-mod (minimal-core 0b2): always, in the one call Electron takes; with plugins or tools, theirs registers it.
-  if (!pluginsAccepted(harness) && (hooks.pluginDirs?.length ?? 0) === 0 && !hasTools(harness)) protocol.registerSchemesAsPrivileged([MOD_SCHEME]);
-  // Settings › Connections (tools spec §9): only a harness that declares secrets (D0: no channel, no controller).
-  if (hasSecrets(harness)) registerConnectionsIpc(handle, connections());
-  // Tools (tools spec §4, §5): only a harness that declares them. D0: otherwise no scheme, no window, no IPC handler,
-  // no `tools` server and no trace.
-  if (hasTools(harness)) {
-    // Before "ready". Electron takes one call: with plugins, theirs above registers this scheme too.
-    if (!pluginsAccepted(harness) && (hooks.pluginDirs?.length ?? 0) === 0) protocol.registerSchemesAsPrivileged([MOD_SCHEME, TOOL_SCHEME]);
-    const sandbox = new ToolHost({ resources: shellResources, devTools: !app.isPackaged, electron: { BrowserWindow, session, ipcMain }, log: toolsLog });
-    const toolData = toolDataRequests({
-      store: async () => {
-        const c = await validConfig();
-        return c ? dataStoreFor(baseOf(c)) : null;
-      },
-      history: () => currentHistory(),
-      board: ownCommits,
-      blocked: () => (d.quitting ? "The app is closing" : turnBlocked()),
-      scopeExists: async (id) => (scoped() ? activeScope(id) : id === MAIN_SCOPE),
-      // A call in no scope (the UI's with none open, before a task): `_app` with scopes, `main` without.
-      noScope: () => (scoped() ? APP_SCOPE : MAIN_SCOPE),
-      serial: dataWrites,
-    });
-    const toolRecordings = mockToolsDir(hooks);
-    d.toolsHost = createToolsHost({
-      harness,
-      base: currentBase,
-      references: async () => {
-        const c = await validConfig();
-        return c ? (await workReferences(c, baseOf(c))).map((r) => ({ id: r.id, path: r.path })) : [];
-      },
-      userData: app.getPath("userData"),
-      // The one key store; a harness with tools but no secrets has no key to read.
-      store: secretStore() ?? { harnessValues: async () => ({}) },
-      data: toolData,
-      exec: {
-        resolve: async (cmd) => resolveBinary(cmd, await loginShellPath(commandDeps), commandDeps),
-        run: runFile,
-        // The tools host keeps only PATH, HOME and LANG of this, and sets TERM=dumb (Decision 6).
-        env: async () => ({ PATH: await loginShellPath(commandDeps), HOME: os.homedir(), LANG: process.env.LANG ?? "en_US.UTF-8" }),
-      },
-      fetch: globalThis.fetch,
-      // Public addresses only, on every hop: a tool never reaches this computer or its network.
-      allowHost: isPublicHost,
-      host: sandbox,
-      openScope: () => d.tasks.currentScope(),
-      // Board mode: the lane whose slot asks; otherwise the open task (the `main` slot).
-      slotTask: (key) => slotTaskOf(d.host ? d.host.lane(key)?.manager : d.tasks),
-      jobRun: (key) => d.jobsHost?.runOf(key) ?? null,
-      // A call during the task's turn is saved on its reply (tools spec §8.2); otherwise it is only shown.
-      emitToTask: (task, event) => {
-        if (d.host) {
-          const lane = d.host.lane(task);
-          if (lane && !lane.controller.addToTurn(task, event)) lane.emit(event);
-          return;
-        }
-        if (turns.addToTurn(task, event)) return;
-        void d.tasks.runningTask().then((t) => {
-          if (t?.id === task) emit(event);
-        });
-      },
-      changed: () => {
-        if (d.toolsHost) sendToWindow(TOOLS_CHANGE_CHANNEL, d.toolsHost.info());
-      },
-      // Off after repeated crashes (Decision 7): an action item in the base's shared Attention store, when the app has
-      // one. Without one, only the chat's top line says so.
-      ...(d.sharedAttention
-        ? {
-            attention: async (create: boolean) => {
-              const base = await currentBase().catch(() => null);
-              return base && d.sharedAttention ? d.sharedAttention.forBase(base, create) : null;
-            },
-          }
-        : {}),
-      serverEntry: path.join(here, "tools-server.js"),
-      // The `pre` and `expects-miss` rows (tools spec §6); written only when an action declares them.
-      usage: async (record) => {
-        const c = await validConfig();
-        if (c) await new UsageLog(baseOf(c)).append(record);
-      },
-      engine: async () => (await d.config.load()).engineId ?? "",
-      scoped,
-      // Mock mode replaying recordings (`dev --mock`, tools spec §12): tools run for real, their fetch and exec answer
-      // from <recordings>/tools/<tool>/, keys are fixture-<id>. When that applies: mockToolsDir (test-hooks.ts).
-      // Otherwise the real transport (D0).
-      ...(toolRecordings ? { mock: { dir: toolRecordings } } : {}),
-      log: toolsLog,
-    });
-    registerToolsIpc(handle, d.toolsHost);
-  }
+  // hh-mod (minimal-core 0b2): always, in the one call Electron takes; with plugins, theirs registers it.
+  if (!pluginsAccepted(harness) && (hooks.pluginDirs?.length ?? 0) === 0) protocol.registerSchemesAsPrivileged([MOD_SCHEME]);
   // Only a harness with setup steps gets the controller: its reads may write `.harness/setup.json` (setup-steps D0).
   if (harness.setup) {
     const settings = d.settingsCtl;
@@ -446,8 +359,6 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
       openAction: async () => (await d.tasks.runningTask())?.action,
       // A folder that ran tasks before these steps existed counts as set up (spec §8 Q3).
       ranBefore: (base) => fs.access(tasksFile(base)).then(() => true, () => false),
-      // A connect step is done once its secrets are set (tools spec §9); the schema gives one only with `secrets`.
-      ...(hasSecrets(harness) ? { secretsSet: (ids: readonly string[]) => connections().allSet(ids) } : {}),
       quitting: () => d.quitting,
       changed: (state) => sendToWindow("hh:setupSteps", state),
     });
@@ -504,7 +415,7 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
 
 /** The primary instance (it holds the single-instance lock): "ready", the window, and the quit. */
 export function onPrimary(d: LifecycleDeps): void {
-  const { PAPER, QUIT_TEST_WAIT_MS, activeScope, announceCommits, backendReady, checkTurn, closeRuntime, createWindow, currentBase, currentHistory, dropRuntime, emit, flushTurns, guards, harnessDir, hooks, interruptTasks, jobsReady, jobsWiring, kickMaterial, modsView, notifications, offered, plainTasks, pluginLog, prepareEngine, registerIpc, restores, runtime, runtimeOptions, safeMode, scoped, scopesChanged, events, sendToWindow, setDockBadge, settleScopes, shellResources, showNotice, singleMainSlot, singleParts, startHomeHistory, startModHost, taskDeps, taskStoreOptions, toolsLog, turnChatLog, turnDeps, turns, validConfig, watchUserLayouts, watchUserMods } = d;
+  const { PAPER, QUIT_TEST_WAIT_MS, activeScope, announceCommits, checkTurn, closeRuntime, createWindow, currentBase, currentHistory, dropRuntime, emit, flushTurns, guards, harnessDir, hooks, interruptTasks, jobsReady, jobsWiring, kickMaterial, modsView, notifications, offered, plainTasks, pluginLog, prepareEngine, registerIpc, restores, runtime, runtimeOptions, safeMode, scoped, scopesChanged, events, sendToWindow, setDockBadge, settleScopes, shellResources, showNotice, singleMainSlot, singleParts, startHomeHistory, startModHost, taskDeps, taskStoreOptions, turnChatLog, turnDeps, turns, validConfig, watchUserLayouts, watchUserMods } = d;
   const harness = d.harness;
   app.on("second-instance", () => {
     if (!d.window || d.window.isDestroyed()) return;
@@ -683,12 +594,12 @@ export function onPrimary(d: LifecycleDeps): void {
       void plugins.start().catch((err: unknown) => pluginLog("Could not start the plugins", err));
       powerMonitor.on("resume", () => plugins.resumed());
     }
-    // The tools host window, warm from now (Decision 7). Without tools, nothing (D0).
-    void d.toolsHost?.start().catch((err: unknown) => toolsLog("Could not start the tools", err));
+    // The window is open: a mod's eager start of the harness's code waits for this (`harnessCode.windowOpen`).
+    d.windowOpened();
     // Jobs: the `start` runs and `every` timers, once the app is set up (now, or when setup or a profile finishes).
     void jobsReady().catch((err: unknown) => console.error("Could not start the jobs", err));
-    // The harness's backend, the same moment (hatches Decision 5). Without one, nothing (D0).
-    void backendReady().catch((err: unknown) => console.error("Could not start the backend", err));
+    // The same moment for what a core mod runs in the base: after the mods loaded.
+    events.appReady();
     // A packaged app checks GitHub Releases at start and every 6 hours; a dev run never does.
     if (app.isPackaged) void startPackagedUpdater((m, err) => console.error(m, err)).then((stop) => { stopUpdater = stop; }, (err: unknown) => console.error("Could not start the updater", err));
   });
@@ -731,10 +642,6 @@ export function onPrimary(d: LifecycleDeps): void {
       // Every plugin backend stops (and its window closes) before the agent goes.
       await d.pluginsCtl?.stop().catch((err: unknown) => pluginLog("Could not stop the plugins", err));
       await d.pluginHost?.stopAll().catch((err: unknown) => pluginLog("Could not close the plugin windows", err));
-      // The tools host window closes; a call still running fails "Tools stopped".
-      d.toolsHost?.stop();
-      // The backend stops for good (SIGTERM, SIGKILL after 3 s) before the agent goes; nothing starts it again.
-      await d.backend?.stop({ quit: true }).catch((err: unknown) => console.error("Could not stop the backend", err));
       try {
         if (boardClosed) await boardClosed;
         await (d.host ? closeRuntime() : dropRuntime());

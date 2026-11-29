@@ -83,7 +83,7 @@ describe("backend (hatches spec §4.1)", () => {
 
   it("takes a .ts, .mts, .js or .mjs path; no scopes needed", () => {
     for (const p of ["backend/index.ts", "backend/index.mts", "b.js", "b.mjs"]) {
-      const h = defineHarness({ ...base, backend: p });
+      const h = defineHarness({ ...base, mods: { backend: { entry: p } } });
       expect(h.backend).toBe(p);
       expect(hasBackend(h)).toBe(true);
     }
@@ -95,7 +95,7 @@ describe("backend (hatches spec §4.1)", () => {
     ["/abs/x.ts", "relative"],
     ["C:/x.ts", "relative"],
   ])("refuses %j", (p, message) => {
-    const run = () => defineHarness({ ...base, backend: p });
+    const run = () => defineHarness({ ...base, mods: { backend: { entry: p } } });
     if (message) expect(run).toThrow(message);
     else expect(run).toThrow();
   });
@@ -104,7 +104,7 @@ describe("backend (hatches spec §4.1)", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hh-backend-"));
     try {
       const file = path.join(dir, "harness.config.mjs");
-      const manifest = { ...base, backend: "../escape.ts" };
+      const manifest = { ...base, mods: { backend: { entry: "../escape.ts" } } };
       fs.writeFileSync(file, `export default ${JSON.stringify(manifest)};`);
       await expect(loadHarness(file)).rejects.toThrow("Path escapes the harness folder: ../escape.ts");
     } finally {
@@ -116,7 +116,7 @@ describe("backend (hatches spec §4.1)", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hh-backend-"));
     try {
       const file = path.join(dir, "harness.config.mjs");
-      fs.writeFileSync(file, `export default ${JSON.stringify({ ...base, backend: "backend/index.ts" })};`);
+      fs.writeFileSync(file, `export default ${JSON.stringify({ ...base, mods: { backend: { entry: "backend/index.ts" } } })};`);
       const h = await loadHarness(file);
       expect(resolveInHarness(h, h.backend!)).toBe(path.join(dir, "backend", "index.ts"));
     } finally {

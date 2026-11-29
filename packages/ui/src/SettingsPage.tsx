@@ -5,7 +5,6 @@ import { TopBar } from "./chrome";
 import { Group, Row, Rx, SectionHead as GuideSectionHead, SettingsNav } from "./guide";
 import { Icon } from "./guide/icons";
 import { type AppConfig, type AppState, type Appearance, type HarnessClient, type RunningSetup, TEXT_SIZES, type TextSize, isConfigured } from "./client";
-import { ConnectionsTab } from "./connections/ConnectionsTab";
 import { EngineTab } from "./EngineTab";
 import { trapTab } from "./focus";
 import { HarnessSettingsTab } from "./HarnessSettingsTab";
@@ -70,8 +69,8 @@ export function SettingsPage({
   const panelId = `${baseId}-panel`;
   // Models only shows when the main process sent its view (every packaged app does); the harness's tab only when it
   // declares settings or setup steps (harness-settings D0, setup-steps D0); a mod's tab while its `shown` says so;
-  // Plugins only when the harness takes them (plugins D0); Connections only when it declares secrets (tools D0); Jobs
-  // only when it declares jobs (parallel D0).
+  // Plugins only when the harness takes them (plugins D0); Jobs only when it declares jobs (parallel D0); Connections is
+  // the secrets mod's tab, which it shows only when the harness declares secrets (tools D0).
   const registry = useBlocks();
   const tabs = visibleTabs(state, registry);
   /** The open tab, when a mod put it there (`ctx.settingsTab`). */
@@ -228,7 +227,6 @@ export function SettingsPage({
             {tab === "models" && configured && <ModelsTab client={client} state={state} onChange={onChange} {...(focus && focus.id.startsWith("models.") ? { focus: { part: focus.id === "models.levels" ? ("levels" as const) : ("tasks" as const), n: focus.n } } : {})} />}
             {tab === "mods" && configured && <ModsTab client={client} onSub={setSub} />}
             {tab === "plugins" && configured && <PluginsTab client={client} onSub={setSub} />}
-            {tab === "connections" && configured && state.connections && <ConnectionsTab client={client} />}
             {tab === "jobs" && configured && state.jobs && <JobsTab client={client} state={state} onChange={onChange} {...(onStartAction ? { onStartAction } : {})} />}
             {modTab && configured && (
               <SlotBoundary key={modTab.name} mod={modTab.mod} client={client}>

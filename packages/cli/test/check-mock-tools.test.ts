@@ -3,7 +3,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { checkCommand, checkHarness } from "../src/check";
 import { initHarness } from "../src/init";
-import { CORE, dropExampleTool, memoryIo, replaceIn, tempRoot } from "./helpers";
+import { CORE, dropExampleTool, memoryIo, replaceIn, tempRoot, declareTools } from "./helpers";
 
 // Not about mods: the template's untouched sample mod passes without a real build (stub-mod-check.ts).
 vi.mock("../src/kit/check", async (real) => (await import("./stub-mod-check")).withStub(await real<typeof import("../src/kit/check")>()));
@@ -43,7 +43,7 @@ async function fixture(o: { tools?: boolean; steps?: string; mock?: Record<strin
   await initHarness({ dir, core: CORE, install: false });
   dropExampleTool(dir);
   if (o.tools !== false) {
-    replaceIn(dir, "harness.config.ts", "  actions: {\n", '  tools: { "pr-ci": "./tools/pr-ci.ts", "apply-triage": "./tools/apply-triage.ts", "open-prs": "./tools/open-prs.ts" },\n  actions: {\n');
+    declareTools(dir, '{ "pr-ci": "./tools/pr-ci.ts", "apply-triage": "./tools/apply-triage.ts", "open-prs": "./tools/open-prs.ts" }');
     replaceIn(
       dir,
       "harness.config.ts",

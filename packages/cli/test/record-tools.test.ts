@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { type ClaudeScript, claudeTextLines, fakeClaudeCommand, recordingSchema, writeScript } from "@humanharness/fake-agent";
 import { parseFixture } from "@humanharness/harness-sdk/plugin-fixtures";
 import type { runFile } from "@humanharness/shell/plugins";
-import { readToolRecordings, recordedToolTransport } from "@humanharness/shell/tools";
+import { readToolRecordings, recordedToolTransport } from "@humanharness/mod-tools/cli";
 import { Recorder, writeToolRecordings } from "../src/record";
 import { runTask } from "../src/run";
 import type { ToolRunDeps } from "../src/tool-run";
@@ -94,8 +94,7 @@ function harness(tools: string[] | null): string {
   fs.writeFileSync(path.join(dir, "agent", "tasks", "look.md"), "# Task: look\n\nLook.\n");
   fs.writeFileSync(path.join(dir, "agent", "tasks", "study.md"), "# Task: study\n\nStudy.\n");
   const withTools = tools
-    ? `  tools: { ${tools.map((t) => `${t}: "./tools/${t}.ts"`).join(", ")} },
-  secrets: [{ id: "api", label: "API key", help: "Any text: the tests never send it." }],
+    ? `  mods: { tools: { ${tools.map((t) => `${t}: "./tools/${t}.ts"`).join(", ")} }, secrets: { keys: [{ id: "api", label: "API key", help: "Any text: the tests never send it." }] } },
 `
     : "";
   const pre = tools?.includes("prep") ? `, pre: [{ tool: "prep" }]` : "";

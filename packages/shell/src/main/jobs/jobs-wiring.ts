@@ -7,9 +7,9 @@ import type { ConfigStore } from "../config";
 import type { Turns } from "../gated-turns";
 import type { LinkedInstructions, ScopeAccess } from "../scope-access";
 import type { TaskDeps } from "../task-manager";
-import { type ToolsHost, jobLimits, lastCallOf } from "../tools/tools-host";
 import type { TurnGate } from "../turn-gate";
 import { type JobsHost, type JobsHostDeps, createJobsHost, singleBeforeStart, singleGate, singleTurns } from "./jobs-host";
+import type { RecipeToolsHost } from "./recipe-tools";
 
 /** What `buildJobsHost` reads of the main entry. Getters for what changes after it is built. */
 export interface JobsWiringDeps {
@@ -34,7 +34,7 @@ export interface JobsWiringDeps {
   changed: JobsHostDeps["changed"];
   sharedAttention(): { forBase(base: string, create: boolean): ReturnType<NonNullable<JobsHostDeps["attention"]>> } | null;
   refreshJobBadge(): Promise<void>;
-  toolsHost(): ToolsHost | null;
+  toolsHost(): RecipeToolsHost | null;
 }
 
 /**
@@ -90,10 +90,14 @@ export function buildJobsHost(d: JobsWiringDeps, gate: TurnGate, workspace: () =
 
 /**
  * What a recipe run needs of the tools host (tools spec §7): its registry, the run's trailer on its calls, the job's
- * limits, the run's last tool call (trace notes, such as an AI round's, skipped) and the AI step's brief.
+ * limits, the run's last tool call (trace notes, such as an AI round's, skipped) and the AI step's brief. The tools'
+ * helpers are the service's, looked up at each use: this is built before the mods start, and they may restart.
  */
-function recipeTools(harness: LoadedHarness, t: ToolsHost): NonNullable<JobsHostDeps["tools"]> {
+function recipeTools(harness: LoadedHarness, t: RecipeToolsHost): NonNullable<JobsHostDeps["tools"]> {
+  const jobLimits = (h: LoadedHarness, job: string) => t.service().jobLimits(h, job);
+  const lastCallOf = (trace: Awaited<ReturnType<RecipeToolsHost["trace"]>>) => t.service().lastCallOf(trace);
   return {
+    runToolStep: (registry, step, values, base) => t.service().runToolStep(registry, step, values, base),
     registry: t.registry,
     withRunTrailer: (trailer, fn) => t.withRunTrailer(trailer, fn),
     limits: (job) => jobLimits(harness, job),

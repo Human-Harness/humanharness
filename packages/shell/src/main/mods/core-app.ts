@@ -4,6 +4,8 @@ import type { CoreApp, CoreContextRecord, CoreDailyInput, CorePhase } from "@hum
 import type { PickInput } from "@humanharness/policies";
 import type { EngineAnswer, EngineSessionOptions } from "@humanharness/runtime";
 import type { UsageRecord } from "../usage-log";
+import type { CodeParts } from "./code-parts";
+import { type CoreSecretParts, coreSecrets } from "./core-secrets";
 
 /** A session as the app opens it (EngineSession, or a fake in tests). */
 export interface CoreSessionLike {
@@ -74,6 +76,28 @@ export interface CoreAppParts {
   saveDecision(o: { scope: string; action?: string; title: string; decision: string }): Promise<void>;
   /** The folder's exclusive service (folder-exclusive.ts). */
   folder: CoreApp["folder"];
+  /** The harness backend's needs (`ctx.app.backend`). Absent only in tests of other parts: reading it throws. */
+  backend?: CoreApp["backend"];
+  /** The harness's keys (`ctx.app.secrets`, core-secrets.ts). Absent only in tests of other parts: none is declared. */
+  secrets?: CoreSecretParts;
+  /** What a mod that runs the harness's code calls (code-parts.ts). Absent only in tests of other parts: each call throws. */
+  agent?: CodeParts;
+}
+
+/** The stand-in without backend parts: the host spreads `ctx.app`, so it throws only when used. */
+function unwiredBackend(): CoreApp["backend"] {
+  const missing = (): never => {
+    throw new Error("The app's backend parts are not wired");
+  };
+  return {
+    get coreVersion() {
+      return missing();
+    },
+    get launcher() {
+      return missing();
+    },
+    base: async () => missing(),
+  };
 }
 
 /** Core mod `id`'s `ctx.app`: the app's parts, by engine id; its model is its own process's (`id`). */
@@ -81,6 +105,10 @@ export function coreAppFor(p: CoreAppParts, id: string): CoreApp {
   const services = (): CoreServiceParts => {
     if (!p.services) throw new Error("The app's services are not wired");
     return p.services;
+  };
+  const agent = (): CodeParts => {
+    if (!p.agent) throw new Error("The app's agent parts are not wired");
+    return p.agent;
   };
   return {
     harness: {
@@ -121,6 +149,19 @@ export function coreAppFor(p: CoreAppParts, id: string): CoreApp {
     strings: { provide: () => () => {} },
     onEngineChange: () => () => {},
     setupStep: () => () => {},
+    // And these: the host's own, one mod's at a time (code-seams.ts).
+    taskServer: () => () => {},
+    prepareTask: () => () => {},
+    phaseEnded: () => () => {},
+    toolsInfo: () => () => {},
+    toolCall: (taskId, view) => agent().toolCall(taskId, view),
+    withTrailer: (trailer, fn) => agent().withTrailer(trailer, fn),
+    toolData: async (request, call) => agent().toolData(request, call),
+    attention: {
+      raise: async (origin, item) => agent().attention.raise(origin, item),
+      resolve: async (origin, key) => agent().attention.resolve(origin, key),
+    },
+    harnessCode: () => agent().code,
     mock: p.services?.mock ?? false,
     engineReady: async (fresh) => (await services().engineReady(fresh))?.id ?? null,
     configuredEngine: async () => services().configuredEngine(),
@@ -139,6 +180,8 @@ export function coreAppFor(p: CoreAppParts, id: string): CoreApp {
     },
     documents: p.documents,
     folder: p.folder,
+    secrets: coreSecrets(p.secrets),
+    backend: p.backend ?? unwiredBackend(),
     person: {
       data: (request, options) => p.personData(request, options ?? {}),
       note: (o) => p.saveDecision(o),

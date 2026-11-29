@@ -4,7 +4,8 @@ import type { HistoryTrailer } from "@humanharness/workspace";
 import type { AiStepResult } from "../../src/main/jobs/ai-step";
 import type { JobRunRecord } from "../../src/main/jobs/job-log";
 import { type RecipeRunDeps, runRecipe } from "../../src/main/jobs/recipe-runner";
-import type { ToolAnswer, ToolCall } from "../../src/main/tools/tool-registry";
+import { runToolStep } from "../../../mods/tools/src/pre-steps";
+import type { ToolAnswer, ToolCall } from "../../../mods/tools/src/tool-registry";
 import { TurnGate } from "../../src/main/turn-gate";
 
 afterEach(() => vi.restoreAllMocks());
@@ -57,6 +58,7 @@ function wire(o: {
   const gate = o.gate ?? new TurnGate({ tasks: 1, jobs: 1 });
   const deps: RecipeRunDeps = {
     gate,
+    runToolStep,
     log: { append: async (r) => void logged.push(r) },
     registry: {
       async call(c) {

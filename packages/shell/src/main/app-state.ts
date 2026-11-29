@@ -6,6 +6,7 @@ import {
   type LoadedHarness,
   hasModes,
   hasSecrets,
+  hasTools,
   inputSpecs,
   pluginsAccepted,
   profileFormSpec,
@@ -23,6 +24,7 @@ import { cleanModels } from "./models";
 import type { ModHost } from "./mods/host";
 import { engineHold, parallelInfo } from "./parallel-config";
 import { type ResolvedReference, displayPath } from "./references";
+import { TOOLS_OFF } from "./mods/tools-off";
 import { setupStepViews } from "./setup-steps";
 import { type TestHooks, isMockEngine, mockEngineText } from "./test-hooks";
 
@@ -33,10 +35,8 @@ export interface AppStateDeps {
   hooks: TestHooks;
   /** The plugins, or null without them. */
   pluginsCtl(): unknown;
-  /** The mod host, which serves setup step kinds; null before it exists. */
-  modHost?(): Pick<ModHost, "setupStep"> | null;
-  /** The tools host, or null without tools. */
-  toolsHost(): { info(): NonNullable<AppState["tools"]> } | null;
+  /** The mod host, which serves setup step kinds and says which feature mods are off; null before it exists. */
+  modHost?(): (Pick<ModHost, "setupStep"> & ModsOfState) | null;
   /** The engines this build offers. */
   offered(): EngineDef[];
   harnessLogo(): Promise<string | null>;
@@ -47,6 +47,28 @@ export interface AppStateDeps {
   setJobSettings(jobs: AppConfig["jobs"]): void;
   /** Keeps the last app state read (it stands in after a profile change that went through). */
   setLastAppState(state: AppState): void;
+}
+
+type ModsOfState = Partial<Pick<ModHost, "switchedOff" | "toolsInfo">>;
+
+/**
+ * What the core derives from the manifest for tools, secrets and the backend holds only while the feature's core mod is
+ * not switched off; a tools mod's live info (`ctx.app.toolsInfo`) takes the manifest's place. With no such mod, the
+ * state is as it was (D0).
+ */
+export function whileModsOn(state: AppState, mods: ModsOfState | null | undefined): AppState {
+  const off = (id: string) => mods?.switchedOff?.(id) === true;
+  const out = { ...state };
+  const tools = mods?.toolsInfo?.();
+  if (tools) out.tools = tools;
+  if (off("tools")) delete out.tools;
+  if (off("secrets")) delete out.connections;
+  if (off("backend") && out.hatches) {
+    const { backend: _, ...rest } = out.hatches;
+    if (Object.keys(rest).length > 0) out.hatches = rest;
+    else delete out.hatches;
+  }
+  return out;
 }
 
 /** The window's app state (hh:getState), read fresh from the config each time. */
@@ -194,14 +216,15 @@ export function createAppState(d: AppStateDeps): () => Promise<AppState> {
       ...(hatches ? { hatches } : {}),
       // Only a harness that declares secrets sends this: Settings › Connections (tools spec §9, D0).
       ...(hasSecrets(harness) ? { connections: { count: harness.secrets!.length } } : {}),
-      // Only a harness that declares tools sends this: their ids and why they are off, if they are (tools spec §5, D0).
-      ...(d.toolsHost() ? { tools: d.toolsHost()!.info() } : {}),
+      // Only a harness that declares tools sends this: their ids, off until a running mod says more (`whileModsOn`).
+      ...(hasTools(harness) ? { tools: { ids: Object.keys(harness.tools ?? {}).sort(), off: TOOLS_OFF } } : {}),
       references: (await referencesFor(saved.folder)).map((r) => ({ id: r.id, label: r.label, path: displayPath(r.path, os.homedir()) })),
       models: await modelsView(),
       backup: await backupView(saved.folder),
     };
-    d.setLastAppState(state);
-    return state;
+    const shown = whileModsOn(state, d.modHost?.());
+    d.setLastAppState(shown);
+    return shown;
   }
 
   return appState;

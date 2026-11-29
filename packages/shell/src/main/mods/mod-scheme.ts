@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { MOD_ID } from "@humanharness/mod-sdk";
+import { CORE_MOD_LIST } from "./core-mod-list";
 import type { ResolvedMod } from "./resolve";
 
 /**
@@ -8,6 +9,29 @@ import type { ResolvedMod } from "./resolve";
  * bypassCSP. CORS-enabled: the window (file://) imports it as a module, a cross-origin request.
  */
 export const MOD_SCHEME = { scheme: "hh-mod", privileges: { standard: true, secure: true, corsEnabled: true } } as const;
+
+type Scheme = { scheme: string; privileges?: Readonly<Record<string, boolean>> };
+
+/**
+ * `protocol` with its one registration (Electron takes one call, before "ready") also naming the privileged schemes of
+ * the core mods the harness declares (core-mod-list.ts). A scheme already in the call is not named twice.
+ */
+export function withModSchemes(
+  protocol: { registerSchemesAsPrivileged(schemes: Scheme[]): void },
+  declared: Readonly<Record<string, unknown>> | undefined,
+  list: Readonly<Record<string, { schemes?: readonly Scheme[] }>> = CORE_MOD_LIST,
+) {
+  return {
+    registerSchemesAsPrivileged(schemes: readonly Scheme[]): void {
+      const all = [...schemes];
+      for (const [id, mod] of Object.entries(list)) {
+        if (!declared || !Object.hasOwn(declared, id) || declared[id] === false) continue;
+        for (const s of mod.schemes ?? []) if (!all.some((a) => a.scheme === s.scheme)) all.push(s);
+      }
+      protocol.registerSchemesAsPrivileged(all);
+    },
+  };
+}
 
 export interface SchemeMod {
   mod: ResolvedMod;

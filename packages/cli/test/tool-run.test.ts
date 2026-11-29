@@ -120,8 +120,7 @@ export default defineHarness({
   actions: { look: { label: "Look", prompt: "./agent/tasks/look.md", cost: "light" } },
   path: ["look"],
   data: { notes: { scoped: false, key: "id", schema: z.object({ id: z.string(), text: z.string() }), agent: "read" } },
-  tools: { ${tools.map((t) => `${t}: "./tools/${t}.ts"`).join(", ")} },
-  secrets: [{ id: "api", label: "API key", help: "Any text: the tests never send it." }],
+  mods: { tools: { ${tools.map((t) => `${t}: "./tools/${t}.ts"`).join(", ")} }, secrets: { keys: [{ id: "api", label: "API key", help: "Any text: the tests never send it." }] } },
   author: "Human Harness tests",
 });
 `,
@@ -354,7 +353,7 @@ describe("humanharness tool run (tools spec §11, A5, A6)", () => {
 
   it("D0: a harness without tools refuses; an unknown id is a usage error", { timeout: 60_000 }, async () => {
     const dir = harness([]);
-    fs.writeFileSync(path.join(dir, "harness.config.ts"), fs.readFileSync(path.join(dir, "harness.config.ts"), "utf8").replace(/ {2}tools: \{[^\n]*\n/, ""));
+    fs.writeFileSync(path.join(dir, "harness.config.ts"), fs.readFileSync(path.join(dir, "harness.config.ts"), "utf8").replace(/tools: \{[^{}]*\}, /, ""));
     await expect(once(dir, { tool: "echo" }, fakeDeps().deps)).rejects.toThrow(new CliError("This harness declares no tools."));
     const other = harness(["echo"]);
     await expect(once(other, { tool: "nope" }, fakeDeps().deps)).rejects.toBeInstanceOf(UsageError);

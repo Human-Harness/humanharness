@@ -8,7 +8,6 @@ import { ScopePicker } from "./ScopePicker";
 import { type ChatPage, ChatView, type SendFn, type ShellBridge } from "./ChatView";
 import { Rail, SettingsGear, TopBar } from "./chrome";
 import { type AppState, type ChatSearchContext, type EngineStatus, type HarnessClient, type Layout, type LimitWindow, type SetupStepProps, type SetupStepsState, engineProblem, followLayout, isConfigured } from "./client";
-import { BackendCard } from "./hatches/BackendCard";
 import { type AppValue, AppProvider } from "./layout/app";
 import { LayoutOverlay, LayoutView } from "./layout/LayoutView";
 import { corePlace } from "./layout/CorePlace";
@@ -643,8 +642,7 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
             />
           </AppProvider>
         )}
-        {/* Hatches §4.3: only a harness with a backend gets the card and its listener (D0). */}
-        {state.hatches?.backend && <BackendCard client={client} />}
+        {corePlace(registry, "app.screen", { client, state, onChange: setState })}
       </div>
       {settings && (
         <SettingsPage

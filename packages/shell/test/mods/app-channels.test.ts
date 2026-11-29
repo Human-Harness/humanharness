@@ -10,13 +10,12 @@ async function host() {
 }
 
 // The reader's five, reviews' nine and the file timeline's three are the documents mod's. The context panel's seven, search's two,
-// language's five and the folder move left the app channels for their mods' own ipc (context-cleanup, search-cleanup,
-// language-channels, folder-channels).
+// language's five, the folder move, tools' and the backend's left the app channels for their mods' own ipc (context-cleanup,
+// search-cleanup, language-channels, folder-channels, tools-backend-channels).
 const READER = ["hh:readDocument", "hh:readImage", "hh:documentsExist", "hh:watchDocument", "hh:unwatchDocument"];
 const WRITES = ["Answer", "Comment", "EditDraft", "Reopen", "Send", "Approve", "ApprovedText"].map((n) => `hh:review${n}`);
 const FILES = ["hh:fileTimeline", "hh:fileDiff", "hh:fileRestore"];
-const ALL = [...READER, "hh:reviewView", "hh:reviewSummaries", ...WRITES, ...FILES];
-
+const DOCUMENTS = [...READER, "hh:reviewView", "hh:reviewSummaries", ...WRITES, ...FILES];
 function wired(h: ModHost) {
   const ipc = new Map<string, (sender: { id: number }, ...args: unknown[]) => unknown>();
   registerModAppChannels((channel, fn) => void ipc.set(channel, fn), () => h);
@@ -24,12 +23,12 @@ function wired(h: ModHost) {
 }
 
 describe("app channels a core mod answers", () => {
-  it("lists the reader's, reviews', the file timeline's channels, and registers each", async () => {
+  it("lists the documents mod's channels, and registers each", async () => {
     const h = await host();
     const handle = vi.fn();
-    expect(MOD_APP_CHANNELS).toEqual(ALL);
+    expect(MOD_APP_CHANNELS).toEqual(DOCUMENTS);
     registerModAppChannels(handle, () => h);
-    expect(handle.mock.calls.map(([channel]) => channel)).toEqual(ALL);
+    expect(handle.mock.calls.map(([channel]) => channel)).toEqual(DOCUMENTS);
   });
 
   it("with the mod off, answers each in the shape its caller handles", async () => {
@@ -44,6 +43,12 @@ describe("app channels a core mod answers", () => {
     expect(await call("hh:reviewSummaries", ["a.md", "b.md"])).toEqual([null, null]);
     expect(await call("hh:reviewSummaries", "a.md")).toEqual([]);
     for (const channel of FILES) expect(await call(channel, "a.md"), channel).toEqual({ ok: false, reason: "not-ready" });
+  });
+
+  it("with no mod host, answers as with the mod off", async () => {
+    const ipc = new Map<string, (sender: { id: number }, ...args: unknown[]) => unknown>();
+    registerModAppChannels((channel, fn) => void ipc.set(channel, fn), () => null);
+    expect(await ipc.get("hh:readImage")!({ id: 1 }, "a.png")).toBeNull();
   });
 
   it("refuses a channel that is not listed, so the former search channels are not reachable through `handle`", async () => {

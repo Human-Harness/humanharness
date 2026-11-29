@@ -31,7 +31,7 @@ import type { MaterialJobs } from "./material-jobs";
 import { modHistoryIgnores } from "./mods/services";
 import type { ModHost } from "./mods/host";
 import type { ResolvedMod } from "./mods/resolve";
-import { withModAgent } from "./mods/wiring";
+import { withModAgent, withModTaskServer } from "./mods/wiring";
 import { engineHold } from "./parallel-config";
 import type { PluginsController } from "./plugins";
 import { baseFor } from "./profile-base";
@@ -42,7 +42,6 @@ import type { SettingsController } from "./settings";
 import type { SharedConfigStore } from "./shared-config";
 import type { TaskManager } from "./task-manager";
 import type { TestHooks } from "./test-hooks";
-import type { ToolsHost } from "./tools/tools-host";
 import { EngineUnavailable, memoise } from "./turn-controller";
 import type { TurnGate } from "./turn-gate";
 import { type ValidationContext, configProblem } from "./validate";
@@ -66,7 +65,6 @@ export interface RuntimeWiringDeps {
   restores(): Pick<RestoreGuard, "settled">;
   pluginsCtl(): PluginsController | null;
   settingsCtl(): SettingsController | null;
-  toolsHost(): ToolsHost | null;
   host(): BoardHost | null;
   single(): { gate: TurnGate; turns: Turns } | null;
   singleParts: WeakMap<HarnessRuntime, { workspace: HarnessWorkspace; slot: SessionSlot }>;
@@ -141,8 +139,6 @@ export function createRuntimeWiring(d: RuntimeWiringDeps) {
     const harness = d.harness();
     const settings = d.settingsCtl();
     const plugins = d.pluginsCtl();
-    // The core `tools` server for task and job slots (tools spec §5): only with an `agent: "call"` tool (D0).
-    const tools = await d.toolsHost()?.workspaceOptions();
     return {
       harness,
       engine,
@@ -180,7 +176,8 @@ export function createRuntimeWiring(d: RuntimeWiringDeps) {
         ? { instructionSubagents: instructionSubagentsOption({ engineHost: d.engineHost, currentScope: () => d.tasks().currentScope(), boardMode: () => !!d.host() }) }
         : {}),
       // The asking slot names the caller (P3); createRuntime's only slot is "main".
-      ...(tools ? { tools } : {}),
+      // A core mod's own server (`ctx.app.taskServer`).
+      ...(await withModTaskServer(() => d.modHost())),
       onModels: (offer: Parameters<NonNullable<RuntimeOptions["onModels"]>>[0]) =>
         void d.shared().update(engine.id, { models: offer.models, efforts: offer.efforts }).catch((err: unknown) => console.error("Could not save the engine's models", err)),
     };

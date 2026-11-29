@@ -23,7 +23,9 @@ export default defineHarness({
   },
   path: ["forecast"],
   questions: { tier: "light" },
-  tools: { weather: "./tools/weather.ts" },
-  secrets: [{ id: "weather", label: "Weather API key", help: "Any text: the tests never send it." }],
+  mods: {
+    tools: { weather: "./tools/weather.ts" },
+    secrets: { keys: [{ id: "weather", label: "Weather API key", help: "Any text: the tests never send it." }] },
+  },
   author: "Human Harness tests",
 });

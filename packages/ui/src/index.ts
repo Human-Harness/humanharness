@@ -1,5 +1,6 @@
 import { Group, IconButton, Row, SecondaryPage, SectionHead } from "./guide";
 import { Toggle } from "./guide/Toggle";
+import { SecretField } from "./connections/SecretField";
 import { useDialogKeys } from "./focus";
 import { ChatView } from "./ChatView";
 import { Quiet, StatusLine } from "./SettingsPage";
@@ -49,6 +50,8 @@ export type { SetupStepKind, SetupStepKindProps } from "./layout/registry";
 export { ChatView };
 // The language mod's Settings row and dialogs (mods step 5): imported, then exported, so they stay core-only.
 export { Quiet, StatusLine, useDialogKeys };
+// A key's field, which the secrets mod's tab and step draw as Plugins does (core-only, as above).
+export { SecretField };
 // The History panel's page shell: imported, then exported, so it stays out of hh.d.ts like Settings' pieces below.
 export { IconButton, SecondaryPage };
 // A core mod's Settings tab builds with Settings' own pieces: imported, then exported, so hh-dts (which publishes only

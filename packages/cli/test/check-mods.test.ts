@@ -66,14 +66,14 @@ describe("check: mods and layouts", () => {
   }, 60_000);
 
   it("a mod folder the manifest doesn't declare is a warning that names the fix", async () => {
-    const dir = await fixture((d) => replaceIn(d, "harness.config.ts", "mods: { example: {} },", ""));
+    const dir = await fixture((d) => replaceIn(d, "harness.config.ts", "    example: {},\n", ""));
     expect(of(await checkHarness(dir), "mod")).toEqual([
       "warning mods/example mods/example is not in harness.config.ts → mods, so it is off: add `example: {}` to mods, or delete the folder.",
     ]);
   }, 60_000);
 
   it("a declared mod with no folder and no core mod of that id is an error", async () => {
-    const dir = await fixture((d) => replaceIn(d, "harness.config.ts", "mods: { example: {} },", "mods: { example: {}, ghost: {}, home: {} },"));
+    const dir = await fixture((d) => replaceIn(d, "harness.config.ts", "    example: {},\n", "    example: {},\n    ghost: {},\n    home: {},\n"));
     expect(of(await checkHarness(dir), "mod")).toEqual([
       "error harness.config.ts mods.ghost: there is no mods/ghost/ folder and no core mod with that id. Create the mod in mods/ghost/, or remove it from mods.",
     ]);

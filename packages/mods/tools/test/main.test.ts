@@ -131,6 +131,7 @@ function wire(o: { tools?: Record<string, string>; base?: () => Promise<string |
     }),
   };
   const ctx = {
+    config: o.tools ?? { count: "./tools/count.ts" },
     app,
     handle: (channel: string, fn: (...args: unknown[]) => unknown) => void seen.handles.set(channel, fn),
     push: (channel: string, value: unknown) => void seen.pushed.push({ channel, value }),

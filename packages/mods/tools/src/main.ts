@@ -14,10 +14,10 @@ export default defineMod({
     const app = ctx.app;
     // A headless run has no app: nothing to answer. The CLI runs the tools itself.
     if (!app) return;
+    // The config is the harness's tools by id. With none: no sandbox, no channel, no server.
+    if (Object.keys((ctx.config ?? {}) as object).length === 0) return;
     const code = app.harnessCode();
     const harness = code.harness as unknown as ToolsHarness;
-    // A harness with no tool of its own: no sandbox, no channel, no server.
-    if (Object.keys(harness.tools ?? {}).length === 0) return;
     // The sandbox runs on the shell's code, handed over: first.
     bindShellCode(code.shell as unknown as ShellCode);
     const sandbox = new ToolHost({ resources: code.shellResources, devTools: code.devTools, electron: code.electron as ToolHostDeps["electron"], log });

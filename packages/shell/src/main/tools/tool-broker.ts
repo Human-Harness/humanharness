@@ -3,6 +3,7 @@ import { promises as fs } from "node:fs";
 import { isIP } from "node:net";
 import path from "node:path";
 import { type HarnessSecret, SECRETS_MAX, type ToolMeta, redact } from "@humanharness/harness-sdk";
+import type { JobLimits } from "@humanharness/mod-sdk/core";
 import { Broker, type BrokerAnswer, type BrokerDataOp, type BrokerHandler, type BrokerRun, type CoreBrokerDeps } from "../broker/broker";
 import { CONTROLS, oneLine, str } from "../broker/broker-checks";
 import type { runFile } from "../plugin-exec";
@@ -48,16 +49,7 @@ export interface TraceLog {
   message: string;
 }
 
-/**
- * What a job run's slot may reach (its `permissions` narrowed from the harness's, jobs J2): a tool it calls never
- * fetches with `web: false` or runs a command with `exec: false`, whatever the job runs. A task's or the UI's call has
- * none (the harness's permissions, which `uses` already sits inside).
- */
-export interface JobLimits {
-  job: string;
-  web: boolean;
-  exec: boolean;
-}
+export type { JobLimits };
 
 /**
  * `logs`: the `ctx.log` lines kept per call (the first ones); `logLook`: how much of each line is kept for the

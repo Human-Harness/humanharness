@@ -340,10 +340,16 @@ export function createTaskDeps(d: TaskDepsDeps): TaskDeps {
     // An action's pre-steps and a part's expects (tools spec §6, §6.1). Getters: undefined without tools (no toolsHost)
     // or when no action declares them (D0).
     get prepare() {
+      // A core mod's own (`ctx.app.prepareTask`), in the core's place.
+      const seam = d.modHost()?.preparer();
+      if (seam) return seam as unknown as NonNullable<TaskDeps["prepare"]>;
       const tools = d.toolsHost();
       return tools && hasPre(d.harness()) ? tools.prepare : undefined;
     },
     get phaseEnded() {
+      // A core mod's own (`ctx.app` phaseEnded), in the core's place.
+      const seam = d.modHost()?.phaseEnder();
+      if (seam) return seam as unknown as NonNullable<TaskDeps["phaseEnded"]>;
       const tools = d.toolsHost();
       return tools && hasExpects(d.harness()) ? tools.phaseEnded : undefined;
     },

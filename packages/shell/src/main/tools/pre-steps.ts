@@ -1,4 +1,5 @@
 import type { PreStep, ToolMeta, ToolStep } from "@humanharness/harness-sdk";
+import type { StepValues } from "@humanharness/mod-sdk/core";
 import type { ToolAnswer, ToolCall } from "./tool-registry";
 
 /** At most this many items in one forEach (Decision 5). */
@@ -34,7 +35,7 @@ export interface PreRun {
 export type StepCallBase = Omit<ToolCall, "tool" | "args" | "inputs">;
 
 /** Earlier results by `as`: a value, or which tool failed to give it. */
-export type StepValues = Map<string, { ok: true; value: unknown } | { ok: false; tool: string }>;
+export type { StepValues };
 
 /**
  * One tool step's outcome. `summary` and `requestAi` are a job step's (slice 4, tools spec §7.3, §7.4): present only when

@@ -4,4 +4,4 @@
  * `src/` from `packages/mods/<id>/` to `out/core-mods/<id>/`. Sidekick runs only for a harness that declares it.
  * `schemes`: a mod's own privileged URL schemes, registered at start-up when a harness declares it (mod-scheme.ts).
  */
-export const CORE_MOD_LIST: Record<string, { on?: boolean; schemes?: readonly { scheme: string; privileges: Readonly<Record<string, boolean>> }[] }> = { sidekick: { on: true }, "history-view": { on: true }, "usage": { on: true }, "context-panel": { on: true }, search: { on: true }, documents: { on: true }, language: {}, "setup-interview": {}, "move-folder": {} };
+export const CORE_MOD_LIST: Record<string, { on?: boolean; schemes?: readonly { scheme: string; privileges: Readonly<Record<string, boolean>> }[] }> = { sidekick: { on: true }, "history-view": { on: true }, "usage": { on: true }, "context-panel": { on: true }, search: { on: true }, documents: { on: true }, language: {}, "setup-interview": {}, "move-folder": {}, tools: {}, secrets: {}, backend: {} };

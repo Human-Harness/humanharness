@@ -56,7 +56,7 @@ describe("the backend's wiring in main", () => {
         return fakeProcess();
       },
     });
-    const sup = backendFor(defineHarness({ ...plain, backend: "backend/index.ts" }), d)!;
+    const sup = backendFor(defineHarness({ ...plain, mods: { backend: { entry: "backend/index.ts" } } }), d)!;
     await sup.start(init);
     onEvent("tick", { n: 1 });
     expect(d.send.mock.calls).toEqual([
@@ -74,7 +74,7 @@ describe("the backend's wiring in main", () => {
         return fakeProcess();
       },
     });
-    const sup = backendFor(defineHarness({ ...plain, backend: "backend/index.ts" }), d)!;
+    const sup = backendFor(defineHarness({ ...plain, mods: { backend: { entry: "backend/index.ts" } } }), d)!;
     await sup.start(init);
     d.send.mockImplementation(() => {
       throw new Error("window gone");
@@ -90,7 +90,7 @@ describe("the backend's wiring in main", () => {
         throw new Error(`spawn ENOENT ${++t}`);
       },
     });
-    const sup = backendFor(defineHarness({ ...plain, backend: "backend/index.ts" }), d)!;
+    const sup = backendFor(defineHarness({ ...plain, mods: { backend: { entry: "backend/index.ts" } } }), d)!;
     await sup.start(init);
     // The first start, then three restarts: four attempts, then failed.
     expect(sup.state()).toBe("failed");

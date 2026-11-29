@@ -30,7 +30,7 @@ describe("harnessCatalog", () => {
     expect(c.coreLayouts).toEqual([{ name: "main", file: path.join(CORE, "packages", "shell", "src", "main", "mods", "default-layout.json") }]);
     expect(c.mods).toEqual([expect.objectContaining({ id: "example", blocks: ["card"], declared: true })]);
     expect(c.layouts).toEqual([{ name: "main" }]);
-    expect(c.declared).toEqual(["example"]);
+    expect(c.declared).toEqual(["example", "tools"]);
   });
 
   it("says there is no project yet, and that harness_init makes one", async () => {

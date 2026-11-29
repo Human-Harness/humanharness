@@ -14,7 +14,9 @@ export default defineHarness({
     triage: { label: "Triage", prompt: "./agent/tasks/triage.md", cost: "light" },
   },
   path: ["triage"],
-  secrets: [{ id: "jira", label: "Jira API token", help: "Create one at id.atlassian.com → Security → API tokens." }],
+  mods: {
+    secrets: { keys: [{ id: "jira", label: "Jira API token", help: "Create one at id.atlassian.com → Security → API tokens." }] },
+  },
   setup: [{ id: "jira", kind: "connect", label: "Connect Jira", required: true, secrets: ["jira"] }],
   author: "Human Harness tests",
 });

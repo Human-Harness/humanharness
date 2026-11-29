@@ -14,7 +14,9 @@ export default defineHarness({
   actions: {
     "write-a": { label: "Write A", prompt: "./agent/tasks/write-a.md", cost: "light" },
   },
-  tools: { "list-prs": "./tools/list-prs.ts" },
+  mods: {
+    tools: { "list-prs": "./tools/list-prs.ts" },
+  },
   jobs: {
     triage: {
       label: "Triage",

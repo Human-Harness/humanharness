@@ -90,7 +90,7 @@ describe("harness_init and harness_check", () => {
     expect(checked.json()).toMatchObject({ ok: true, errors: [] });
 
     const cat = (await call(client, "catalog")).json();
-    expect(cat).toMatchObject({ project: true, declared: ["example"] });
+    expect(cat).toMatchObject({ project: true, declared: ["example", "tools"] });
     expect((cat.coreMods as { id: string }[]).map((m) => m.id)).toContain("home");
     const cloned = await call(client, "mod_clone", { id: "home", as: "start" });
     expect(cloned.json()).toMatchObject({ id: "start", path: path.join(dir, "mods", "start"), clonedFrom: { id: "home" } });

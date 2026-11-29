@@ -11,7 +11,7 @@ const base = {
   id: "t", name: "T", core: "^0.1.0", engines: ["claude"], folder: { suggested: "Documents/T" }, instructions: "./AGENTS.md",
   permissions: { edit: "folder" as const, exec: false, web: false }, blocks: {}, author: "x",
   actions: { "triage-ci": { label: "Triage CI", prompt: "./prompts/triage.md", cost: "light" as const } },
-  tools: { "open-prs": "./tools/open-prs.ts", "pr-ci": "./tools/pr-ci.ts", "apply-triage": "./tools/apply-triage.ts" },
+  mods: { tools: { "open-prs": "./tools/open-prs.ts", "pr-ci": "./tools/pr-ci.ts", "apply-triage": "./tools/apply-triage.ts" } },
 };
 const Triage = z.object({ failing: z.array(z.string()), again: z.boolean() });
 const ai = (extra: Record<string, unknown> = {}) => ({ ai: "./jobs/classify.md", input: ["ci"], output: Triage, as: "triage", ...extra });
@@ -108,7 +108,7 @@ describe("job recipes in the manifest (tools spec §3, §7)", () => {
     expect(refusal(() => make({ s: recipe([{ tool: "nope" }]) }))).toContain('Job "s": steps[0]: "nope" is not a tool of this harness');
   });
   it("refuses a tool named step_output", () => {
-    expect(refusal(() => defineHarness({ ...base, tools: { step_output: "./tools/x.ts" } } as never))).toContain('Tool id "step_output" clashes with a block tool name');
+    expect(refusal(() => defineHarness({ ...base, mods: { tools: { step_output: "./tools/x.ts" } } } as never))).toContain('Tool id "step_output" clashes with a block tool name');
   });
   it("refuses a block named step_output", () => {
     expect(RESERVED_BLOCK_NAMES).toContain(STEP_OUTPUT_TOOL);
@@ -125,8 +125,8 @@ describe("loadHarness: an AI step's brief stays inside the harness folder", () =
   const write = (name: string, brief: string) => {
     const dir = path.join(root, name);
     fs.mkdirSync(dir);
-    const { tools: _t, ...rest } = base;
-    const manifest = { ...rest, id: name, tools: { "pr-ci": "./tools/pr-ci.ts" } };
+    const { mods: _m, ...rest } = base;
+    const manifest = { ...rest, id: name, mods: { tools: { "pr-ci": "./tools/pr-ci.ts" } } };
     const job = `{ label: "Sync", on: { manual: true }, steps: [{ tool: "pr-ci", as: "ci" }, { ai: ${JSON.stringify(brief)}, input: ["ci"], output: z.object({ ok: z.boolean() }) }] }`;
     fs.writeFileSync(
       path.join(dir, "harness.config.mjs"),

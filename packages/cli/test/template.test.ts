@@ -43,7 +43,7 @@ describe("template", () => {
 
   it("declares its mod and has no example_card block", () => {
     const config = read(TEMPLATE, "harness.config.ts");
-    expect(config).toContain("mods: { example: {} }");
+    expect(config).toContain("mods: {\n    example: {},\n");
     for (const file of FILES) expect(read(TEMPLATE, file)).not.toMatch(/example_card|exampleCard|ExampleCard/);
   });
 

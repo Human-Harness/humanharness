@@ -139,8 +139,7 @@ export default defineHarness({
   actions: { look: { label: "Look", prompt: "./agent/tasks/look.md", cost: "light" } },
   path: ["look"],
   data: { notes: { scoped: false, key: "id", schema: z.object({ id: z.string(), text: z.string() }), agent: "read" } },
-  tools: { ${tools.map((t) => `${t}: "./tools/${t}.ts"`).join(", ")} },
-  secrets: [{ id: "api", label: "API key", help: "Any text: the tests never send it." }],
+  mods: { tools: { ${tools.map((t) => `${t}: "./tools/${t}.ts"`).join(", ")} }, secrets: { keys: [{ id: "api", label: "API key", help: "Any text: the tests never send it." }] } },
   author: "Human Harness tests",
 });
 `,

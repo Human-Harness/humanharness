@@ -196,9 +196,9 @@ backend: "./backend/index.ts",
 
 The backend is the harness's own code, at the trust level of its MCP servers, which already run arbitrary code (spec §4.1). Nothing asks the person to approve it.
 
-- **Process.** `BackendProcess.start` (`packages/shell/src/main/backend/backend-process.ts`) spawns `launcher.command [...launcher.args, <entry's real path>]` on the MCP servers' launcher, `electronLauncher(process.execPath)`: Electron's own Node (`ELECTRON_RUN_AS_NODE=1`, Node 24), in the app and in `humanharness dev` alike. `cwd` is the harness folder; the environment is the app's (`process.env`) plus the launcher's; stdin and stdout are the protocol, stderr goes to `backend.log`. On macOS and Linux it gets its own process group (`detached`), so a stop reaches whatever it started.
+- **Process.** `BackendProcess.start` (`packages/mods/backend/src/backend-process.ts`) spawns `launcher.command [...launcher.args, <entry's real path>]` on the MCP servers' launcher, `electronLauncher(process.execPath)`: Electron's own Node (`ELECTRON_RUN_AS_NODE=1`, Node 24), in the app and in `humanharness dev` alike. `cwd` is the harness folder; the environment is the app's (`process.env`) plus the launcher's; stdin and stdout are the protocol, stderr goes to `backend.log`. On macOS and Linux it gets its own process group (`detached`), so a stop reaches whatever it started.
 - **TypeScript.** The backend ships and runs as its uncompiled `.ts` source: there is no compile step, and Electron's Node 24 strips the types when it loads the file. So a `.ts` backend may use only erasable syntax (no `enum`, no `namespace`, no parameter properties). From the SDK it may use `import type` only (`BackendInit`, `BackendScope` from `@humanharness/cli/sdk`, which re-exports `packages/harness-sdk/src/harness-backend.ts`): a value import, even of one of the limit constants, fails at load, because the SDK is `.ts` under `node_modules` and Node never strips types there. Copy a constant's value instead.
-- **When.** The first time the app is set up in this process (folder chosen, setup done): at start with the jobs' start moment, or when the setup's save finishes it (`backendReady` in `packages/shell/src/main/index.ts`). It doesn't wait for an engine. Never while the app quits.
+- **When.** The first time the app is set up in this process (folder chosen, setup done): at start with the jobs' start moment, or when the setup's save finishes it (the backend mod's `backendReady`, on `ctx.on.appReady`). It doesn't wait for an engine. Never while the app quits.
 - **No OS sandbox.** It runs as the same user as the app, so it can read and write whatever the person can. The boundaries below keep it from reaching the app's own state through the app; they don't confine the process.
 
 ### The protocol
@@ -324,9 +324,9 @@ End to end: `packages/e2e/tests/backend.spec.ts` (mock mode) runs the backend-ha
 ### Where to look
 
 - `packages/harness-sdk/src/hatches.ts` (`backendSchema`, `hasBackend`), `harness-backend.ts` (types and limits).
-- `packages/shell/src/main/backend/`: `backend-protocol.ts`, `backend-log.ts`, `backend-process.ts`, `backend-supervisor.ts`, `backend-ipc.ts` (`backendFor`, `registerBackendIpc`, `usableLinks`, `backendInit`, `BackendGeneration`); wiring in `index.ts` (`backendReady`, `backendRebase`, `backendScopes`, `backendLeaveBase`, the move's `closeRuntime`, `before-quit`).
+- `packages/mods/backend/src/` (the `backend` core mod): `backend-protocol.ts`, `backend-log.ts`, `backend-process.ts`, `backend-supervisor.ts`, `backend-ipc.ts` (`backendFor`, `registerBackendIpc`, `usableLinks`, `backendInit`, `BackendGeneration`), `backend-wiring.ts` (`backendReady`, `backendRebase`, `backendScopes`, `backendLeaveBase`) and `main.ts` (when each runs). The app's side (`ctx.app.backend`) is `packages/shell/src/main/backend/backend-wiring.ts`.
 - `packages/shell/src/preload/backend.ts`; `packages/ui/src/hatches/useBackend.ts`, `BackendCard.tsx`; `en.json` `hatches.backend*`.
-- Tests: `packages/shell/test/backend/` with fixtures in `packages/shell/test/fixtures/backends/`; `packages/ui/test/backend-ui.test.tsx`; `packages/e2e/tests/backend.spec.ts`.
+- Tests: `packages/mods/backend/test/` with fixtures in its `fixtures/backends/`; `packages/shell/test/backend/`; `packages/ui/test/backend-ui.test.tsx`; `packages/e2e/tests/backend.spec.ts`.
 - The fixture: `packages/fake-agent/fixtures/backend-harness/` (`backend/index.ts` and its panel, `ui/BackendPanel.tsx`); the demo has no backend.
 
 ## H3: engine config per scope

@@ -57,7 +57,8 @@ describe("the tools, secrets and backend core mods", () => {
   }, 60_000);
 
   it("are on for a harness that declares them, and register nothing yet", async () => {
-    const { h, handle } = await started({ tools: {}, secrets: { keys: [] }, backend: { entry: "./b.ts" } }, { coreApp: () => ({}) as never });
+    // Each with nothing to serve: no tools, no keys, no backend entry (main.test.ts of each covers the rest).
+    const { h, handle } = await started({ tools: {}, secrets: { keys: [] }, backend: {} }, { coreApp: () => ({}) as never });
     expect(on(h)).toEqual({ tools: true, secrets: true, backend: true });
     expect(h.view().filter((m) => m.problem !== undefined || m.failed !== undefined)).toEqual([]);
     expect(h.view().map((m) => m.registers)).toEqual([0, 1, 2].map(() => ({ hooks: [], ipc: [] })));

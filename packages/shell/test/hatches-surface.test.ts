@@ -154,7 +154,8 @@ describe("hatches IPC surface (hatches D0)", () => {
     expect(count(index, /\bbackend = /)).toBe(2);
     expect(index).toContain("set backend(v) {\n    backend = v;");
     expect(index).toMatch(/\bd\.backend = buildBackend\(d\.harness, \{/);
-    const ipc = await read(path.join("backend", "backend-ipc.ts"));
+    // The backend mod's source (shell's backend/backend-ipc.ts only re-exports it).
+    const ipc = await read(path.join("..", "..", "..", "mods", "backend", "src", "backend-ipc.ts"));
     const build = group(ipc, ipc.indexOf("export function buildBackend("), /\{/);
     expect(count(ipc, /\bbackendFor\(/)).toBe(2); // the definition and buildBackend's call
     expect(build).toMatch(/return backendFor\(harness, \{/);

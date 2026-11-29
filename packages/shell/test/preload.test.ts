@@ -175,7 +175,7 @@ describe("the preload's backend client", () => {
   });
 
   it("uses only channels backend-ipc.ts registers and main sends", async () => {
-    const ipc = await fs.readFile(path.resolve(__dirname, "../src/main/backend/backend-ipc.ts"), "utf8");
+    const ipc = await fs.readFile(path.resolve(__dirname, "../../mods/backend/src/backend-ipc.ts"), "utf8");
     for (const ch of ["hh:backendCall", "hh:backendState", "hh:backendRestart"]) expect(ipc).toContain(`handle("${ch}"`);
     for (const ch of ["hh:backendEvent", "hh:backendStateChange"]) expect(ipc).toContain(`d.send("${ch}"`);
   });

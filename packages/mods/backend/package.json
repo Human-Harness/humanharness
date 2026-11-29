@@ -7,6 +7,12 @@
   "exports": { ".": "./src/main.ts" },
   "scripts": { "typecheck": "tsc -p tsconfig.json" },
   "dependencies": {
-    "@humanharness/mod-sdk": "workspace:*"
+    "@humanharness/harness-sdk": "workspace:*",
+    "@humanharness/mod-sdk": "workspace:*",
+    "@humanharness/workspace": "workspace:*"
+  },
+  "devDependencies": {
+    "@humanharness/blocks": "workspace:*",
+    "@humanharness/protocol": "workspace:*"
   }
 }

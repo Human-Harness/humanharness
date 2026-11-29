@@ -1,7 +1,7 @@
 import type { BackendInit } from "@humanharness/harness-sdk";
 import { describe, expect, it } from "vitest";
-import type { BackendExit } from "../../src/main/backend/backend-process";
-import { BackendSupervisor, type BackendState, type SupervisedProcess } from "../../src/main/backend/backend-supervisor";
+import type { BackendExit } from "../src/backend-process";
+import { BackendSupervisor, type BackendState, type SupervisedProcess } from "../src/backend-supervisor";
 
 const init: BackendInit = { folder: "/w", scopes: [], language: "en", coreVersion: "0.1.0", dataDir: "/d", mock: false };
 const scope = { id: "s1", title: "One", linked: [{ key: "code", path: "/code", mode: "read" as const }] };

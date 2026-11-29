@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { BackendGeneration, type BackendIpcSupervisor, registerBackendIpc } from "../../src/main/backend/backend-ipc";
-import type { BackendState } from "../../src/main/backend/backend-supervisor";
+import { BackendGeneration, type BackendIpcSupervisor, registerBackendIpc } from "../src/backend-ipc";
+import type { BackendState } from "../src/backend-supervisor";
 
 /** The channels registered, by name, as `handle()` would keep them. */
 function rig(state: BackendState = "running", call?: (method: string, params: unknown) => Promise<unknown>) {

@@ -21,8 +21,8 @@ function group(text: string, start: number, opener = /[({]/): string {
 const count = (text: string, re: RegExp) => [...text.matchAll(new RegExp(re.source, "g"))].length;
 
 describe("recipes surface (tools spec §7; D0)", () => {
-  it("D0: buildJobsHost passes tools only when the tools host exists", async () => {
-    // jobs/jobs-wiring.ts builds the jobs host; index.ts passes it the tools host as a getter.
+  it("D0: buildJobsHost passes tools only when the harness has tools", async () => {
+    // jobs/jobs-wiring.ts builds the jobs host; index.ts passes it the view of the tools mod's service as a getter.
     const index = await read("index.ts");
     const wiring = await read("jobs/jobs-wiring.ts");
     const build = group(wiring, wiring.indexOf("function buildJobsHost("), /\{/);
@@ -32,12 +32,11 @@ describe("recipes surface (tools spec §7; D0)", () => {
     expect(count(build, /\btools: /)).toBe(1);
     expect(count(wiring, /\brecipeTools\(/)).toBe(2);
     expect(count(index, /\brecipeTools\(/)).toBe(0);
-    expect(index).toContain("  toolsHost: () => toolsHost,\n});");
-    // toolsHost is set (under hasTools) before buildJobsHost's first call, at "ready" (both in app-lifecycle.ts, the start-up).
+    expect(index).toContain('  toolsHost: () => (hasTools(harness) ? modRecipeTools(() => appMods.state.modHost?.provided<ProvidedTools>("tools")) : null),\n});');
+    // The view looks the service up at each use (tools-off.test.ts), so it does not wait for the mods to start.
     const start = await read("app-lifecycle.ts");
     expect(count(start, /\brecipeTools\(/)).toBe(0);
-    expect(start.indexOf("d.toolsHost = createToolsHost(")).toBeGreaterThan(0);
-    expect(start.indexOf("d.toolsHost = createToolsHost(")).toBeLessThan(start.indexOf("buildJobsHost(jobsWiring(), board.gate"));
+    expect(start).toContain("buildJobsHost(jobsWiring(), board.gate");
   });
 
   it("readBrief reads a brief only for a prompt job", async () => {

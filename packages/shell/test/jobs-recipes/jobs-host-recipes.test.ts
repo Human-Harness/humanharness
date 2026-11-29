@@ -7,8 +7,8 @@ import { type Event, type HarnessWorkspace, type SessionSlot, type SlotOptions, 
 import type { HistoryTrailer } from "@humanharness/workspace";
 import { JobLog } from "../../src/main/jobs/job-log";
 import { type JobsHostDeps, createJobsHost, singleGate } from "../../src/main/jobs/jobs-host";
-import { runToolStep } from "../../src/main/tools/pre-steps";
-import type { ToolAnswer, ToolCall } from "../../src/main/tools/tool-registry";
+import { runToolStep } from "../../../mods/tools/src/pre-steps";
+import type { ToolAnswer, ToolCall } from "../../../mods/tools/src/tool-registry";
 import type { UsageRecord } from "../../src/main/usage-log";
 
 afterEach(() => vi.restoreAllMocks());

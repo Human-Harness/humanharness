@@ -1,3 +1,4 @@
+import "../../../mods/tools/test/shell-code";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -5,8 +6,8 @@ import { type ToolMeta, z } from "@humanharness/harness-sdk";
 import type { ToolCallView } from "@humanharness/runtime";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { ToolDataCall } from "../../src/main/data-requests";
-import type { ToolChannel, ToolHostAnswer, ToolHostCall } from "../../src/main/tools/tool-host";
-import { type ToolsHarness, type ToolsHostDeps, createToolsHost, lastCallOf } from "../../src/main/tools/tools-host";
+import type { ToolChannel, ToolHostAnswer, ToolHostCall } from "../../../mods/tools/src/tool-host";
+import { type ToolsHarness, type ToolsHostDeps, createToolsHost, lastCallOf } from "../../../mods/tools/src/tools-host";
 
 const RUN = "run-1";
 let root: string;

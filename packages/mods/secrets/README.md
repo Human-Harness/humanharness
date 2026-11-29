@@ -20,7 +20,7 @@ Its config is `keys`, the list of keys the harness asks for. A `connect` setup s
   "Tools are off".
 - While this mod is off the channels answer as if the harness had no key
   (`packages/shell/src/main/mods/app-channels.ts`), and a `connect` step cannot be completed.
-- The core still builds its own controller for the app state, from `packages/shell/src/main/secrets/connections.ts`
-  (a re-export of this one).
+- The core builds no controller: it keeps the key store (`packages/shell/src/main/secrets/secret-store.ts`), and the
+  app state's `connections` comes from the manifest.
 - The manifest side is `packages/harness-sdk/src/feature-mods.ts`.
 - Tests are in `test/`; also `packages/shell/test/mods/feature-core-mods.test.ts`.

@@ -2,7 +2,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { HarnessClient } from "@humanharness/protocol";
-import { CONNECTIONS_IPC_CHANNELS } from "../src/main/secrets/connections-ipc";
+import { CONNECTIONS_IPC_CHANNELS } from "../../mods/secrets/src/connections-ipc";
 
 const electron = vi.hoisted(() => ({
   exposed: {} as Record<string, unknown>,
@@ -214,7 +214,7 @@ describe("the preload's connections namespace", () => {
     const ipc = await fs.readFile(path.resolve(__dirname, "../../mods/secrets/src/connections-ipc.ts"), "utf8");
     for (const ch of CONNECTIONS_IPC_CHANNELS) expect(ipc).toContain(`handle("${ch}"`);
     expect([...used].filter((ch) => typeof ch === "string" && ch.startsWith("hh:connections")).every((ch) => (CONNECTIONS_IPC_CHANNELS as readonly unknown[]).includes(ch))).toBe(true);
-    const main = await fs.readFile(path.resolve(__dirname, "../src/main/index.ts"), "utf8");
-    expect(main).toContain('sendToWindow("hh:connectionsChange"');
+    const main = await fs.readFile(path.resolve(__dirname, "../../mods/secrets/src/main.ts"), "utf8");
+    expect(main).toContain('ctx.push("hh:connectionsChange"');
   });
 });

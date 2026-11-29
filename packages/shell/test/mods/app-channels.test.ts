@@ -1,7 +1,6 @@
 import type { CoreMainCtx } from "@humanharness/mod-sdk/core";
-import type { InvokeChannel } from "@humanharness/protocol/channels";
 import { describe, expect, it, vi } from "vitest";
-import { type CoreAnswers, MOD_APP_CHANNELS, type MovedChannels, keepCoreAnswer, registerModAppChannels } from "../../src/main/mods/app-channels";
+import { MOD_APP_CHANNELS, registerModAppChannels } from "../../src/main/mods/app-channels";
 import { ModHost } from "../../src/main/mods/host";
 import { backendClient } from "../../src/preload/backend";
 
@@ -40,7 +39,7 @@ describe("app channels a core mod answers", () => {
     registerModAppChannels(handle, () => h);
     expect(handle.mock.calls.map(([channel]) => channel)).toEqual(DOCUMENTS);
     handle.mockClear();
-    registerModAppChannels(handle, () => h, { harness: {}, core: new Map() });
+    registerModAppChannels(handle, () => h, {});
     expect(handle.mock.calls.map(([channel]) => channel)).toEqual(DOCUMENTS);
   });
 
@@ -82,7 +81,7 @@ const FEATURES = {
 };
 
 describe("the channels tools, secrets and the backend move (mods step 6a)", () => {
-  function moved(h: () => ModHost | null, harness: unknown = FEATURES, core: CoreAnswers = new Map()) {
+  function moved(h: () => ModHost | null, harness: unknown = FEATURES) {
     const ipc = new Map<string, (sender: { id: number }, ...args: unknown[]) => unknown>();
     registerModAppChannels(
       (channel, fn) => {
@@ -91,7 +90,7 @@ describe("the channels tools, secrets and the backend move (mods step 6a)", () =
         ipc.set(channel, fn);
       },
       h,
-      { harness: harness as MovedChannels["harness"], core },
+      harness as Parameters<typeof registerModAppChannels>[2],
     );
     return { ipc, call: async (channel: string, ...args: unknown[]) => ipc.get(channel)!({ id: 1 }, ...args) };
   }
@@ -107,34 +106,21 @@ describe("the channels tools, secrets and the backend move (mods step 6a)", () =
     expect(registered(FEATURES)).toEqual(MOVED);
   });
 
-  it("keeps the core's own handler of a moved channel, and none of any other", () => {
-    const core: CoreAnswers = new Map();
-    expect(keepCoreAnswer(core, "hh:getState", () => 1)).toBe(false);
-    expect(keepCoreAnswer(core, "hh:readDocument", () => 1)).toBe(false);
-    for (const channel of MOVED) expect(keepCoreAnswer(core, channel as InvokeChannel, () => channel), channel).toBe(true);
-    expect([...core.keys()]).toEqual(MOVED);
-  });
-
-  it("answers with the core's own while no mod serves the feature, and with the mod's once one does", async () => {
-    const core: CoreAnswers = new Map();
-    keepCoreAnswer(core, "hh:toolsCall", (id: unknown, args: unknown) => ({ ok: true, result: ["core", id, args] }));
+  it("answers as off while no mod serves the feature, and with the mod's once one does", async () => {
     const h = await host();
     let current: ModHost | null = null;
-    const t = moved(() => current, FEATURES, core);
-    expect(await t.call("hh:toolsCall", "a", 1)).toEqual({ ok: true, result: ["core", "a", 1] });
+    const t = moved(() => current);
+    expect(await t.call("hh:toolsCall", "a", 1)).toEqual({ ok: false, error: "Tools are off" });
     current = h;
-    expect(await t.call("hh:toolsCall", "a", 2)).toEqual({ ok: true, result: ["core", "a", 2] });
+    expect(await t.call("hh:toolsCall", "a", 2)).toEqual({ ok: false, error: "Tools are off" });
     h.registerForTest("tools", "Tools", (c) => void (c as CoreMainCtx<unknown>).handle("hh:toolsCall", (id) => ({ ok: true, result: ["mod", id] })), { core: true });
     expect(await t.call("hh:toolsCall", "a", 3)).toEqual({ ok: true, result: ["mod", "a"] });
   });
 
-  it("with the feature's mod off, answers as data and never reaches the core's own", async () => {
+  it("with the feature's mod off, answers as data", async () => {
     const h = await host();
     vi.spyOn(h, "switchedOff").mockImplementation((id) => ["tools", "secrets", "backend"].includes(id));
-    const core: CoreAnswers = new Map();
-    const reached = vi.fn();
-    for (const channel of MOVED) keepCoreAnswer(core, channel as InvokeChannel, reached);
-    const t = moved(() => h, FEATURES, core);
+    const t = moved(() => h);
     expect(await t.call("hh:toolsCall", "a", {})).toEqual({ ok: false, error: "Tools are off" });
     expect(await t.call("hh:toolsTrace", "task")).toEqual([]);
     expect(await t.call("hh:connectionsGet")).toBeNull();
@@ -142,10 +128,9 @@ describe("the channels tools, secrets and the backend move (mods step 6a)", () =
       expect(await t.call(channel, "k", "v"), channel).toEqual({ ok: false, message: "Connections are off" });
     }
     for (const channel of BACKEND) await expect(t.call(channel), channel).rejects.toThrow(/^This harness has no backend$/);
-    expect(reached).not.toHaveBeenCalled();
   });
 
-  it("with no mod and no core handler left, answers as with the mod off", async () => {
+  it("with no mod host, answers as with the mod off", async () => {
     const t = moved(() => null);
     expect(await t.call("hh:toolsTrace", "task")).toEqual([]);
   });

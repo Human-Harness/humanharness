@@ -1,3 +1,4 @@
+import "./shell-code";
 import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import os from "node:os";
@@ -5,9 +6,9 @@ import path from "node:path";
 import type { ToolMeta } from "@humanharness/harness-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToolChannel, ToolHostAnswer, ToolHostCall } from "../src/tool-host";
-import { recordedToolTransport as fromEntry } from "../../../shell/src/main/tools/tool-cli";
+import { recordedToolTransport as fromEntry } from "../src/tool-cli";
 import { readToolRecordings, recordedToolTransport } from "../src/recorded-transport";
-import { type ToolsHarness, type ToolsHostDeps, createToolsHost } from "../../../shell/src/main/tools/tools-host";
+import { type ToolsHarness, type ToolsHostDeps, createToolsHost } from "../src/tools-host";
 
 const TASK = randomUUID();
 
@@ -223,7 +224,7 @@ describe("tools in mock mode (tools spec §12, A2, A7)", () => {
     expect(logs).toContain("mock/tools/net/001.json skipped");
   });
 
-  it("recordedToolTransport is the CLI's too (@humanharness/shell/tools)", () => {
+  it("recordedToolTransport is the CLI's too (@humanharness/mod-tools/cli)", () => {
     expect(fromEntry).toBe(recordedToolTransport);
   });
 });

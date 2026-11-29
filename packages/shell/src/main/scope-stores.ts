@@ -31,9 +31,6 @@ export interface ScopeStoresDeps {
   kickMaterial(): void;
   interruptTasks(): Promise<void>;
   rebasePlugins(): Promise<void>;
-  backendScopes(): Promise<void>;
-  backendLeaveBase(): Promise<void>;
-  backendRebase(): Promise<void>;
   /** The mod host, told when the profile's base arrives (core mods' `onRefresh`). Absent or null: no mods (D0). */
   modHost?(): { refresh(): Promise<void> } | null;
 }
@@ -118,8 +115,6 @@ export function createScopeStores(d: ScopeStoresDeps) {
   async function scopesChanged(): Promise<void> {
     // A scope made, archived or brought back: the Jobs section's rows follow (each active scope has its own).
     d.jobsChanged();
-    // A running backend hears the active scopes and their links (hatches spec §4.2). Without one, nothing (D0).
-    void d.backendScopes().catch((err: unknown) => console.error("Could not tell the backend the scopes", err));
     d.events().scopesChanged?.();
     try {
       sendToWindow("hh:scopes", await scopesView());
@@ -135,8 +130,6 @@ export function createScopeStores(d: ScopeStoresDeps) {
   async function arrivedInProfile(): Promise<void> {
     // Before anything reads the new base: the old profile's plugins stop, and nothing of theirs reaches the new one.
     await d.rebasePlugins();
-    // The old profile's backend too: stopped now, started in the new one once its scopes are settled (below).
-    await d.backendLeaveBase();
     await d.events().baseLeave?.();
     // Another profile is another folder: the reader's watches were checked against the old one.
     d.events().folderChanged();
@@ -158,8 +151,6 @@ export function createScopeStores(d: ScopeStoresDeps) {
     d.kickMaterial();
     // A profile chosen for the first time in this process: the jobs' start runs (Decision 7). Without jobs, nothing.
     void d.jobsReady().catch((err: unknown) => console.error("Could not start the jobs", err));
-    // The backend follows the base: started, or stopped and started in the new profile. Without one, nothing (D0).
-    void d.backendRebase().catch((err: unknown) => console.error("Could not move the backend to the profile", err));
     d.events().baseRebase?.();
   }
 

@@ -16,13 +16,21 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, "../../..");
 const fixture = path.resolve(here, "../fixtures/tool-host");
 
-/** tool-host.ts and its scheme as one CommonJS file, with the esbuild tsx carries (as `humanharness build`; no install). */
+/** tool-host.ts and its scheme, with the shell's code bound, as one CommonJS file, with the esbuild tsx carries (as `humanharness build`; no install). */
 async function bundleHost(outfile: string): Promise<void> {
   const tsx = createRequire(path.join(repo, "package.json")).resolve("tsx/package.json");
   const esbuild = createRequire(tsx)("esbuild") as { build(o: Record<string, unknown>): Promise<unknown> };
-  const tools = path.join(shellDir, "src/main/tools");
+  const tools = path.resolve(shellDir, "../mods/tools/src");
+  const contents = [
+    'import { toolsShellCode } from "../../../shell/src/main/plugin-cli";',
+    'import { bindShellCode } from "./shell-code";',
+    "bindShellCode(toolsShellCode);",
+    'export { ToolHost } from "./tool-host";',
+    'export { TOOL_SCHEME } from "./tool-protocol";',
+    "",
+  ].join("\n");
   await esbuild.build({
-    stdin: { contents: 'export { ToolHost } from "./tool-host";\nexport { TOOL_SCHEME } from "./tool-protocol";\n', resolveDir: tools, loader: "ts" },
+    stdin: { contents, resolveDir: tools, loader: "ts" },
     bundle: true,
     platform: "node",
     format: "cjs",

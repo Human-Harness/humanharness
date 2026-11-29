@@ -26,8 +26,9 @@ Its config is the map of the harness's tools, by id. `{}` declares the mod with 
 - The job runner is still the core's. It runs a recipe's tool steps over the provided service (`runToolStep`,
   `jobLimits`, `lastCallOf`, looked up at each use), temporary until it leaves the core
   (`packages/shell/src/main/jobs/recipe-tools.ts` has the types it takes).
-- While the mod is loaded, the core's `packages/shell/src/main/tools/tools-host.ts` starts nothing and goes to the
-  provided service; with the mod off or failed no tool runs.
+- The core builds no tools host. With the mod off or failed no tool runs: the tools' channels say tools are off, and
+  an action with `pre` refuses to start (`packages/shell/src/main/mods/tools-off.ts`, which also gives the job runner
+  its view of the provided service).
 - The CLI takes `@humanharness/mod-tools/cli` (`src/tool-cli.ts`, no Electron and no `node:vm` in its imports) and
   binds the shell's code itself, from `@humanharness/shell/plugins`.
 - The sandbox is here: `src/tool-host.ts` (the one module that touches Electron), `src/tool-protocol.ts` (the window's
@@ -35,7 +36,6 @@ Its config is the map of the harness's tools, by id. `{}` declares the mod with 
   `src/tool-fixture-files.ts`. The host page and its script stay in `packages/shell/resources/tool-host*`.
 - The mod imports no shell file (types aside, which the build erases). The shell's broker, plugin protocol checks,
   fixture reader, one-line rule and the tools' usage rows arrive through `src/shell-code.ts`, bound before first use (`main.ts` binds the
-  app's; Electron is handed over the same way, `ctx.app.harnessCode().electron`). The core's call sites reach the
-  mod's files through the re-exports in `packages/shell/src/main/tools/`, which bind them (`shell-code.ts` there).
+  app's; Electron is handed over the same way, `ctx.app.harnessCode().electron`).
 - The manifest side is `packages/harness-sdk/src/feature-mods.ts`.
 - Its tests are in `test/`, and `packages/shell/test/mods/feature-core-mods.test.ts` for the switch.

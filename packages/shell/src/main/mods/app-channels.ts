@@ -81,70 +81,42 @@ const OFF: Record<AppChannel, (args: unknown[]) => unknown> = {
 };
 
 type Declares = Pick<LoadedHarness, "tools" | "secrets" | "backend" | "setup">;
-/** A channel that is leaving the core for a feature's mod: whose it is, and which harness has it at all (D0). */
-interface Moved {
-  mod: "tools" | "secrets" | "backend";
-  declared(h: Declares): boolean;
-}
+/** A channel only some harnesses have at all (D0): whether `h` declares the feature its mod brings. */
+type Needs = (h: Declares) => boolean;
 
-const tools: Moved = { mod: "tools", declared: hasTools };
-const secrets: Moved = { mod: "secrets", declared: hasSecrets };
 /** Test is there only when a connect step names one. */
-const secretsTest: Moved = { mod: "secrets", declared: (h) => hasSecrets(h) && (h.setup ?? []).some((s) => s.kind === "connect" && s.test !== undefined) };
-const backend: Moved = { mod: "backend", declared: hasBackend };
+const secretsTest: Needs = (h) => hasSecrets(h) && (h.setup ?? []).some((s) => s.kind === "connect" && s.test !== undefined);
 
-const MOVED: Partial<Record<InvokeChannel, Moved>> = {
-  "hh:toolsCall": tools,
-  "hh:toolsTrace": tools,
-  "hh:connectionsGet": secrets,
-  "hh:connectionsSet": secrets,
-  "hh:connectionsDelete": secrets,
+const NEEDS: Partial<Record<InvokeChannel, Needs>> = {
+  "hh:toolsCall": hasTools,
+  "hh:toolsTrace": hasTools,
+  "hh:connectionsGet": hasSecrets,
+  "hh:connectionsSet": hasSecrets,
+  "hh:connectionsDelete": hasSecrets,
   "hh:connectionsTest": secretsTest,
-  "hh:backendCall": backend,
-  "hh:backendState": backend,
-  "hh:backendRestart": backend,
+  "hh:backendCall": hasBackend,
+  "hh:backendState": hasBackend,
+  "hh:backendRestart": hasBackend,
 };
-
-/** The core's own handlers of the moved channels, until their code leaves it. */
-export type CoreAnswers = Map<InvokeChannel, (...args: unknown[]) => unknown>;
-
-/**
- * Keeps the core's handler of a moved channel for `registerModAppChannels`, which registers it once for both: true when
- * kept, so the caller registers nothing (Electron takes one handler per channel).
- */
-export function keepCoreAnswer(kept: CoreAnswers, channel: InvokeChannel, fn: (...args: never[]) => unknown): boolean {
-  if (!MOVED[channel]) return false;
-  kept.set(channel, fn as (...args: unknown[]) => unknown);
-  return true;
-}
-
-export interface MovedChannels {
-  /** The loaded harness: a moved channel is registered only when it declares the feature. */
-  harness: Declares;
-  core: CoreAnswers;
-}
 
 /**
  * Registers each of `MOD_APP_CHANNELS` to the mod host: the call reaches the core mod that handles it, with the window
  * that asked and its arguments. With no host, or no mod on that handles it (the mod is off), the call is answered as
  * data (`OFF`), not thrown (the backend's say, as ever, that there is none).
  *
- * A moved channel is registered only with `moved` and for a harness with its feature. Until a mod serves it, the core's
- * own handler answers it, unless that feature's mod is switched off.
+ * A channel of a harness's feature is registered only for a `harness` that declares it.
  */
 export function registerModAppChannels(
   handleFrom: (channel: InvokeChannel, fn: (sender: CoreSender, ...args: unknown[]) => unknown) => void,
   host: () => ModHost | null,
-  moved?: MovedChannels,
+  harness?: Declares,
 ): void {
   for (const channel of MOD_APP_CHANNELS) {
-    const leaving = MOVED[channel];
-    if (leaving && !(moved && leaving.declared(moved.harness))) continue;
+    const needs = NEEDS[channel];
+    if (needs && !(harness && needs(harness))) continue;
     handleFrom(channel, (sender, ...args) => {
       const h = host();
-      if (h?.handles(channel)) return h.channel(channel, args, sender);
-      const core = leaving && !h?.switchedOff(leaving.mod) ? moved!.core.get(channel) : undefined;
-      return core ? core(...args) : OFF[channel](args);
+      return h?.handles(channel) ? h.channel(channel, args, sender) : OFF[channel](args);
     });
   }
 }

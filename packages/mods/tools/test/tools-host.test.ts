@@ -1,4 +1,4 @@
-import "../../../shell/src/main/tools/shell-code";
+import "./shell-code";
 import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import os from "node:os";
@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { ToolDataCall } from "../../../shell/src/main/data-requests";
 import { TOOLS_OFF_CRASHES } from "@humanharness/protocol";
 import { TOOLS_OFF, type ToolChannel, type ToolHostAnswer, type ToolHostCall } from "../src/tool-host";
-import { TOOL_BROKE, type ToolsHarness, type ToolsHostDeps, TOOLS_OFF_ITEM, createToolsHost, slotTaskOf, toolCallView, toolExecEnv } from "../src/tools-host";
+import { TOOL_BROKE, type ToolsHarness, type ToolsHostDeps, TOOLS_OFF_ITEM, createToolsHost, toolCallView, toolExecEnv, toolsService } from "../src/tools-host";
 
 const TASK = randomUUID();
 const RUN = randomUUID();
@@ -429,15 +429,14 @@ describe("createToolsHost (tools spec §4, §5)", () => {
     expect(t.openRuns()).toBe(0);
   });
 
-  it("a slot's task carries its trailer only when the trailer is that task's", async () => {
-    const task = { id: TASK, scope: "intro" };
-    const of = (trailer: { task: string } | undefined) => slotTaskOf({ runningTask: async () => task, trailerNow: async () => trailer });
-    expect(await of({ task: TASK })).toEqual({ id: TASK, scope: "intro", trailer: { task: TASK } });
-    // Read a moment apart, the open task may have changed between the two reads: no trailer then, never another task's.
-    expect(await of({ task: "other-task" })).toEqual({ id: TASK, scope: "intro" });
-    expect(await of(undefined)).toEqual({ id: TASK, scope: "intro" });
-    expect(await slotTaskOf({ runningTask: async () => null, trailerNow: async () => ({ task: TASK }) })).toBeNull();
-    expect(await slotTaskOf(undefined)).toBeNull();
+  it("the provided service answers a run's trace, which a recipe run's line is read from", async () => {
+    await built();
+    const { t } = wire();
+    await t.start();
+    const asked: string[] = [];
+    await toolsService({ ...t, trace: async (id) => (asked.push(id), []) }).trace(RUN);
+    expect(asked).toEqual([RUN]);
+    expect(await toolsService(t).trace(RUN)).toEqual(await t.trace(RUN));
   });
 
   it("a catalogue left by an earlier start is removed when tools are off or none is agent: call", async () => {

@@ -20,8 +20,8 @@ Its config is `entry`, the script the app runs. See `docs/architecture/hatches.m
 - Nothing here names an engine's folder or reads a credential (B9, checked in `test/backend-wiring.test.ts`).
 - While this mod is off the channels answer as if the harness had none
   (`packages/shell/src/main/mods/app-channels.ts`).
-- `packages/shell/src/main/backend/` re-exports these files. Its `backend-wiring.ts` is the app's side:
-  `ctx.app.backend`, and the core's own wiring, which does nothing once this mod is there.
+- The app's side is `ctx.app.backend` (`packages/shell/src/main/mods/core-backend.ts`); the core runs no backend of
+  its own.
 - The manifest side is `packages/harness-sdk/src/feature-mods.ts`.
 - Tests are in `test/`; also `packages/shell/test/backend/backend-core.test.ts` and
   `packages/shell/test/mods/feature-core-mods.test.ts`.

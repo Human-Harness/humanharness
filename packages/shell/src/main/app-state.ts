@@ -6,6 +6,7 @@ import {
   type LoadedHarness,
   hasModes,
   hasSecrets,
+  hasTools,
   inputSpecs,
   pluginsAccepted,
   profileFormSpec,
@@ -23,6 +24,7 @@ import { cleanModels } from "./models";
 import type { ModHost } from "./mods/host";
 import { engineHold, parallelInfo } from "./parallel-config";
 import { type ResolvedReference, displayPath } from "./references";
+import { TOOLS_OFF } from "./mods/tools-off";
 import { setupStepViews } from "./setup-steps";
 import { type TestHooks, isMockEngine, mockEngineText } from "./test-hooks";
 
@@ -35,8 +37,6 @@ export interface AppStateDeps {
   pluginsCtl(): unknown;
   /** The mod host, which serves setup step kinds and says which feature mods are off; null before it exists. */
   modHost?(): (Pick<ModHost, "setupStep"> & ModsOfState) | null;
-  /** The tools host, or null without tools. */
-  toolsHost(): { info(): NonNullable<AppState["tools"]> } | null;
   /** The engines this build offers. */
   offered(): EngineDef[];
   harnessLogo(): Promise<string | null>;
@@ -216,8 +216,8 @@ export function createAppState(d: AppStateDeps): () => Promise<AppState> {
       ...(hatches ? { hatches } : {}),
       // Only a harness that declares secrets sends this: Settings › Connections (tools spec §9, D0).
       ...(hasSecrets(harness) ? { connections: { count: harness.secrets!.length } } : {}),
-      // Only a harness that declares tools sends this: their ids and why they are off, if they are (tools spec §5, D0).
-      ...(d.toolsHost() ? { tools: d.toolsHost()!.info() } : {}),
+      // Only a harness that declares tools sends this: their ids, off until a running mod says more (`whileModsOn`).
+      ...(hasTools(harness) ? { tools: { ids: Object.keys(harness.tools ?? {}).sort(), off: TOOLS_OFF } } : {}),
       references: (await referencesFor(saved.folder)).map((r) => ({ id: r.id, label: r.label, path: displayPath(r.path, os.homedir()) })),
       models: await modelsView(),
       backup: await backupView(saved.folder),

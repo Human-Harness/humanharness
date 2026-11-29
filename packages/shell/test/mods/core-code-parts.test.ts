@@ -2,7 +2,7 @@
 // (mods step 6a, job api-agent): built from the start-up's own parts (mods/code-parts.ts).
 import { describe, expect, it, vi } from "vitest";
 import type { LoadedHarness } from "@humanharness/harness-sdk";
-import { type CodeSources, codeParts } from "../../src/main/mods/code-parts";
+import { type CodeSources, codeParts, slotTaskOf } from "../../src/main/mods/code-parts";
 
 const data = vi.hoisted(() => ({ calls: [] as unknown[] }));
 vi.mock("../../src/main/data-requests", () => ({
@@ -65,6 +65,19 @@ describe("a call a mod shows on a task", () => {
     parts.toolCall("gone", { id: "c1" });
     expect(lane.emit).toHaveBeenCalledExactlyOnceWith(event);
     expect(d.emit).not.toHaveBeenCalled();
+  });
+});
+
+describe("a slot's task", () => {
+  it("carries its trailer only when the trailer is that task's", async () => {
+    const task = { id: "t1", scope: "intro" };
+    const of = (trailer: { task: string } | undefined) => slotTaskOf({ runningTask: async () => task, trailerNow: async () => trailer });
+    expect(await of({ task: "t1" })).toEqual({ id: "t1", scope: "intro", trailer: { task: "t1" } });
+    // Read a moment apart, the open task may have changed between the two reads: no trailer then, never another task's.
+    expect(await of({ task: "other-task" })).toEqual({ id: "t1", scope: "intro" });
+    expect(await of(undefined)).toEqual({ id: "t1", scope: "intro" });
+    expect(await slotTaskOf({ runningTask: async () => null, trailerNow: async () => ({ task: "t1" }) })).toBeNull();
+    expect(await slotTaskOf(undefined)).toBeNull();
   });
 });
 

@@ -2,6 +2,8 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { HarnessClient } from "@humanharness/protocol";
+import { ModHost } from "../src/main/mods/host";
+import { registerModCall } from "../src/main/mods/mod-call-ipc";
 
 const electron = vi.hoisted(() => ({
   exposed: {} as Record<string, unknown>,
@@ -125,57 +127,170 @@ describe("the preload's linked-folder calls", () => {
   });
 });
 
-/** `client.backend` (hatches spec §4.2): main registers its channels only with `backend` (D0). */
+/** What `client.<mod>` invokes: the mod's own name, its arguments as one list. */
+const modCall = (id: string, name: string, ...args: unknown[]) => ["hh:modCall", id, name, args];
+/** An error as Electron hands it to the window. */
+const remote = (message: string) => new Error(`Error invoking remote method 'hh:modCall': Error: ${message}`);
+/** Main's refusals when nothing of mod `id` answers `name`: it is off, not there, or on without the name. */
+const refusals = (id: string, name: string) => [`Mod "${id}" is off`, `No mod "${id}"`, `Mod "${id}" has no channel "${name}"`];
+
+/** The newest `hh:modPush` listener, as main's pushes reach it. */
+function pushes() {
+  const [channel, handler] = electron.on.mock.calls.at(-1)!;
+  expect(channel).toBe("hh:modPush");
+  return { handler, send: (id: string, name: string, value: unknown) => void (handler as (e: unknown, v: unknown) => void)({}, { id, name, value }) };
+}
+
+/** A real mod host behind main's `hh:modCall`, answering as Electron does: a thrown error comes back wrapped. */
+async function overMain() {
+  const host = new ModHost({ config: { load: async () => undefined, saveFailed: vi.fn(async () => {}) }, services: () => ({}), notice: vi.fn(), changed: vi.fn(), hookMs: 20 });
+  await host.start([]);
+  const handlers = new Map<string, (...args: unknown[]) => unknown>();
+  registerModCall((channel, fn) => void handlers.set(channel, fn as (...args: unknown[]) => unknown), host.call.bind(host));
+  electron.invoke.mockImplementation(async (channel, ...args) => {
+    try {
+      return await handlers.get(channel as string)!(...args);
+    } catch (err) {
+      throw new Error(`Error invoking remote method '${String(channel)}': ${String(err)}`);
+    }
+  });
+  return host;
+}
+
+/** `client.tools` (tools spec §5): the tools mod's own names (D0: only a harness with tools registers them). */
+describe("the preload's tools client", () => {
+  it("call and trace reach the tools mod's own names with the arguments as one list", async () => {
+    electron.invoke.mockReset();
+    electron.invoke.mockResolvedValueOnce({ ok: true, result: 3 });
+    expect(await client.tools.call("count", { n: 1 })).toEqual({ ok: true, result: 3 });
+    electron.invoke.mockResolvedValueOnce([]);
+    expect(await client.tools.trace("task")).toEqual([]);
+    expect(electron.invoke.mock.calls).toEqual([modCall("tools", "call", "count", { n: 1 }), modCall("tools", "trace", "task")]);
+  });
+
+  it("with the mod off, answers as data: tools are off, and no trace", async () => {
+    for (const message of refusals("tools", "call")) {
+      electron.invoke.mockRejectedValueOnce(remote(message));
+      expect(await client.tools.call("count"), message).toEqual({ ok: false, error: "Tools are off" });
+    }
+    for (const message of refusals("tools", "trace")) {
+      electron.invoke.mockRejectedValueOnce(remote(message));
+      expect(await client.tools.trace("task"), message).toEqual([]);
+    }
+  });
+
+  it("any other failure still rejects", async () => {
+    for (const message of ["Invalid mod call", 'Mod "backend" is off', 'The tool said: No mod "tools"']) {
+      electron.invoke.mockRejectedValueOnce(remote(message));
+      await expect(client.tools.call("count"), message).rejects.toThrow(message);
+    }
+  });
+
+  it("onChange hears only the tools mod's changed push", () => {
+    const heard: unknown[] = [];
+    const off = client.tools.onChange((i) => heard.push(i));
+    const { handler, send } = pushes();
+    send("tools", "changed", { ids: ["a"] });
+    send("tools", "other", 1);
+    send("backend", "changed", 2);
+    expect(heard).toEqual([{ ids: ["a"] }]);
+    off();
+    expect(electron.removeListener).toHaveBeenCalledWith("hh:modPush", handler);
+  });
+
+  it("answers off through main while no tools mod runs, and with the mod's once one does", async () => {
+    const host = await overMain();
+    expect(await client.tools.call("a", 1)).toEqual({ ok: false, error: "Tools are off" });
+    expect(await client.tools.trace("task")).toEqual([]);
+    host.registerForTest("tools", "Tools", (c) => void c.ipc("call", (payload) => ({ ok: true, result: payload })), { core: true });
+    expect(await client.tools.call("a", 2)).toEqual({ ok: true, result: ["a", 2] });
+    // On without the name: as off.
+    expect(await client.tools.trace("task")).toEqual([]);
+  });
+});
+
+/** `client.backend` (hatches spec §4.2): the backend mod's own names (D0: only a harness with `backend` registers them). */
 describe("the preload's backend client", () => {
-  it("call invokes hh:backendCall with the method and params; state and restart their channels", async () => {
-    electron.invoke.mockClear();
+  it("call reaches the mod with the method and params; state and restart their names", async () => {
+    electron.invoke.mockReset();
     electron.invoke.mockResolvedValueOnce({ echo: 1 });
     expect(await client.backend.call("echo", { a: 1 })).toEqual({ echo: 1 });
     electron.invoke.mockResolvedValueOnce("running");
     expect(await client.backend.state()).toBe("running");
-    await client.backend.restart();
-    expect(electron.invoke.mock.calls).toEqual([["hh:backendCall", "echo", { a: 1 }], ["hh:backendState"], ["hh:backendRestart"]]);
+    expect(await client.backend.restart()).toBeUndefined();
+    expect(electron.invoke.mock.calls).toEqual([modCall("backend", "call", "echo", { a: 1 }), modCall("backend", "state"), modCall("backend", "restart")]);
   });
 
-  it("a refusal reaches the harness with main's own message; without a backend, 'This harness has no backend'", async () => {
-    electron.invoke.mockRejectedValueOnce(new Error("Error invoking remote method 'hh:backendCall': Error: The backend didn't answer in time"));
-    await expect(client.backend.call("slow")).rejects.toThrow(/^The backend didn't answer in time$/);
-    electron.invoke.mockRejectedValueOnce(new Error("Error invoking remote method 'hh:backendCall': Error: No handler registered for 'hh:backendCall'"));
-    await expect(client.backend.call("echo")).rejects.toThrow(/^This harness has no backend$/);
-    electron.invoke.mockRejectedValueOnce(new Error("Error invoking remote method 'hh:backendState': Error: No handler registered for 'hh:backendState'"));
-    await expect(client.backend.state()).rejects.toThrow(/^This harness has no backend$/);
+  it("with the mod off, every call says: This harness has no backend", async () => {
+    const asks = { call: () => client.backend.call("m", {}), state: () => client.backend.state(), restart: () => client.backend.restart() };
+    for (const [name, ask] of Object.entries(asks)) {
+      for (const message of refusals("backend", name)) {
+        electron.invoke.mockRejectedValueOnce(remote(message));
+        await expect(ask(), message).rejects.toThrow(/^This harness has no backend$/);
+      }
+    }
   });
 
-  it("on subscribes to hh:backendEvent and calls the listener only for its event", () => {
+  it("the backend's own errors and timeouts reach the harness with their message, without Electron's wrapper", async () => {
+    for (const message of ["The backend didn't answer in time", "Too large", 'No mod "backend" here', 'Mod "tools" is off', 'boom: Mod "backend" is off']) {
+      electron.invoke.mockRejectedValueOnce(remote(message));
+      const err = (await client.backend.call("slow").catch((e: unknown) => e)) as Error;
+      expect(err.message).toBe(message);
+    }
+  });
+
+  it("answers off through main while no backend mod runs", async () => {
+    await overMain();
+    for (const ask of [() => client.backend.call("m", {}), () => client.backend.state(), () => client.backend.restart()]) {
+      await expect(ask()).rejects.toThrow(/^This harness has no backend$/);
+    }
+  });
+
+  it("a call longer than the guard's time answers and gives the mod no strike; its error arrives as it is", async () => {
+    const host = await overMain();
+    host.registerForTest(
+      "backend",
+      "Backend",
+      (c) =>
+        void c.ipc("call", async (payload) => {
+          const [method] = payload as [string];
+          await new Promise((r) => setTimeout(r, 40));
+          if (method === "boom") throw new Error("The backend didn't answer in time");
+          return method;
+        }),
+      { core: true },
+    );
+    // Past the host's guard (20 ms here, 5 s in the app), more often than the three strikes that turn a mod off.
+    for (let i = 0; i < 4; i++) await expect(client.backend.call("boom")).rejects.toThrow(/^The backend didn't answer in time$/);
+    expect(await client.backend.call("slow")).toBe("slow");
+    expect(host.info("backend")?.on).toBe(true);
+  });
+
+  it("on hears the backend mod's event push, and calls the listener only for its event", () => {
     const heard: unknown[] = [];
     const off = client.backend.on("tick", (d) => heard.push(d));
-    const [channel, handler] = electron.on.mock.calls.at(-1)!;
-    expect(channel).toBe("hh:backendEvent");
-    const send = handler as (e: unknown, v: unknown) => void;
-    send({}, { event: "tick", data: { n: 1 } });
-    send({}, { event: "tock", data: { n: 2 } });
-    send({}, null);
-    send({}, "tick");
-    send({}, { event: "tick" });
+    const { handler, send } = pushes();
+    send("backend", "event", { event: "tick", data: { n: 1 } });
+    send("backend", "event", { event: "tock", data: { n: 2 } });
+    send("backend", "event", null);
+    send("backend", "event", "tick");
+    send("backend", "event", { event: "tick" });
+    send("backend", "state", { event: "tick", data: 3 });
+    send("tools", "event", { event: "tick", data: 4 });
     expect(heard).toEqual([{ n: 1 }, undefined]);
     off();
-    expect(electron.removeListener).toHaveBeenCalledWith("hh:backendEvent", handler);
+    expect(electron.removeListener).toHaveBeenCalledWith("hh:modPush", handler);
   });
 
-  it("onState listens on hh:backendStateChange and passes only known states", () => {
+  it("onState hears the backend mod's state push and passes only known states", () => {
     const heard: unknown[] = [];
     const off = client.backend.onState((s) => heard.push(s));
-    const [channel, handler] = electron.on.mock.calls.at(-1)!;
-    expect(channel).toBe("hh:backendStateChange");
-    for (const s of ["starting", "running", "bogus", "failed", "stopped", 3]) (handler as (e: unknown, v: unknown) => void)({}, s);
+    const { handler, send } = pushes();
+    for (const s of ["starting", "running", "bogus", "failed", "stopped", 3]) send("backend", "state", s);
+    send("tools", "state", "running");
+    send("backend", "event", "running");
     expect(heard).toEqual(["starting", "running", "failed", "stopped"]);
     off();
-    expect(electron.removeListener).toHaveBeenCalledWith("hh:backendStateChange", handler);
-  });
-
-  it("uses only channels backend-ipc.ts registers and main sends", async () => {
-    const ipc = await fs.readFile(path.resolve(__dirname, "../../mods/backend/src/backend-ipc.ts"), "utf8");
-    for (const ch of ["hh:backendCall", "hh:backendState", "hh:backendRestart"]) expect(ipc).toContain(`handle("${ch}"`);
-    for (const ch of ["hh:backendEvent", "hh:backendStateChange"]) expect(ipc).toContain(`d.send("${ch}"`);
+    expect(electron.removeListener).toHaveBeenCalledWith("hh:modPush", handler);
   });
 });

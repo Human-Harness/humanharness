@@ -150,8 +150,7 @@ export function registerAppIpc(d: LifecycleDeps): void {
   if (hasEnginePresets(d.harness)) void d.pruneEngineConfig();
   d.handleAll(dataIpc({ harness: () => d.harness, scopesSettled: d.scopesSettled, harnessUiData: d.harnessUiData, currentHistory: d.currentHistory }));
   // The app channels a core mod answers (Sidekick's, sidekick spec §7): each call goes to the mod host.
-  // A feature's channels (tools, Connections, the backend) only for a harness that declares it (D0).
-  registerModAppChannels(d.handleFrom, () => d.appMods.state.modHost, d.harness);
+  registerModAppChannels(d.handleFrom, () => d.appMods.state.modHost);
   // The layout the screen shows (minimal-core spec §5.2).
   d.handle("hh:layout", () => shownLayout(appHome(app.getPath("userData"), d.harness.id)));
   // The person's pick (0b2): written in the home folder's settings.json; the watcher redraws the window too.

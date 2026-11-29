@@ -41,7 +41,9 @@ describe("the IPC surface (plugins spec B5)", () => {
     expect(named.sort()).toEqual(["app-lifecycle.ts", "index.ts", "mods/tools/src/tool-host.ts", "plugin-host.ts"]);
     // An alias (`const x = wc.ipc; x.on(…)`) would pass the test above: name `.ipc` only where it is allowed too.
     // plugin-host.ts registers on ipcMain, not on a webContents' own `.ipc`: nothing names `.ipc`.
-    const ipc = (await ipcSources()).filter(([, text]) => /\.ipc\b/.test(text)).map(([f]) => f);
+    // The one exception is not Electron's: the tools mod's call of `ctx.ipc`, its own channels on the mod host.
+    const own = (f: string, text: string) => (f === "mods/tools/src/main.ts" ? text.replaceAll("ctx.ipc(", "") : text);
+    const ipc = (await ipcSources()).filter(([f, text]) => /\.ipc\b/.test(own(f, text))).map(([f]) => f);
     expect(ipc.sort()).toEqual([]);
   });
 });

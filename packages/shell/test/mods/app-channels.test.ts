@@ -2,7 +2,6 @@ import type { CoreMainCtx } from "@humanharness/mod-sdk/core";
 import { describe, expect, it, vi } from "vitest";
 import { MOD_APP_CHANNELS, registerModAppChannels } from "../../src/main/mods/app-channels";
 import { ModHost } from "../../src/main/mods/host";
-import { backendClient } from "../../src/preload/backend";
 
 async function host() {
   const h = new ModHost({ config: { load: async () => undefined, saveFailed: vi.fn(async () => {}) }, services: () => ({}), notice: vi.fn(), changed: vi.fn() });
@@ -11,18 +10,12 @@ async function host() {
 }
 
 // The reader's five, reviews' nine and the file timeline's three are the documents mod's. The context panel's seven, search's two,
-// language's five and the folder move left the app channels for their mods' own ipc (context-cleanup, search-cleanup,
-// language-channels, folder-channels).
+// language's five, the folder move, tools' and the backend's left the app channels for their mods' own ipc (context-cleanup,
+// search-cleanup, language-channels, folder-channels, tools-backend-channels).
 const READER = ["hh:readDocument", "hh:readImage", "hh:documentsExist", "hh:watchDocument", "hh:unwatchDocument"];
 const WRITES = ["Answer", "Comment", "EditDraft", "Reopen", "Send", "Approve", "ApprovedText"].map((n) => `hh:review${n}`);
 const FILES = ["hh:fileTimeline", "hh:fileDiff", "hh:fileRestore"];
 const DOCUMENTS = [...READER, "hh:reviewView", "hh:reviewSummaries", ...WRITES, ...FILES];
-// Tools' and the backend's (mods step 6a), until each takes the mod's own name.
-const TOOLS = ["hh:toolsCall", "hh:toolsTrace"];
-const BACKEND = ["hh:backendCall", "hh:backendState", "hh:backendRestart"];
-const MOVED = [...TOOLS, ...BACKEND];
-const ALL = [...DOCUMENTS, ...MOVED];
-
 function wired(h: ModHost) {
   const ipc = new Map<string, (sender: { id: number }, ...args: unknown[]) => unknown>();
   registerModAppChannels((channel, fn) => void ipc.set(channel, fn), () => h);
@@ -30,14 +23,11 @@ function wired(h: ModHost) {
 }
 
 describe("app channels a core mod answers", () => {
-  it("lists the documents mod's channels and the moved ones; without a harness's feature only the former are registered (D0)", async () => {
+  it("lists the documents mod's channels, and registers each", async () => {
     const h = await host();
     const handle = vi.fn();
-    expect(MOD_APP_CHANNELS).toEqual(ALL);
+    expect(MOD_APP_CHANNELS).toEqual(DOCUMENTS);
     registerModAppChannels(handle, () => h);
-    expect(handle.mock.calls.map(([channel]) => channel)).toEqual(DOCUMENTS);
-    handle.mockClear();
-    registerModAppChannels(handle, () => h, {});
     expect(handle.mock.calls.map(([channel]) => channel)).toEqual(DOCUMENTS);
   });
 
@@ -55,6 +45,12 @@ describe("app channels a core mod answers", () => {
     for (const channel of FILES) expect(await call(channel, "a.md"), channel).toEqual({ ok: false, reason: "not-ready" });
   });
 
+  it("with no mod host, answers as with the mod off", async () => {
+    const ipc = new Map<string, (sender: { id: number }, ...args: unknown[]) => unknown>();
+    registerModAppChannels((channel, fn) => void ipc.set(channel, fn), () => null);
+    expect(await ipc.get("hh:readImage")!({ id: 1 }, "a.png")).toBeNull();
+  });
+
   it("refuses a channel that is not listed, so the former search channels are not reachable through `handle`", async () => {
     const h = await host();
     let thrown: unknown;
@@ -67,74 +63,5 @@ describe("app channels a core mod answers", () => {
     }, { core: true });
     expect(String(thrown)).toMatch(/Not an app channel a core mod answers/);
     expect(h.handles("hh:search")).toBe(false);
-  });
-});
-
-/** A harness with both features. */
-const FEATURES = {
-  tools: { a: "./tools/a.ts" },
-  backend: "backend.ts",
-};
-
-describe("the channels tools and the backend move (mods step 6a)", () => {
-  function moved(h: () => ModHost | null, harness: unknown = FEATURES) {
-    const ipc = new Map<string, (sender: { id: number }, ...args: unknown[]) => unknown>();
-    registerModAppChannels(
-      (channel, fn) => {
-        // Electron throws on a second handler of a channel.
-        if (ipc.has(channel)) throw new Error(`Attempted to register a second handler for '${channel}'`);
-        ipc.set(channel, fn);
-      },
-      h,
-      harness as Parameters<typeof registerModAppChannels>[2],
-    );
-    return { ipc, call: async (channel: string, ...args: unknown[]) => ipc.get(channel)!({ id: 1 }, ...args) };
-  }
-  const registered = (harness: unknown) => [...moved(() => null, harness).ipc.keys()].filter((c) => MOVED.includes(c));
-
-  it("registers only a declared feature's (D0)", () => {
-    expect(registered({})).toEqual([]);
-    expect(registered({ tools: {} })).toEqual([]);
-    expect(registered({ tools: { a: "a.ts" } })).toEqual(TOOLS);
-    expect(registered({ backend: "b.ts" })).toEqual(BACKEND);
-    expect(registered(FEATURES)).toEqual(MOVED);
-  });
-
-  it("answers as off while no mod serves the feature, and with the mod's once one does", async () => {
-    const h = await host();
-    let current: ModHost | null = null;
-    const t = moved(() => current);
-    expect(await t.call("hh:toolsCall", "a", 1)).toEqual({ ok: false, error: "Tools are off" });
-    current = h;
-    expect(await t.call("hh:toolsCall", "a", 2)).toEqual({ ok: false, error: "Tools are off" });
-    h.registerForTest("tools", "Tools", (c) => void (c as CoreMainCtx<unknown>).handle("hh:toolsCall", (id) => ({ ok: true, result: ["mod", id] })), { core: true });
-    expect(await t.call("hh:toolsCall", "a", 3)).toEqual({ ok: true, result: ["mod", "a"] });
-  });
-
-  it("with the feature's mod off, answers as data", async () => {
-    const h = await host();
-    vi.spyOn(h, "switchedOff").mockImplementation((id) => ["tools", "backend"].includes(id));
-    const t = moved(() => h);
-    expect(await t.call("hh:toolsCall", "a", {})).toEqual({ ok: false, error: "Tools are off" });
-    expect(await t.call("hh:toolsTrace", "task")).toEqual([]);
-    for (const channel of BACKEND) await expect(t.call(channel), channel).rejects.toThrow(/^This harness has no backend$/);
-  });
-
-  it("with no mod host, answers as with the mod off", async () => {
-    const t = moved(() => null);
-    expect(await t.call("hh:toolsTrace", "task")).toEqual([]);
-  });
-
-  it("the preload keeps the message a harness reads: This harness has no backend", async () => {
-    const t = moved(() => null);
-    // As Electron hands a thrown error to the window.
-    const invoke = ((channel: string) =>
-      t.call(channel).catch((err: Error) => {
-        throw new Error(`Error invoking remote method '${channel}': ${String(err)}`);
-      })) as never;
-    const client = backendClient(invoke, (() => () => {}) as never);
-    for (const ask of [() => client.call("m", {}), () => client.state(), () => client.restart()]) {
-      await expect(ask()).rejects.toThrow(/^This harness has no backend$/);
-    }
   });
 });

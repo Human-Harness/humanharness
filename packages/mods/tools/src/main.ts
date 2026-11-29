@@ -4,7 +4,7 @@ import type { CoreMainCtx } from "@humanharness/mod-sdk/core";
 import { type ShellCode, bindShellCode } from "./shell-code";
 import { ToolHost, type ToolHostDeps } from "./tool-host";
 import { type ToolsHarness, type ToolsHostDeps, createToolsHost, toolsService } from "./tools-host";
-import { TOOLS_CHANGE_CHANNEL, registerToolsIpc } from "./tools-ipc";
+import { TOOLS_CHANGED, registerToolsIpc } from "./tools-ipc";
 
 const log = (message: string, err?: unknown) => console.error(`[tools] ${message}`, err ?? "");
 
@@ -42,7 +42,7 @@ export default defineMod({
         if (event.type === "tool-call") app.toolCall(task, event.call);
       },
       serverEntry: app.mainEntry("tools-server"),
-      changed: () => ctx.push(TOOLS_CHANGE_CHANNEL as `hh:${string}`, host.info()),
+      changed: () => ctx.push(TOOLS_CHANGED, host.info()),
       // The app's Attention inbox; without one (a plain app) it does nothing.
       attention: async () => app.attention as unknown as Awaited<ReturnType<NonNullable<ToolsHostDeps["attention"]>>>,
       // The pre-steps' and expects' rows (tools spec §6).
@@ -53,7 +53,8 @@ export default defineMod({
       ...(code.mockDir ? { mock: { dir: code.mockDir } } : {}),
       log,
     });
-    registerToolsIpc((channel, fn) => ctx.handle(channel, fn as Parameters<typeof ctx.handle>[1]), host);
+    // The window's arguments travel as one list. Registered here, before anything is awaited.
+    registerToolsIpc((name, fn) => void ctx.ipc(name, (payload) => (fn as (...args: unknown[]) => unknown)(...(Array.isArray(payload) ? payload : []))), host);
     app.taskServer(() => host.workspaceOptions());
     app.toolsInfo(() => host.info());
     // Only for a harness that declares them: with neither, a task starts and moves as without tools.

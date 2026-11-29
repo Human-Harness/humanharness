@@ -87,7 +87,7 @@ function fakeElectron() {
 function wire(o: { actions?: Record<string, unknown>; tools?: Record<string, string>; base?: () => Promise<string | null>; electron?: ReturnType<typeof fakeElectron>; windowOpen?: () => Promise<void> } = {}) {
   const electron = o.electron ?? fakeElectron();
   const seen = {
-    handles: new Map<string, (...args: unknown[]) => unknown>(),
+    handles: new Map<string, (payload: unknown) => unknown>(),
     pushed: [] as { channel: string; value: unknown }[],
     provided: [] as unknown[],
     dispose: [] as (() => unknown)[],
@@ -134,7 +134,7 @@ function wire(o: { actions?: Record<string, unknown>; tools?: Record<string, str
   const ctx = {
     config: o.tools ?? { count: "./tools/count.ts" },
     app,
-    handle: (channel: string, fn: (...args: unknown[]) => unknown) => void seen.handles.set(channel, fn),
+    ipc: (name: string, fn: (payload: unknown) => unknown) => void seen.handles.set(name, fn),
     push: (channel: string, value: unknown) => void seen.pushed.push({ channel, value }),
     provide: (service: unknown) => void seen.provided.push(service),
     on: { dispose: (fn: () => unknown) => void seen.dispose.push(fn) },
@@ -160,17 +160,23 @@ describe("the tools mod's main", () => {
     expect(electron.windows).toEqual([]);
   });
 
-  it("registers its channels, the tools server, AppState's tools and its service, and pushes the change", async () => {
+  it("registers its own names, the tools server, AppState's tools and its service, and pushes the change", async () => {
     const { run, seen, electron } = wire();
-    await run();
-    expect([...seen.handles.keys()].sort()).toEqual(["hh:toolsCall", "hh:toolsTrace"]);
+    const ran = run();
+    // Registered as main runs, before anything is awaited: the window may call at once.
+    expect([...seen.handles.keys()].sort()).toEqual(["call", "trace"]);
+    await ran;
+    // The window's arguments travel as one list.
+    expect(await seen.handles.get("call")!([42, {}])).toEqual({ ok: false, error: "Invalid request" });
+    expect(await seen.handles.get("trace")!(["../x"])).toEqual([]);
+    expect(await seen.handles.get("call")!(undefined)).toEqual({ ok: false, error: "Invalid request" });
     expect(seen.provided).toHaveLength(1);
     const service = seen.provided[0] as Record<string, unknown>;
     expect(Object.keys(service).sort()).toEqual(["descriptions", "jobLimits", "lastCallOf", "meta", "registry", "runToolStep", "trace", "withRunTrailer"]);
     const server = (await seen.taskServer[0]!()) as Server;
     expect(server).toMatchObject({ catalogue: path.join(userData, "tools-catalogue", "notes.json"), entry: "/app/out/main/tools-server.js" });
     await expect(server!.request({ tool: "count", args: {} }, { key: "main" })).rejects.toThrow("No task is running in this session");
-    await vi.waitFor(() => expect(seen.pushed).toContainEqual({ channel: "hh:toolsChange", value: { ids: ["count"] } }));
+    await vi.waitFor(() => expect(seen.pushed).toContainEqual({ channel: "changed", value: { ids: ["count"] } }));
     expect(seen.toolsInfo[0]!()).toEqual({ ids: ["count"] });
     expect(await (service.descriptions as () => Promise<unknown>)()).toEqual({ count: META.description });
     expect(await (service.meta as (id: string) => Promise<unknown>)("count")).toMatchObject({ description: META.description });

@@ -40,7 +40,7 @@ function wire(o: { entry?: string | null } = {}) {
   const ctx = {
     config: entry === null ? {} : { entry },
     app,
-    handle: (channel: string, fn: Handler) => (seen.handles.set(channel, fn), () => {}),
+    ipc: (name: string, fn: Handler) => (seen.handles.set(name, fn), () => {}),
     push: (channel: string, value: unknown) => void seen.pushed.push({ channel, value }),
     on: {
       appReady: hook("appReady"),
@@ -52,12 +52,13 @@ function wire(o: { entry?: string | null } = {}) {
     },
   };
   const run = () => (mod as unknown as { main(ctx: unknown): unknown }).main(ctx);
-  const call = async (channel: string, ...args: unknown[]) => seen.handles.get(channel)!(...args);
+  // The window's arguments travel as one list.
+  const call = async (name: string, ...args: unknown[]) => seen.handles.get(name)!(args);
   const say = async (name: Hook) => hooks.get(name)!();
   running.push(() => hooks.get("close")?.());
-  const state = () => call("hh:backendState");
-  const init = () => call("hh:backendCall", "startedWith", null) as Promise<{ folder: string; scopes: unknown[] }>;
-  const states = () => seen.pushed.filter((p) => p.channel === "hh:backendStateChange").map((p) => p.value);
+  const state = () => call("state");
+  const init = () => call("call", "startedWith", null) as Promise<{ folder: string; scopes: unknown[] }>;
+  const states = () => seen.pushed.filter((p) => p.channel === "state").map((p) => p.value);
   return { run, call, say, state, init, states, seen, now, hooks };
 }
 
@@ -77,10 +78,12 @@ describe("the backend mod's main", () => {
     expect([seen.handles.size, hooks.size, seen.pushed.length, seen.bases]).toEqual([0, 0, 0, 0]);
   });
 
-  it("answers the backend's three channels, and starts nothing until the app is ready", async () => {
+  it("answers the backend's three names, and starts nothing until the app is ready", async () => {
     const { run, state, seen } = wire();
-    await run();
-    expect([...seen.handles.keys()].sort()).toEqual(["hh:backendCall", "hh:backendRestart", "hh:backendState"]);
+    const ran = run();
+    // Registered as main runs, before anything is awaited: the window may call at once.
+    expect([...seen.handles.keys()].sort()).toEqual(["call", "restart", "state"]);
+    await ran;
     expect(await state()).toBe("stopped");
     expect([seen.pushed.length, seen.bases]).toEqual([0, 0]);
   });
@@ -133,7 +136,7 @@ describe("the backend mod's main", () => {
     now.base = { base: "/w/one", language: "es", scopes: [scope], links: async () => [scope] };
     await say("scopesChanged");
     // The same process, still up (the fixture keeps the init it started with).
-    expect(await call("hh:backendCall", "echo", { n: 1 })).toEqual({ n: 1 });
+    expect(await call("call", "echo", { n: 1 })).toEqual({ n: 1 });
     expect(await init()).toMatchObject({ scopes: [] });
     await say("baseRebase");
     await until(async () => expect((await init()).scopes).toEqual([{ id: "a", title: "A", linked: [{ key: "code", path: "/code", mode: "write" }] }]));

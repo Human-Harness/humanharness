@@ -2,7 +2,6 @@ import path from "node:path";
 import type { Launcher } from "@humanharness/blocks";
 import { BACKEND_CALLS_IN_FLIGHT, BACKEND_LINE_MAX, type BackendInit, type BackendScope, type LoadedHarness, hasBackend, resolveInHarness } from "@humanharness/harness-sdk";
 import { type LinkedFolderEntry, type ScopeEntry, isProfileId } from "@humanharness/workspace";
-import type { InvokeChannel, PushChannel } from "@humanharness/protocol/channels";
 import { BackendLog } from "./backend-log";
 import { BackendProcess } from "./backend-process";
 import { isBackendName } from "./backend-protocol";
@@ -14,8 +13,8 @@ const MESSAGE_MAX = 500;
 export interface BackendWiringDeps {
   /** Spawns one process (BackendProcess.start on the harness's launcher, entry and folder). */
   startProcess: (init: BackendInit, onEvent: (event: string, data: unknown) => void) => Promise<SupervisedProcess>;
-  /** Pushes to the app's window (never throws in main, but a throw here is caught too). */
-  send: (channel: PushChannel, value: unknown) => void;
+  /** The mod's own push to the window (never throws in main, but a throw here is caught too). */
+  send: (name: "event" | "state", value: unknown) => void;
   log: Pick<BackendLog, "write">;
   /** The main process's log (console.error in the app). */
   mainLog: (message: string, err?: unknown) => void;
@@ -40,7 +39,7 @@ export function backendFor(h: { backend?: string }, d: BackendWiringDeps): Backe
     onEvent: (event, data) => {
       // The process's reader must never see a throw from the window side.
       try {
-        d.send("hh:backendEvent", { event, data });
+        d.send("event", { event, data });
       } catch (err) {
         d.mainLog("Could not send a backend event to the window", err);
       }
@@ -48,7 +47,7 @@ export function backendFor(h: { backend?: string }, d: BackendWiringDeps): Backe
     onState: (s) => {
       if (s === "failed") d.mainLog("The harness's backend stopped working after crashing too often; see backend.log");
       try {
-        d.send("hh:backendStateChange", s);
+        d.send("state", s);
       } catch (err) {
         d.mainLog("Could not send the backend's state to the window", err);
       }
@@ -56,20 +55,20 @@ export function backendFor(h: { backend?: string }, d: BackendWiringDeps): Backe
   });
 }
 
-/** What the channels need of the supervisor. */
+/** What the window's calls need of the supervisor. */
 export type BackendIpcSupervisor = Pick<BackendSupervisor, "state" | "call" | "restart">;
 
 /**
- * The window's channels to the backend (threat model B2), registered only for a harness with `backend` (D0), through
- * `handle()` (the app's page only). Methods match the name pattern; params must serialise and fit in 1 MB; at most
+ * The window's calls to the backend (threat model B2), registered only for a harness with `backend` (D0), through the
+ * mods' `hh:modCall` (the app's page only). Methods match the name pattern; params must serialise and fit in 1 MB; at most
  * BACKEND_CALLS_IN_FLIGHT calls wait at once.
  */
 export function registerBackendIpc(
-  handle: (channel: InvokeChannel, fn: (...args: never[]) => unknown) => void,
+  register: (name: "call" | "state" | "restart", fn: (...args: never[]) => unknown) => void,
   d: { supervisor: BackendIpcSupervisor },
 ): void {
   let inFlight = 0;
-  handle("hh:backendCall", async (method: unknown, params: unknown) => {
+  register("call", async (method: unknown, params: unknown) => {
     if (!isBackendName(method)) throw new Error("Invalid backend method");
     let text: string | undefined;
     try {
@@ -89,9 +88,9 @@ export function registerBackendIpc(
       inFlight--;
     }
   });
-  handle("hh:backendState", (): BackendState => d.supervisor.state());
+  register("state", (): BackendState => d.supervisor.state());
   // The card's "Restart": only a failed backend; a running or starting one is left alone.
-  handle("hh:backendRestart", async () => {
+  register("restart", async () => {
     if (d.supervisor.state() === "failed") await d.supervisor.restart();
   });
 }

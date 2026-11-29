@@ -17,10 +17,11 @@ export default defineMod({
     const backend = buildBackend(app.harnessCode().harness as unknown as LoadedHarness, {
       userData: app.userData,
       launcher: app.backend.launcher,
-      send: (channel, value) => ctx.push(channel as `hh:${string}`, value),
+      send: (name, value) => ctx.push(name, value),
     });
     if (!backend) return;
-    registerBackendIpc((channel, fn) => void ctx.handle(channel as `hh:${string}`, fn as (...args: unknown[]) => unknown), { supervisor: backend });
+    // The window's arguments travel as one list. Registered here, before anything is awaited.
+    registerBackendIpc((name, fn) => void ctx.ipc(name, (payload) => (fn as (...args: unknown[]) => unknown)(...(Array.isArray(payload) ? payload : []))), { supervisor: backend });
 
     const wiring = createBackendWiring({
       backend: () => backend,

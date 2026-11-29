@@ -36,9 +36,14 @@ function recorder() {
   return { order, events: { folderChanged: () => void order.push("folderChanged"), baseGone: async () => {} } };
 }
 
+/** The same, also writing down the base's moments (mods step 6a). */
+function moments() {
+  const r = recorder();
+  return { order: r.order, events: { ...r.events, appReady: () => void r.order.push("appReady"), baseRebase: () => void r.order.push("baseRebase") } };
+}
+
 describe("folderChanged", () => {
-  async function save(patch: object) {
-    const r = recorder();
+  async function save(patch: object, r: ReturnType<typeof recorder> = recorder()) {
     const ipc = settingsIpc({
       events: r.events,
       harness: () => ({ actions: {}, data: {} }) as never,
@@ -68,6 +73,12 @@ describe("folderChanged", () => {
     await ipc["hh:saveConfig"](patch);
     return r.order;
   }
+
+  it("a saved setting says the rebase after a new folder, else that the app may be set up now", async () => {
+    expect(await save({ folder: "/new" }, moments())).toEqual(["folderChanged", "baseRebase"]);
+    expect(await save({ folder: "/old" }, moments())).toEqual(["appReady"]);
+    expect(await save({}, moments())).toEqual(["appReady"]);
+  });
 
   it("a new folder in Settings says it; any other change does not", async () => {
     expect(await save({ folder: "/new" })).toEqual(["folderChanged"]);

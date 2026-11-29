@@ -44,6 +44,22 @@ describe("a profile switch arrives", () => {
     expect(order).toEqual(["folderChanged"]);
   });
 
+  it("leaves the old base, awaited, before anything reads the new one; says the scopes, then the rebase", async () => {
+    const order: string[] = [];
+    const events = () => ({
+      dataChanged: () => {},
+      folderChanged: () => void order.push("folderChanged"),
+      baseLeave: async () => {
+        await new Promise((r) => setTimeout(r, 5));
+        order.push("left");
+      },
+      scopesChanged: () => void order.push("scopes"),
+      baseRebase: () => void order.push("rebase"),
+    });
+    await createScopeStores(deps({ events })).arrivedInProfile();
+    expect(order).toEqual(["left", "folderChanged", "scopes", "rebase"]);
+  });
+
   it("without a mod host, nothing (D0)", async () => {
     await expect(createScopeStores(deps()).arrivedInProfile()).resolves.toBeUndefined();
   });

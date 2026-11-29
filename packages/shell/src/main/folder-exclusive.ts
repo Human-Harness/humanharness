@@ -28,7 +28,7 @@ export interface ExclusiveDeps {
   folderBusy(): boolean;
   plainTasks: { checkpointBeforeMove(): Promise<void> };
   restores: { settled(): Promise<unknown> };
-  events: Pick<CoreEvents, "baseGone" | "folderChanged">;
+  events: Pick<CoreEvents, "baseGone" | "folderChanged"> & Partial<Pick<CoreEvents, "baseLeave" | "baseRebase">>;
   validConfig(): Promise<ConfiguredApp | null>;
   flushTurns(): Promise<void>;
   flushFileIndexes(): Promise<void>;
@@ -85,6 +85,7 @@ export function folderExclusive(d: ExclusiveDeps) {
     if (d.moving()) return { ok: false, error: "busy" };
     let pluginsStopped = false;
     let backendStopped = false;
+    let baseLeft = false;
     const run = guardedMove<R>({
       guards: d.guards,
       isBusy: d.folderBusy,
@@ -110,6 +111,9 @@ export function folderExclusive(d: ExclusiveDeps) {
         const backend = d.backend();
         backendStopped = backend !== null;
         await backend?.stop().catch((err: unknown) => console.error("Could not stop the backend before the move", err));
+        // So does what a core mod runs there.
+        baseLeft = true;
+        await d.events.baseLeave?.();
       },
       restoresSettled: () => d.restores.settled(),
       resumeFromNotes: () => d.tasks().resumeFromNotes(),
@@ -127,6 +131,7 @@ export function folderExclusive(d: ExclusiveDeps) {
       if (pluginsStopped) await d.rebasePlugins();
       // Moved or not, the backend starts again in whichever folder is the app's now (never while quitting).
       if (backendStopped) void d.backendRebase().catch((err: unknown) => console.error("Could not start the backend after the move", err));
+      if (baseLeft) d.events.baseRebase?.();
       // What was checked against the folder as it was (the reader's watches) no longer holds.
       d.events.folderChanged();
     }

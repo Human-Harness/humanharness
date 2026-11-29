@@ -49,6 +49,8 @@ export interface AppModsDeps {
   modData?: ServiceDeps["data"];
   /** Some mod's focus on a task changed (`ctx.focus`). */
   focusChanged?(taskId: string): void;
+  /** Whether the core already said the app is ready (`ctx.on.appReady`): a mod loaded after hears it then. */
+  appReady?(): boolean;
 }
 
 /** The mods' state the main entry reads (and its quit closes). */
@@ -176,6 +178,7 @@ export function createAppMods(d: AppModsDeps) {
       reloaded: (id, version) => sendToWindow("hh:modReloaded", { id, version }),
       builds: new ModBuilds(buildRoot, resolveShared),
       ...(d.focusChanged ? { focusChanged: (t: string) => d.focusChanged?.(t) } : {}),
+      appReady: () => d.appReady?.() === true,
       // Core mods only (the host checks): a send on an app push channel, and the app's parts (`ctx.app`).
       push: sendToWindow,
       // Any mod's push to its own ui, with its id (mods-1b).

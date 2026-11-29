@@ -518,6 +518,11 @@ export interface CoreApp {
   withTrailer<T>(trailer: unknown, fn: () => Promise<T>): Promise<T>;
   /** A data request as a tool makes it: the tool's checks, turns-blocked refusals and `Tool:` history commits. */
   toolData(request: unknown, call: CoreToolDataCall): Promise<unknown>;
+  /**
+   * What the window's state says of the harness's tools now (`AppState.tools`), in place of what the app derives from the
+   * manifest, while the mod is on. Asked each time the state is read; one mod's at a time.
+   */
+  toolsInfo(provider: () => { ids: string[]; off?: string }): Disposer;
   readonly attention: CoreAttention;
   /** The rest of what a mod that runs the harness's own code needs. */
   harnessCode(): CoreHarnessCode;
@@ -631,6 +636,23 @@ export type CoreMainCtx<C = undefined> = MainCtx<C> & {
     windowClosed(fn: (senderId: number) => void | Promise<void>): Disposer;
     /** The base folder was moved, changed or switched with the profile: what was checked against it no longer holds. */
     folderChanged(fn: () => void | Promise<void>): Disposer;
+    /**
+     * The next four are what a process of the mod's own follows (it runs in the base). None has a time limit or counts a
+     * strike, and what one throws is only said to have thrown.
+     *
+     * `appReady`: the app may be set up now, so start if not started yet. Said after the app's start, after a saved
+     * setting that keeps the folder, and at once to a mod loaded after the start. It may come more than once.
+     */
+    appReady(fn: () => void | Promise<void>): Disposer;
+    /** The base is about to be left (a folder move, a profile switch): stop what works in it. Awaited before it goes on. */
+    baseLeave(fn: () => void | Promise<void>): Disposer;
+    /**
+     * Start again in whichever base is the app's now: after a folder move (moved or not), a profile switch or a new
+     * folder in Settings. Check `app.folder.quitting()`: it is said while the app closes too.
+     */
+    baseRebase(fn: () => void | Promise<void>): Disposer;
+    /** The scopes or their links changed. */
+    scopesChanged(fn: () => void | Promise<void>): Disposer;
     /** The mod goes (turned off, or the app quits): release what no other moment does. Run at once, never awaited. */
     dispose?(fn: () => void): Disposer;
   };

@@ -55,9 +55,10 @@ describe("tools surface (tools spec §4, §5; D0)", () => {
     expect(count(start, /registerSchemesAsPrivileged\(/)).toBe(3); // and hh-mod alone when neither
     // toolsHost starts null and is set only there; everything else reads it through `toolsHost?.` or `toolsHost ?`.
     expect(index).toContain("let toolsHost: ToolsHost | null = null;");
-    // index.ts never names a tools channel or the scheme in a string; only the tools/ files that own them do.
+    // index.ts never names a tools channel or the scheme in a string; only the tools/ files that own them do, and
+    // mods/app-channels.ts, which lists them while they leave the core (it registers them only under hasTools: its tests).
     for (const f of (await fs.readdir(main, { recursive: true })).filter((f) => f.endsWith(".ts"))) {
-      if ([path.join("tools", "tools-ipc.ts"), path.join("tools", "tool-host.ts"), path.join("tools", "tool-protocol.ts")].includes(f)) continue;
+      if ([path.join("tools", "tools-ipc.ts"), path.join("tools", "tool-host.ts"), path.join("tools", "tool-protocol.ts"), path.join("mods", "app-channels.ts")].includes(f)) continue;
       expect(await read(f), f).not.toMatch(/["'`](hh:tools|hh-tools)/);
     }
   });

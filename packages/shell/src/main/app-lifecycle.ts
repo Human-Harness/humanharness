@@ -664,6 +664,8 @@ export function onPrimary(d: LifecycleDeps): void {
     void jobsReady().catch((err: unknown) => console.error("Could not start the jobs", err));
     // The harness's backend, the same moment (hatches Decision 5). Without one, nothing (D0).
     void backendReady().catch((err: unknown) => console.error("Could not start the backend", err));
+    // The same moment for what a core mod runs in the base: after the mods loaded.
+    events.appReady();
     // A packaged app checks GitHub Releases at start and every 6 hours; a dev run never does.
     if (app.isPackaged) void startPackagedUpdater((m, err) => console.error(m, err)).then((stop) => { stopUpdater = stop; }, (err: unknown) => console.error("Could not start the updater", err));
   });

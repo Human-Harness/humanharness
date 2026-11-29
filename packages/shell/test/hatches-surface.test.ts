@@ -162,7 +162,8 @@ describe("hatches IPC surface (hatches D0)", () => {
     expect(count(ipc, /BackendProcess\.start\(/)).toBe(1);
     expect(count(build, /BackendProcess\.start\(/)).toBe(1);
     for (const f of (await fs.readdir(main, { recursive: true })).filter((f) => f.endsWith(".ts"))) {
-      if (f.startsWith("backend")) continue;
+      // mods/app-channels.ts lists the channels while they leave the core (registered only under hasBackend: its tests).
+      if (f.startsWith("backend") || f === path.join("mods", "app-channels.ts")) continue;
       const text = await read(f);
       expect(text, f).not.toMatch(/new BackendSupervisor|hh:backend|BackendProcess\.start/);
     }

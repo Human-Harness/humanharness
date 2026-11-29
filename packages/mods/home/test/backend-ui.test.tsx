@@ -1,10 +1,19 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import { render, renderIn } from "./home-block";
-import { useEffect, useState } from "react";
+import { act, cleanup, fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { type ReactElement, type ReactNode, createElement, useEffect, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { HarnessApp, type HarnessClient, useBackend } from "../../../ui/src";
+import { type BlockComponent, HarnessApp, type HarnessClient, ModBlocksProvider, createBlockRegistry, useBackend } from "../../../ui/src";
+import { backendRegistry } from "../../../ui/test/backend-mod";
 import { FakeClient } from "../../../ui/test/fake-client";
+import { renderIn } from "../../../ui/test/render";
+import home from "../src/ui";
+
+// HarnessApp draws Home from the `home` mod's block and the card from the `backend` mod's place.
+const registry = createBlockRegistry();
+home.ui?.({ id: "home", block: (name, component) => registry.register("home", name, component as BlockComponent) });
+backendRegistry(registry);
+const withMods = ({ children }: { children: ReactNode }) => createElement(ModBlocksProvider, { registry, children });
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper: withMods });
 
 afterEach(cleanup);
 

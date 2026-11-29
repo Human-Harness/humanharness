@@ -2,11 +2,11 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { StrictMode, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AppState, ConnectionsView, SetupStepView } from "../src/client";
-import { ConnectStep } from "../src/connections/ConnectStep";
-import { type SettingsTab, SettingsPage } from "../src/SettingsPage";
-import { FakeClient } from "./fake-client";
-import { renderIn } from "./render";
+import type { AppState, ConnectionsView, SetupStepView } from "../../../ui/src/client";
+import { ConnectStep } from "../src/ui/ConnectStep";
+import { type SettingsTab, SettingsPage } from "../../../ui/src/SettingsPage";
+import { FakeClient } from "../../../ui/test/fake-client";
+import { renderIn } from "../../../ui/test/secrets-mod";
 
 afterEach(cleanup);
 

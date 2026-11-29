@@ -1,9 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ConnectionResult, HarnessClient, SetupStepView } from "../client";
+import { type ConnectionResult, type HarnessClient, Rx, SecretField, type SetupStepView } from "@humanharness/ui";
 import { useConnections } from "./ConnectionsTab";
-import { SecretField } from "./SecretField";
-import { Rx } from "../guide";
 
 /**
  * A `connect` setup step's body (tools spec §9): one field per key the step lists, in the step's order, as Settings ›

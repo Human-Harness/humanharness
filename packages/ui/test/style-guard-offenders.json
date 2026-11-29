@@ -307,7 +307,7 @@
   "packages/ui/src/chrome.tsx|class|hh-title|hh-title",
   "packages/ui/src/chrome.tsx|class|hh-topbar|hh-topbar",
   "packages/ui/src/chrome.tsx|class|hh-wordmark|hh-wordmark",
-  "packages/ui/src/hatches/BackendCard.tsx|class|hh-backend-card|hh-backend-card",
+  "packages/mods/backend/src/ui/BackendCard.tsx|class|hh-backend-card|hh-backend-card",
   "packages/ui/src/hatches/EngineConfig.tsx|class|hh-caption|hh-caption ×20",
   "packages/ui/src/hatches/EngineConfig.tsx|class|hh-engine-actions|hh-engine-actions ×3",
   "packages/ui/src/hatches/EngineConfig.tsx|class|hh-engine-command|hh-engine-command",

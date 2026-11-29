@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { AppFooter, SettingsGear, TopBar } from "./chrome";
 import { Icon } from "./guide/icons";
 import { type AppState, type HarnessClient, type ProfileView, type SetupStepProps, type SetupStepResult, type SetupStepView, type SetupStepsState, type TaskView, isConfigured } from "./client";
-import { ConnectStep } from "./connections/ConnectStep";
 import { EngineTab } from "./EngineTab";
 import { FolderStep } from "./FolderStep";
 import { systemLanguage } from "./language";
@@ -111,7 +110,7 @@ export function SetupFlow({ client, state, onChange, onCancel, onSettings, onSta
   /** A harness step's skip or completion is on its way. */
   const [busy, setBusy] = useState(false);
   const [stepError, setStepError] = useState<"failed" | "incomplete" | null>(null);
-  /** The step whose body says Next may be pressed (null: none): a connect step with every key set, or such a kind. */
+  /** The step whose body says Next may be pressed (null: none): a step kind that reports it (a connect step with every key set). */
   const [readyStep, setReadyStep] = useState<string | null>(null);
   /** A step seen not ready: when it turns ready, focus goes to its Next. */
   const unready = useRef<string | null>(null);
@@ -399,10 +398,9 @@ export function SetupFlow({ client, state, onChange, onCancel, onSettings, onSta
                     skip={() => skip(current.id)}
                   />
                 )}
-                {current.kind === "connect" && <ConnectStep client={client} step={current} onReady={onReadyOf(current.id)} />}
                 {kind && <kind.Body client={client} state={state} step={current} blocks={blocks} stateBlocks={stateBlocks} onReady={onReadyOf(current.id)} />}
                 {stepError && (
-                  <Problem>{t(stepError === "failed" ? "setupSteps.failed" : current.kind === "connect" ? "connections.stepIncomplete" : (kind?.incomplete ?? "setupSteps.incomplete"))}</Problem>
+                  <Problem>{t(stepError === "failed" ? "setupSteps.failed" : (kind?.incomplete ?? "setupSteps.incomplete"))}</Problem>
                 )}
               </section>
               </Rx.Flex>
@@ -501,12 +499,6 @@ export function SetupFlow({ client, state, onChange, onCancel, onSettings, onSta
                       disabled={waiting || kind.busy({ step: current, tasks }) || (kind.reportsReady === true && readyStep !== current.id)}
                       onClick={() => void settle(current.id, () => kind.next({ client, step: current, tasks }))}
                     >
-                      {t("setupFlow.next")}
-                    </Rx.Button>
-                  )}
-                  {/* A connect step's Next waits for every key it lists (tools spec §9). */}
-                  {current.kind === "connect" && (
-                    <Rx.Button ref={readyNext} disabled={waiting || readyStep !== current.id} onClick={() => complete(current.id)}>
                       {t("setupFlow.next")}
                     </Rx.Button>
                   )}

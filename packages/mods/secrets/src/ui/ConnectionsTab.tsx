@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ConnectionResult, ConnectionsView, HarnessClient } from "../client";
-import { SecretField } from "./SecretField";
-import { Group, Rx, SectionHead } from "../guide";
+import { type ConnectionResult, type ConnectionsView, Group, type HarnessClient, Rx, SecretField, SectionHead } from "@humanharness/ui";
 
 export interface Connections {
   /** null until the first answer. */

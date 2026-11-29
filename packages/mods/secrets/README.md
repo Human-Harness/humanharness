@@ -9,7 +9,11 @@ Its config is `keys`, the list of keys the harness asks for. A `connect` setup s
 
 ## For agents
 
-- `mod.json`: id `secrets`, a `main` part only.
+- `mod.json`: id `secrets`, a `main` and a `ui` part.
+- `src/ui.tsx` registers the Connections tab (`settingsTab("connections")`, shown only with `state.connections`) and
+  the `connect` setup step's body and Next (`setupStep("connect")`, core-only); the components are in `src/ui/`. The
+  key's field (`SecretField`) stays in `@humanharness/ui`, which Plugins uses too. With the mod off the tab is gone and
+  a `connect` step shows its heading and description only, with no Next.
 - `src/main.ts` runs only with `ctx.app` and at least one key. It answers the Connections channels
   (`hh:connectionsGet`, `Set`, `Delete`, and `Test` only when a `connect` step names a test), pushes
   `hh:connectionsChange`, and serves the `connect` setup step's view and check (`src/connect-step.ts`).

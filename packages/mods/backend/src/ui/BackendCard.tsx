@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { HarnessClient } from "../client";
-import { useBackend } from "./useBackend";
+import { type HarnessClient, useBackend } from "@humanharness/ui";
 
 /**
  * The harness's backend gave up after its restarts (hatches spec §4.3, Decision 9): one card with "Restart". Nothing
- * shows while it starts or runs. HarnessApp mounts it only with `state.hatches.backend` (D0).
+ * shows while it starts or runs. The mod draws it only with `state.hatches.backend` (D0).
  */
 export function BackendCard({ client }: { client: HarnessClient }) {
   const { t } = useTranslation();

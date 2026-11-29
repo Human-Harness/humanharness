@@ -111,20 +111,29 @@ export function SetupFlow({ client, state, onChange, onCancel, onSettings, onSta
   /** A harness step's skip or completion is on its way. */
   const [busy, setBusy] = useState(false);
   const [stepError, setStepError] = useState<"failed" | "incomplete" | null>(null);
-  /** The connect step whose listed keys are all set (null: none), for its Next. */
-  const [connectReady, setConnectReady] = useState<string | null>(null);
-  /** A connect step seen with a key missing: once its last key is saved, focus goes to its Next. */
+  /** The step whose body says Next may be pressed (null: none): a connect step with every key set, or such a kind. */
+  const [readyStep, setReadyStep] = useState<string | null>(null);
+  /** A step seen not ready: when it turns ready, focus goes to its Next. */
   const unready = useRef<string | null>(null);
-  const connectNext = useRef<HTMLButtonElement>(null);
-  const onConnectReady = (id: string, ready: boolean) => {
-    setConnectReady(ready ? id : null);
-    if (!ready) unready.current = id;
+  const readyNext = useRef<HTMLButtonElement>(null);
+  /** One `onReady` per step, so a body can name it in an effect's dependencies. */
+  const reporters = useRef(new Map<string, (ready: boolean) => void>());
+  const onReadyOf = (id: string) => {
+    let report = reporters.current.get(id);
+    if (!report) {
+      report = (ready) => {
+        setReadyStep((was) => (ready ? id : was === id ? null : was));
+        if (!ready) unready.current = id;
+      };
+      reporters.current.set(id, report);
+    }
+    return report;
   };
   useEffect(() => {
-    if (connectReady === null || unready.current !== connectReady) return;
+    if (readyStep === null || unready.current !== readyStep) return;
     unready.current = null;
-    connectNext.current?.focus();
-  }, [connectReady]);
+    readyNext.current?.focus();
+  }, [readyStep]);
   /** Core mods' step kinds: what a step of such a kind draws and what its Next does; the first one counts. */
   const registry = useBlocks();
   const kindOf = (name: string) => registry.slot("setupStep").find((e) => e.kind === name);
@@ -193,6 +202,8 @@ export function SetupFlow({ client, state, onChange, onCancel, onSettings, onSta
 
   const current: SetupStepView | undefined = step.startsWith("step:") ? harnessSteps.find((s) => stepOf(s.id) === step) : undefined;
   const kind = current ? kindOf(current.kind) : undefined;
+  // Leaving a step forgets its readiness: back on it, its body says it again. Here, before the new body's effects run.
+  if (readyStep !== null && readyStep !== current?.id) setReadyStep(null);
   /** The run's steps; while they load, the one opened at. */
   const run = queue ?? (opened ? [opened] : []);
   /** After harness step `id`: the next one, else All set (or back, for a single step). */
@@ -388,10 +399,10 @@ export function SetupFlow({ client, state, onChange, onCancel, onSettings, onSta
                     skip={() => skip(current.id)}
                   />
                 )}
-                {current.kind === "connect" && <ConnectStep client={client} step={current} onReady={(ready) => onConnectReady(current.id, ready)} />}
-                {kind && <kind.Body client={client} state={state} step={current} blocks={blocks} stateBlocks={stateBlocks} />}
+                {current.kind === "connect" && <ConnectStep client={client} step={current} onReady={onReadyOf(current.id)} />}
+                {kind && <kind.Body client={client} state={state} step={current} blocks={blocks} stateBlocks={stateBlocks} onReady={onReadyOf(current.id)} />}
                 {stepError && (
-                  <Problem>{t(stepError === "failed" ? "setupSteps.failed" : current.kind === "connect" ? "connections.stepIncomplete" : "setupSteps.incomplete")}</Problem>
+                  <Problem>{t(stepError === "failed" ? "setupSteps.failed" : current.kind === "connect" ? "connections.stepIncomplete" : (kind?.incomplete ?? "setupSteps.incomplete"))}</Problem>
                 )}
               </section>
               </Rx.Flex>
@@ -486,7 +497,8 @@ export function SetupFlow({ client, state, onChange, onCancel, onSettings, onSta
                   {/* A step kind says when its Next waits and what it does. */}
                   {kind && (
                     <Rx.Button
-                      disabled={waiting || kind.busy({ step: current, tasks })}
+                      ref={readyNext}
+                      disabled={waiting || kind.busy({ step: current, tasks }) || (kind.reportsReady === true && readyStep !== current.id)}
                       onClick={() => void settle(current.id, () => kind.next({ client, step: current, tasks }))}
                     >
                       {t("setupFlow.next")}
@@ -494,7 +506,7 @@ export function SetupFlow({ client, state, onChange, onCancel, onSettings, onSta
                   )}
                   {/* A connect step's Next waits for every key it lists (tools spec §9). */}
                   {current.kind === "connect" && (
-                    <Rx.Button ref={connectNext} disabled={waiting || connectReady !== current.id} onClick={() => complete(current.id)}>
+                    <Rx.Button ref={readyNext} disabled={waiting || readyStep !== current.id} onClick={() => complete(current.id)}>
                       {t("setupFlow.next")}
                     </Rx.Button>
                   )}

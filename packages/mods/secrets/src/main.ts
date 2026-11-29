@@ -1,6 +1,7 @@
 import type { HarnessSecret, HarnessSetupStep } from "@humanharness/harness-sdk";
 import { defineMod } from "@humanharness/mod-sdk";
 import type { CoreMainCtx, CoreSecrets } from "@humanharness/mod-sdk/core";
+import { CONNECTIONS_CHANGED } from "./api";
 import { connectStepKind } from "./connect-step";
 import { ConnectionsController, type ConnectionTestDeps, type ConnectionsDeps, connectTests } from "./connections";
 import { registerConnectionsIpc } from "./connections-ipc";
@@ -40,7 +41,7 @@ export default defineMod({
     const connections = new ConnectionsController({
       secrets: keys,
       store: storeOf(app.secrets, keys.map((k) => k.id)),
-      changed: (view) => ctx.push("hh:connectionsChange", view),
+      changed: (view) => ctx.push(CONNECTIONS_CHANGED, view),
       ...(steps.length > 0
         ? {
             test: {
@@ -55,7 +56,11 @@ export default defineMod({
           }
         : {}),
     });
-    registerConnectionsIpc((channel, fn) => ctx.handle(channel as `hh:${string}`, fn as Parameters<typeof ctx.handle>[1]), connections);
+    // The window's arguments travel as one array.
+    registerConnectionsIpc(
+      (name, fn) => void ctx.ipc(name, (payload) => (fn as (...args: unknown[]) => unknown)(...(Array.isArray(payload) ? payload : []))),
+      connections,
+    );
     app.setupStep("connect", connectStepKind(keys, (ids) => connections.allSet(ids)));
   },
 });

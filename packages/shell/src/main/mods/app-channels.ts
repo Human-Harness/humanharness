@@ -1,13 +1,14 @@
-import { type LoadedHarness, hasBackend, hasSecrets, hasTools } from "@humanharness/harness-sdk";
+import { type LoadedHarness, hasBackend, hasTools } from "@humanharness/harness-sdk";
 import type { CoreSender } from "@humanharness/mod-sdk/core";
 import type { InvokeChannel } from "@humanharness/protocol/channels";
 import type { ModHost } from "./host";
 
 /**
  * The app channels a core mod answers (`ctx.handle`): the reader's five, the nine of reviews and the file timeline's
- * three, all the documents mod's; then those of tools, secrets (Connections) and the backend.
+ * three, all the documents mod's; then those of tools and the backend.
  * Sidekick's 26 left for the mod's own channels in 1b, the context panel's seven in context-cleanup, search's two in
- * search-cleanup, language's five in language-channels, the folder move in folder-channels.
+ * search-cleanup, language's five in language-channels, the folder move in folder-channels, Connections' four in
+ * connections-channels.
  */
 export const MOD_APP_CHANNELS = [
   "hh:readDocument",
@@ -29,10 +30,6 @@ export const MOD_APP_CHANNELS = [
   "hh:fileRestore",
   "hh:toolsCall",
   "hh:toolsTrace",
-  "hh:connectionsGet",
-  "hh:connectionsSet",
-  "hh:connectionsDelete",
-  "hh:connectionsTest",
   "hh:backendCall",
   "hh:backendState",
   "hh:backendRestart",
@@ -41,7 +38,6 @@ export const MOD_APP_CHANNELS = [
 type AppChannel = (typeof MOD_APP_CHANNELS)[number];
 
 const notReady = () => ({ ok: false, reason: "not-ready" });
-const connectionsOff = () => ({ ok: false, message: "Connections are off" });
 /** Thrown, as the window's backend client has no other way to hear it; the preload keeps the message. */
 const noBackend = () => {
   throw new Error("This harness has no backend");
@@ -70,30 +66,18 @@ const OFF: Record<AppChannel, (args: unknown[]) => unknown> = {
   "hh:fileRestore": notReady,
   "hh:toolsCall": () => ({ ok: false, error: "Tools are off" }),
   "hh:toolsTrace": () => [],
-  // The window shows that Connections can't be read.
-  "hh:connectionsGet": () => null,
-  "hh:connectionsSet": connectionsOff,
-  "hh:connectionsDelete": connectionsOff,
-  "hh:connectionsTest": connectionsOff,
   "hh:backendCall": noBackend,
   "hh:backendState": noBackend,
   "hh:backendRestart": noBackend,
 };
 
-type Declares = Pick<LoadedHarness, "tools" | "secrets" | "backend" | "setup">;
+type Declares = Pick<LoadedHarness, "tools" | "backend">;
 /** A channel only some harnesses have at all (D0): whether `h` declares the feature its mod brings. */
 type Needs = (h: Declares) => boolean;
-
-/** Test is there only when a connect step names one. */
-const secretsTest: Needs = (h) => hasSecrets(h) && (h.setup ?? []).some((s) => s.kind === "connect" && s.test !== undefined);
 
 const NEEDS: Partial<Record<InvokeChannel, Needs>> = {
   "hh:toolsCall": hasTools,
   "hh:toolsTrace": hasTools,
-  "hh:connectionsGet": hasSecrets,
-  "hh:connectionsSet": hasSecrets,
-  "hh:connectionsDelete": hasSecrets,
-  "hh:connectionsTest": secretsTest,
   "hh:backendCall": hasBackend,
   "hh:backendState": hasBackend,
   "hh:backendRestart": hasBackend,

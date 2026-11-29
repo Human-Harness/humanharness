@@ -17,12 +17,10 @@ const READER = ["hh:readDocument", "hh:readImage", "hh:documentsExist", "hh:watc
 const WRITES = ["Answer", "Comment", "EditDraft", "Reopen", "Send", "Approve", "ApprovedText"].map((n) => `hh:review${n}`);
 const FILES = ["hh:fileTimeline", "hh:fileDiff", "hh:fileRestore"];
 const DOCUMENTS = [...READER, "hh:reviewView", "hh:reviewSummaries", ...WRITES, ...FILES];
-// Tools', secrets' and the backend's (mods step 6a), until each takes the mod's own name.
+// Tools' and the backend's (mods step 6a), until each takes the mod's own name.
 const TOOLS = ["hh:toolsCall", "hh:toolsTrace"];
-const CONNECTIONS = ["hh:connectionsGet", "hh:connectionsSet", "hh:connectionsDelete"];
-const TEST = "hh:connectionsTest";
 const BACKEND = ["hh:backendCall", "hh:backendState", "hh:backendRestart"];
-const MOVED = [...TOOLS, ...CONNECTIONS, TEST, ...BACKEND];
+const MOVED = [...TOOLS, ...BACKEND];
 const ALL = [...DOCUMENTS, ...MOVED];
 
 function wired(h: ModHost) {
@@ -72,15 +70,13 @@ describe("app channels a core mod answers", () => {
   });
 });
 
-/** A harness with all three features, its connect step naming a test. */
+/** A harness with both features. */
 const FEATURES = {
   tools: { a: "./tools/a.ts" },
-  secrets: [{}],
   backend: "backend.ts",
-  setup: [{ id: "c", kind: "connect", label: "Connect", secrets: ["k"], test: "a" }],
 };
 
-describe("the channels tools, secrets and the backend move (mods step 6a)", () => {
+describe("the channels tools and the backend move (mods step 6a)", () => {
   function moved(h: () => ModHost | null, harness: unknown = FEATURES) {
     const ipc = new Map<string, (sender: { id: number }, ...args: unknown[]) => unknown>();
     registerModAppChannels(
@@ -96,12 +92,10 @@ describe("the channels tools, secrets and the backend move (mods step 6a)", () =
   }
   const registered = (harness: unknown) => [...moved(() => null, harness).ipc.keys()].filter((c) => MOVED.includes(c));
 
-  it("registers only a declared feature's, and Test only when a connect step names one (D0)", () => {
+  it("registers only a declared feature's (D0)", () => {
     expect(registered({})).toEqual([]);
     expect(registered({ tools: {} })).toEqual([]);
     expect(registered({ tools: { a: "a.ts" } })).toEqual(TOOLS);
-    expect(registered({ secrets: [{}] })).toEqual(CONNECTIONS);
-    expect(registered({ secrets: [{}], setup: [{ id: "c", kind: "connect", label: "C", secrets: ["k"] }] })).toEqual(CONNECTIONS);
     expect(registered({ backend: "b.ts" })).toEqual(BACKEND);
     expect(registered(FEATURES)).toEqual(MOVED);
   });
@@ -119,14 +113,10 @@ describe("the channels tools, secrets and the backend move (mods step 6a)", () =
 
   it("with the feature's mod off, answers as data", async () => {
     const h = await host();
-    vi.spyOn(h, "switchedOff").mockImplementation((id) => ["tools", "secrets", "backend"].includes(id));
+    vi.spyOn(h, "switchedOff").mockImplementation((id) => ["tools", "backend"].includes(id));
     const t = moved(() => h);
     expect(await t.call("hh:toolsCall", "a", {})).toEqual({ ok: false, error: "Tools are off" });
     expect(await t.call("hh:toolsTrace", "task")).toEqual([]);
-    expect(await t.call("hh:connectionsGet")).toBeNull();
-    for (const channel of ["hh:connectionsSet", "hh:connectionsDelete", TEST]) {
-      expect(await t.call(channel, "k", "v"), channel).toEqual({ ok: false, message: "Connections are off" });
-    }
     for (const channel of BACKEND) await expect(t.call(channel), channel).rejects.toThrow(/^This harness has no backend$/);
   });
 

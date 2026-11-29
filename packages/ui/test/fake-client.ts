@@ -1630,7 +1630,7 @@ export class FakeClient implements HarnessClient {
     },
   };
 
-  /** client.connections (tools spec §9): the declared secrets and which are set; values are never kept. */
+  /** The secrets mod's calls (`connectionsApi`; tools spec §9): the declared secrets and which are set; values are never kept. */
   connectionsDeclared: { id: string; label: string; help?: string }[] = [];
   connectionsSet = new Set<string>();
   /** What connections was asked to do, in order, without values: ["set", id], ["delete", id], ["test", id]. */

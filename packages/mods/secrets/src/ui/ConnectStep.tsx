@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type ConnectionResult, type HarnessClient, Rx, SecretField, type SetupStepView } from "@humanharness/ui";
+import { type ConnectionResult, Rx, SecretField, type SetupStepView } from "@humanharness/ui";
+import type { ConnectionsApi } from "../api";
 import { useConnections } from "./ConnectionsTab";
 
 /**
@@ -8,9 +9,9 @@ import { useConnections } from "./ConnectionsTab";
  * Connections shows them. Once the keys are known, it tells its parent whether every one is set (`onReady`): then Next
  * may go on.
  */
-export function ConnectStep({ client, step, onReady }: { client: HarnessClient; step: SetupStepView; onReady: (ready: boolean) => void }) {
+export function ConnectStep({ api, step, onReady }: { api: ConnectionsApi; step: SetupStepView; onReady: (ready: boolean) => void }) {
   const { t } = useTranslation();
-  const { view, unavailable, error, save, remove, test } = useConnections(client);
+  const { view, unavailable, error, save, remove, test } = useConnections(api);
   const ids = (step.secrets ?? []).map((s) => s.id);
   const rows = view && !unavailable ? ids.flatMap((id) => view.connections.filter((c) => c.id === id)) : [];
   // Every listed key is declared and set; a step listing none never counts as ready (main refuses it too).

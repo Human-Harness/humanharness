@@ -212,14 +212,6 @@ const client: HarnessClient = {
     open: (plugin, key) => invoke("hh:attentionOpen", plugin, key),
     onChange: (listener) => subscribe("hh:attention", listener),
   },
-  // Main registers these only when the harness declares secrets (D0). Only `set` sends a value; none comes back.
-  connections: {
-    get: () => invoke("hh:connectionsGet"),
-    set: (id, value) => invoke("hh:connectionsSet", id, value),
-    delete: (id) => invoke("hh:connectionsDelete", id),
-    test: (id) => invoke("hh:connectionsTest", id),
-    onChange: (listener) => subscribe("hh:connectionsChange", listener),
-  },
   // Main registers these only when the harness declares tools (D0). The page names a tool and its arguments, never a
   // caller, task or scope.
   tools: {

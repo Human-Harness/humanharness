@@ -35,7 +35,7 @@ export interface ConnectionsDeps {
   secrets: readonly HarnessSecret[];
   /** `harnessValues` hides the stored keys in a test's message (absent: the registry's hiding alone). */
   store: Pick<SecretStore, "storedHarness" | "setHarness" | "deleteHarness"> & Partial<Pick<SecretStore, "harnessValues">>;
-  /** Tells the window (hh:connectionsChange). */
+  /** Tells the window (the `changed` push). */
   changed(view: ConnectionsView): void;
   log?(message: string, err?: unknown): void;
   /** Absent, or no step: no Test, and connections.json is never read or written (D0). */
@@ -64,7 +64,7 @@ export class ConnectionsController {
 
   constructor(private readonly d: ConnectionsDeps) {}
 
-  /** A connect step names a test: Settings › Connections and the step show Test (hh:connectionsTest is registered). */
+  /** A connect step names a test: Settings › Connections and the step show Test (the `test` call is registered). */
   get testable(): boolean {
     return (this.d.test?.steps.length ?? 0) > 0;
   }

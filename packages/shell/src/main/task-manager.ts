@@ -1928,6 +1928,8 @@ export class TaskManager {
     } catch (err) {
       console.error("taskOpened threw", err);
     }
+    // A mod's task starts in main, so the window is told to draw it. A parallel harness's chat loads it instead.
+    if (task.mod && !this.d.successor) this.tellTurn({ task: id, kind: "start", title: display });
     let done: Done;
     try {
       this.recordStart = current.id;
@@ -1938,6 +1940,7 @@ export class TaskManager {
         ...(prepared && prepared.views.length > 0 ? { prepared: prepared.views } : {}),
       });
     } catch (err) {
+      if (task.mod) this.windowFailed(unwrap(err));
       // Nothing ran: the task goes away without marking its topic.
       if (err instanceof TurnNotStarted) {
         this.taskLanguages.delete(current.id);

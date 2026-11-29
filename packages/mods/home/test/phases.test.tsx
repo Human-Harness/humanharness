@@ -182,3 +182,32 @@ describe("task phases in the chat", () => {
     expect(await screen.findByRole("group", { name: "Task mode" })).toBeTruthy();
   });
 });
+
+describe("a task a mod starts (ctx.tasks.start)", () => {
+  /** The answer on screen, not the live region's copy of it. */
+  const answers = () => screen.queryAllByText("In 1913 something happened.", { ignore: "[aria-live]" });
+
+  it("goes on screen as the new task: its title as the person's line, then the turn's answer", async () => {
+    const client = tutorClient();
+    await open(client);
+    // As main sends it: the tasks view with the new task, the notice, then the turn's events.
+    act(() => client.emitTasks({ current: { id: "t2", status: "running" }, actions: {}, notes: [] }));
+    act(() => client.emitTaskTurn({ task: "t2", kind: "start", title: "Explain" }));
+    expect(await screen.findByText("Explain")).toBeTruthy();
+    expect(screen.queryByText("What do you remember?")).toBeNull();
+    act(() => client.emit({ type: "text", delta: "In 1913 something happened." }));
+    act(() => client.emit({ type: "done", ok: true }));
+    await waitFor(() => expect(answers()).toHaveLength(1));
+    expect(screen.getByText("Explain")).toBeTruthy();
+    expect(screen.queryByText("What do you remember?")).toBeNull();
+  });
+
+  it("is drawn even before the window has the new task's view, with no task open before", async () => {
+    const client = tutorClient({ current: null });
+    await open(client, null);
+    act(() => client.emitTaskTurn({ task: "t2", kind: "start", title: "Explain" }));
+    act(() => client.emit({ type: "text", delta: "In 1913 something happened." }));
+    await waitFor(() => expect(answers().length).toBeGreaterThan(0));
+    expect(screen.getByText("Explain")).toBeTruthy();
+  });
+});

@@ -798,7 +798,8 @@ export function ChatView({
    * box's, or one asked from the harness's own UI) or the wrap-up. Its line goes first, then its events.
    */
   tookTurn.current = (n: TaskTurnNotice) => {
-    if (n.task !== tasks.current?.id) return;
+    // A "start" is a new task: the one on screen is still the old one.
+    if (n.kind !== "start" && n.task !== tasks.current?.id) return;
     closeQuestions();
     busy.current = true;
     stick.current = true;
@@ -808,6 +809,11 @@ export function ChatView({
     lastMode.current = null;
     setPhaseFailed(false);
     const at = new Date().toISOString();
+    if (n.kind === "start") {
+      if (flow) showNewTask();
+      dispatch({ type: "user", text: n.title ?? "", at });
+      return;
+    }
     // "Add now" (context-panel spec §4.1): the person's line names the file, as the chat log keeps it.
     if (n.kind === "context") {
       dispatch({ type: "user", text: t("context.addLine", { path: n.path ?? "" }), at });

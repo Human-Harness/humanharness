@@ -12,7 +12,7 @@ import { ModHost } from "../../src/main/mods/host";
 import { resolveMods } from "../../src/main/mods/resolve";
 import { buildServices } from "../../src/main/mods/services";
 import { modTaskStart } from "../../src/main/mods/task-start";
-import { TaskManager } from "../../src/main/task-manager";
+import { type TaskDeps, TaskManager } from "../../src/main/task-manager";
 import { QUESTION_PROMPT, fillPrompt } from "../../src/main/task-prompts";
 import { QUESTION_MAX, TaskStore, type TasksFile, emptyTasks } from "../../src/main/task-store";
 import type { TurnOptions } from "../../src/main/turn-controller";
@@ -26,11 +26,13 @@ const PROMPT = "Explain this event from 1913 for someone curious: Sample event."
 const EXPLAIN = { title: "Explain", prompt: PROMPT, tier: "light" as const };
 
 /** The app's task manager over memory, and a host running the `starter` fixture mod wired to it. */
-async function setup(o: { state?: TasksFile; script?: Event[][]; gate?: Promise<void>; blocked?: () => string | null; fixtures?: boolean } = {}) {
+async function setup(o: { state?: TasksFile; script?: Event[][]; gate?: Promise<void>; blocked?: () => string | null; fixtures?: boolean; extra?: Partial<TaskDeps> } = {}) {
   let state = o.state ?? emptyTasks();
   const script = [...(o.script ?? [])];
   const turns: { message: string; options: TurnOptions }[] = [];
   const trailers: unknown[] = [];
+  /** What the window gets, in order: the turn notices and the events. */
+  const sent: unknown[] = [];
   let busy = false;
   let gate = o.gate;
   let n = 0;
@@ -45,7 +47,11 @@ async function setup(o: { state?: TasksFile; script?: Event[][]; gate?: Promise<
         const g = gate;
         gate = undefined;
         await g;
-        for (const e of script.shift() ?? [ok]) options.onEvent?.(e);
+        for (const e of script.shift() ?? [ok]) {
+          // As the turn controller: a quiet turn's events stay out of the window.
+          if (!options.quiet) sent.push(e);
+          options.onEvent?.(e);
+        }
         busy = false;
       },
     },
@@ -59,6 +65,9 @@ async function setup(o: { state?: TasksFile; script?: Event[][]; gate?: Promise<
     endSession: async () => {},
     saveHistory: async (_message, trailer) => void trailers.push(trailer),
     changed: () => {},
+    taskTurn: (notice) => void sent.push(notice),
+    emit: (e) => void sent.push(e),
+    ...o.extra,
     profileFor: async (...args: [string | undefined, Tier?, Tier?]) => profileOf(args[2] ?? args[1] ?? "standard"),
     newId: () => `t${++n}`,
   });
@@ -84,7 +93,7 @@ async function setup(o: { state?: TasksFile; script?: Event[][]; gate?: Promise<
   });
   await host.start(mods);
   const explain = (task: unknown) => host.call("starter", "explain", task);
-  return { host, manager, explain, startTask, turns, trailers, log, state: () => state };
+  return { host, manager, explain, startTask, turns, trailers, sent, log, state: () => state };
 }
 
 describe("ctx.tasks.start", () => {
@@ -98,6 +107,40 @@ describe("ctx.tasks.start", () => {
     expect(t.state().current).toMatchObject({ id: "t1", question: PROMPT, mod: "starter", status: "waiting", profile: { tier: "light" } });
     expect(t.state().current).not.toHaveProperty("action");
     expect(await t.manager.trailerNow()).toEqual({ task: "t1", mod: "starter" });
+  });
+
+  it("tells the window about the new task, with its title and never the prompt, before the turn's first event", async () => {
+    const state: TasksFile = { ...emptyTasks(), current: { id: "t0", action: "study", status: "waiting", startedAt: "", turns: 1 } };
+    const text: Event = { type: "text", delta: "In 1913." };
+    const t = await setup({ state, script: [[saveNote, ok], [text, ok]] });
+    await t.explain(EXPLAIN);
+    await t.manager.idle();
+    expect(t.sent).toEqual([{ task: "t1", kind: "start", title: "Explain" }, text, ok]);
+  });
+
+  it("a plugin's prepared task sends no notice: its window draws the line itself", async () => {
+    const t = await setup();
+    await t.manager.startPrepared({ prompt: PROMPT, display: "Explain", plugin: "on-this-day" });
+    expect(t.sent).toEqual([ok]);
+  });
+
+  it("in a parallel harness's lane it sends no notice: the new task's chat loads the line", async () => {
+    const t = await setup({ extra: { successor: async () => {} } });
+    await t.explain(EXPLAIN);
+    await t.manager.idle();
+    expect(t.sent).toEqual([ok]);
+  });
+
+  it("a turn that never starts ends the one the window shows, with a failed done", async () => {
+    const t = await setup({ extra: { turns: { isBusy: () => false, cancel: () => {}, send: () => Promise.reject(new Error("The app is closing")) } } });
+    await t.explain(EXPLAIN);
+    await t.manager.idle();
+    await vi.waitFor(() => expect(t.log).toHaveBeenCalled());
+    expect(t.sent).toEqual([
+      { task: "t1", kind: "start", title: "Explain" },
+      { type: "done", ok: false, error: { code: "agent-crashed", detail: "The app is closing" } },
+    ]);
+    expect(t.state().current).toBeNull();
   });
 
   it("without a tier it runs where a typed question would", async () => {

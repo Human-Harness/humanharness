@@ -5,6 +5,7 @@ import { Broker } from "../broker/broker";
 import * as brokerChecks from "../broker/broker-checks";
 import { readFixtureFiles } from "../plugin-fixture-files";
 import * as pluginProtocol from "../plugin-protocol";
-import { plainLine } from "./one-line";
+import { plainLine } from "../jobs/one-line";
+import { expectsMissRecord, preRecord } from "../usage-log";
 
-bindShellCode({ Broker, brokerChecks, pluginProtocol, readFixtureFiles, plainLine });
+bindShellCode({ Broker, brokerChecks, pluginProtocol, readFixtureFiles, plainLine, preRecord, expectsMissRecord });

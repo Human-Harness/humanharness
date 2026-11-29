@@ -1,7 +1,7 @@
 import type { ToolMeta } from "@humanharness/harness-sdk";
 import { describe, expect, it } from "vitest";
-import { type PreRowFields, prepareTask } from "../../src/main/tools/prepare-task";
-import type { ToolAnswer, ToolCall } from "../../src/main/tools/tool-registry";
+import { type PreRowFields, prepareTask } from "../src/prepare-task";
+import type { ToolAnswer, ToolCall } from "../src/tool-registry";
 
 const meta: ToolMeta = { description: "A tool the runner calls in these tests", agent: "none", uses: {}, params: { type: "object", properties: {} }, timeout: 30, file: "tools/a.js" };
 

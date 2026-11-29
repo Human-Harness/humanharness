@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
-  "exports": { ".": "./src/main.ts" },
+  "exports": { ".": "./src/main.ts", "./cli": "./src/tool-cli.ts" },
   "scripts": { "typecheck": "tsc -p tsconfig.json" },
   "dependencies": {
     "@humanharness/harness-sdk": "workspace:*",

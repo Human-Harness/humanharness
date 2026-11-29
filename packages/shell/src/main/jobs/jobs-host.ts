@@ -124,6 +124,7 @@ export interface JobsHostDeps {
    */
   tools?: {
     registry: RecipeRunDeps["registry"];
+    runToolStep: RecipeRunDeps["runToolStep"];
     withRunTrailer: RecipeRunDeps["withRunTrailer"];
     limits: RecipeRunDeps["limits"];
     lastCall: RecipeRunDeps["lastCall"];
@@ -229,6 +230,7 @@ export function createJobsHost(d: JobsHostDeps) {
       gate: d.gate,
       log: logFor(base),
       registry: tools?.registry ?? offRegistry,
+      runToolStep: tools?.runToolStep ?? (async () => ({ ok: false, error: "Tools are off" })),
       withRunTrailer: tools ? (trailer, fn) => tools.withRunTrailer(trailer, fn) : (_trailer, fn) => fn(),
       // Fails closed: a limits read that throws reaches neither the web nor commands.
       limits: (job) => {

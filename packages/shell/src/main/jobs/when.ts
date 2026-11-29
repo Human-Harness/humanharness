@@ -1,5 +1,5 @@
 import type { When } from "@humanharness/harness-sdk";
-import type { StepValues } from "../tools/pre-steps";
+import type { StepValues } from "@humanharness/mod-sdk/core";
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 /** Not empty (tools spec §7.2): a list with items, an object with keys, a non-empty string, or any other non-null value. */

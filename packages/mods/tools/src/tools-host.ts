@@ -7,12 +7,16 @@ import { hideSecrets } from "@humanharness/harness-sdk/plugin-fixtures";
 import type { Event, ToolCallView } from "@humanharness/runtime";
 import type { ToolsInfo } from "@humanharness/protocol";
 import type { AttentionStore, HistoryTrailer } from "@humanharness/workspace";
-import { isJobSlot } from "@humanharness/mod-sdk/core";
+import { PREPARE_FAILED, isJobSlot } from "@humanharness/mod-sdk/core";
 // The shell's types only: nothing of it is built into the mod, which is handed its code (shell-code.ts).
 import type { BrokerDataOp } from "../../../shell/src/main/broker/broker";
 import type { ToolDataCall } from "../../../shell/src/main/data-requests";
 import type { runFile } from "../../../shell/src/main/plugin-exec";
 import type { SecretStore } from "../../../shell/src/main/secrets/secret-store";
+import type { UsageRecord } from "../../../shell/src/main/usage-log";
+import { expectsMisses } from "./expects";
+import { type StepRegistry, runToolStep } from "./pre-steps";
+import { type PreparedTask, prepareTask } from "./prepare-task";
 import { shellCode } from "./shell-code";
 import { type JobLimits, TOOL_BROKER_LIMITS, ToolBroker } from "./tool-broker";
 import { recordedToolTransport, readToolRecordings } from "./recorded-transport";
@@ -31,8 +35,8 @@ import { type ToolsState, readToolsJson } from "./tools-json";
  *   whatever the job runs), and an `agent: "none"` tool is unknown to it (T7);
  * - the harness UI (`uiCall`): caller "ui", the open scope, no task (T9, Decision 14);
  * - `trace(id)`: a task's or a job run's calls, as the chat's folded lines show them.
- * A pre-step's calls (caller "pre") are never emitted live: its start's first turn shows them. The pre-steps and a
- * part's `expects` are still the shell's (its tools/tools-host.ts), run over this host.
+ * A pre-step's calls (caller "pre") are never emitted live: its start's first turn shows them. It also runs an
+ * action's pre-steps and checks a part's `expects` (`prepare`, `phaseEnded`).
  * A tool's data write carries the calling task's history trailer plus `Tool: <id>`.
  */
 
@@ -114,6 +118,12 @@ export interface ToolsHostDeps {
    * the key store is never read (A2, A7).
    */
   mock?: { dir: string };
+  /** Appends a `pre` or `expects-miss` row to the base's usage.jsonl (tools spec §6). Absent: no row. */
+  usage?(record: UsageRecord): Promise<void>;
+  /** The engine in use, for those rows. */
+  engine?(): Promise<string>;
+  /** The harness has scopes: the rows and a pre-step's history trailer name the task's scope only then (D2). */
+  scoped?(): boolean;
   log(message: string, err?: unknown): void;
 }
 
@@ -145,6 +155,10 @@ export interface ToolsHost {
    * job call runs: a tool's data write is committed under the run.
    */
   withRunTrailer<T>(trailer: HistoryTrailer, fn: () => Promise<T>): Promise<T>;
+  /** An action's pre-steps for a new task (tools spec §6): TaskDeps.prepare. Never throws. */
+  prepare(o: { action: string; scope: string; task: string; phase?: string }): Promise<PreparedTask>;
+  /** The task left part `phase`: its `expects` checked (tools spec §6.1): TaskDeps.phaseEnded. */
+  phaseEnded(o: { task: string; action: string; scope: string; phase: string }): Promise<void>;
 }
 
 /** What the tools mod gives the app's other parts (`ctx.provide`): the running registry and what goes with it. */
@@ -154,12 +168,13 @@ export interface ToolsService {
   descriptions: ToolsHost["descriptions"];
   withRunTrailer: ToolsHost["withRunTrailer"];
   jobLimits: typeof jobLimits;
+  runToolStep: typeof runToolStep;
   lastCallOf: typeof lastCallOf;
 }
 
 export function toolsService(host: ToolsHost): ToolsService {
   const { registry } = host;
-  return { registry, meta: (id) => registry.meta(id), descriptions: () => host.descriptions(), withRunTrailer: (trailer, fn) => host.withRunTrailer(trailer, fn), jobLimits, lastCallOf };
+  return { registry, meta: (id) => registry.meta(id), descriptions: () => host.descriptions(), withRunTrailer: (trailer, fn) => host.withRunTrailer(trailer, fn), jobLimits, lastCallOf, runToolStep };
 }
 
 /** A recipe run's last call (its line, tools spec §7.4), never a trace note: an AI round's "AI step: …" would give "step_output: AI step…". */
@@ -253,6 +268,87 @@ function dataRequest(op: BrokerDataOp): unknown {
   if (op.op === "query") return { op: "query", collection: op.collection, ...op.query };
   if (op.op === "replaceAll") throw new Error("Unknown call");
   return op;
+}
+
+/** What an action's pre-steps and a part's `expects` run over (tools spec §6, §6.1). */
+export interface PrepDeps extends Pick<ToolsHostDeps, "base" | "usage" | "engine" | "scoped" | "log"> {
+  harness: Pick<ToolsHarness, "actions">;
+  registry: Pick<ToolRegistry, "call" | "meta" | "note">;
+  withRunTrailer<T>(trailer: HistoryTrailer, fn: () => Promise<T>): Promise<T>;
+  descriptions(): Promise<Record<string, string>>;
+}
+
+export function toolsPrep(d: PrepDeps): Pick<ToolsHost, "prepare" | "phaseEnded"> {
+  const h = d.harness;
+  /** A task's trace in the current base, read only: the host that runs the tools prunes it. */
+  const read = async (id: string): Promise<TraceEntry[]> => {
+    const base = await d.base();
+    return base ? new ToolTrace({ base, log: d.log }).read(id) : [];
+  };
+  const preCalls = async (task: string) => (await read(task)).filter((e) => e.caller === "pre");
+
+  const actionOf = (id: string) => (h.actions && Object.hasOwn(h.actions, id) ? h.actions[id] : undefined);
+  const scoped = () => d.scoped?.() ?? false;
+
+  /** The usage row, logged when it can't be written (a row never stops a start or a move). */
+  async function row(make: (engine: string) => UsageRecord): Promise<void> {
+    if (!d.usage) return;
+    try {
+      await d.usage(make((await d.engine?.()) ?? ""));
+    } catch (err) {
+      d.log("Could not record a tools row in usage.jsonl", err);
+    }
+  }
+
+  async function prepare(o: { action: string; scope: string; task: string; phase?: string }): Promise<PreparedTask> {
+    const phase = o.phase !== undefined ? { phase: o.phase } : {};
+    // The task's own trailer, as its commits will carry it: a pre-step's data write is the task's (plus `Tool:`).
+    const trailer: HistoryTrailer = { task: o.task, action: o.action, ...(scoped() ? { scope: o.scope } : {}), ...phase };
+    const views: ToolCallView[] = [];
+    try {
+      const before = await preCalls(o.task).then(
+        (calls) => calls.length,
+        () => 0,
+      );
+      // Shared with `humanharness run` (prepare-task.ts): steps, section, cut notes, the `pre` row.
+      const answer = await prepareTask(o, {
+        registry: d.registry,
+        action: actionOf(o.action),
+        scoped: scoped(),
+        around: (run) => d.withRunTrailer(trailer, run),
+        descriptions: () => d.descriptions(),
+        row: (f) => row((engine) => shellCode().preRecord({ engine, ...f })),
+        views,
+      });
+      // The pre calls (and their cut notes) as the trace has them: shown with the first turn, not live.
+      views.push(
+        ...(await preCalls(o.task).then(
+          (calls) => calls.slice(before).map(toolCallView),
+          (err: unknown) => (d.log("Could not read a tool trace", err), []),
+        )),
+      );
+      return answer;
+    } catch (err) {
+      // Never the thrown text: it may hold a path or anything else (P5).
+      d.log("Could not run the pre-steps", err);
+      return { text: "", items: [], views: [], failed: PREPARE_FAILED };
+    }
+  }
+
+  async function phaseEnded(o: { task: string; action: string; scope: string; phase: string }): Promise<void> {
+    // The ids passed only: the task may be closed already (this runs after its end).
+    const part = actionOf(o.action)?.phases?.find((p) => p.id === o.phase);
+    const expects = part?.expects ?? [];
+    if (expects.length === 0) return;
+    const misses = expectsMisses(await read(o.task), { task: o.task, phase: o.phase, expects });
+    for (const tool of misses) {
+      await row((engine) => shellCode().expectsMissRecord({ engine, action: o.action, task: o.task, ...(scoped() ? { scope: o.scope } : {}), taskPhase: o.phase, tool }));
+      // Reaches the chat as an agent call (Decision 12).
+      await d.registry.note({ tool, caller: "agent", task: o.task, phase: o.phase, text: `Expected ${tool} in ${part?.label ?? o.phase}: not called` });
+    }
+  }
+
+  return { prepare, phaseEnded };
 }
 
 export function createToolsHost(d: ToolsHostDeps): ToolsHost {
@@ -487,13 +583,17 @@ export function createToolsHost(d: ToolsHostDeps): ToolsHost {
     return answer.result;
   }
 
+  const withRunTrailer = <T>(trailer: HistoryTrailer, fn: () => Promise<T>): Promise<T> => callTrailer.run({ trailer }, fn);
+  const descriptions = async (): Promise<Record<string, string>> => {
+    await start();
+    return state.on ? Object.fromEntries(Object.entries(state.tools).map(([id, m]) => [id, m.description])) : {};
+  };
+
   return {
     start,
-    withRunTrailer: (trailer, fn) => callTrailer.run({ trailer }, fn),
-    async descriptions() {
-      await start();
-      return state.on ? Object.fromEntries(Object.entries(state.tools).map(([id, m]) => [id, m.description])) : {};
-    },
+    withRunTrailer,
+    descriptions,
+    ...toolsPrep({ harness: h, base: () => d.base(), registry, withRunTrailer, descriptions, usage: d.usage, engine: d.engine, scoped: d.scoped, log: d.log }),
     stop: () => {
       stopped = true;
       for (const b of brokers.values()) b.killAll();

@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { type AiStep, type HarnessJob, type ToolStep, isAiStep, postStepIndex } from "@humanharness/harness-sdk";
+import type { JobLimits, StepValues } from "@humanharness/mod-sdk/core";
 import type { HistoryTrailer } from "@humanharness/workspace";
-import type { JobLimits } from "../tools/tool-broker";
-import { type StepCallBase, type StepOutcome, type StepRegistry, type StepValues, runToolStep } from "../tools/pre-steps";
-import { plainLine } from "../tools/one-line";
 import { Dropped, type TurnGate } from "../turn-gate";
 import { type AiStepResult, type runAiStep, aiStepParts } from "./ai-step";
 import type { JobLog, JobRunRecord, JobTrigger } from "./job-log";
 import { JOB_RUN_MAX_MS, jobRunTrailer } from "./job-runner";
+import { plainLine } from "./one-line";
+import type { RunToolStep, StepCallBase, StepOutcome, StepRegistry } from "./recipe-tools";
 import { whenHolds } from "./when";
 
 export interface RecipeRunDeps {
@@ -21,7 +21,9 @@ export interface RecipeRunDeps {
    * a tool's data write is committed under the run.
    */
   withRunTrailer<T>(trailer: HistoryTrailer, fn: () => Promise<T>): Promise<T>;
-  /** What a tool called from the job's run may reach (tools-host `jobLimits`). */
+  /** One tool step's call or calls (the tools mod's `runToolStep`). */
+  runToolStep: RunToolStep;
+  /** What a tool called from the job's run may reach (the tools' `jobLimits`). */
   limits(job: string): JobLimits;
   /** The last trace entry's tool and resultSummary for the run (the built summary, Decision 13); null when none. */
   lastCall(run: string): Promise<{ tool: string; resultSummary: string } | null>;
@@ -126,7 +128,7 @@ export async function runRecipe(
   /** One tool step's call(s); its `as` is set here (runToolStep never sets it), its summary kept. */
   const tool = async (s: ToolStep, post: boolean): Promise<StepOutcome> => {
     toolSteps++;
-    const got = await d.withRunTrailer(trailer, () => runToolStep(d.registry, s, values, post ? { ...base, caller: "job", post: true } : base));
+    const got = await d.withRunTrailer(trailer, () => d.runToolStep(d.registry, s, values, post ? { ...base, caller: "job", post: true } : base));
     if (got.summary !== undefined) {
       summary = got.summary;
       if (post) postSummary = got.summary;

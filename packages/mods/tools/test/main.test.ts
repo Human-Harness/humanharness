@@ -7,7 +7,8 @@ import { Broker } from "../../../shell/src/main/broker/broker";
 import * as brokerChecks from "../../../shell/src/main/broker/broker-checks";
 import { readFixtureFiles } from "../../../shell/src/main/plugin-fixture-files";
 import * as pluginProtocol from "../../../shell/src/main/plugin-protocol";
-import { plainLine } from "../../../shell/src/main/tools/one-line";
+import { plainLine } from "../../../shell/src/main/jobs/one-line";
+import { expectsMissRecord, preRecord } from "../../../shell/src/main/usage-log";
 import mod from "../src/main";
 
 const resources = path.resolve(__dirname, "../../../shell/resources");
@@ -83,7 +84,7 @@ function fakeElectron() {
   return { electron: { BrowserWindow, session: { fromPartition: sessionNamed }, ipcMain }, handlers, schemes, windows };
 }
 
-function wire(o: { tools?: Record<string, string>; base?: () => Promise<string | null>; electron?: ReturnType<typeof fakeElectron>; windowOpen?: () => Promise<void> } = {}) {
+function wire(o: { actions?: Record<string, unknown>; tools?: Record<string, string>; base?: () => Promise<string | null>; electron?: ReturnType<typeof fakeElectron>; windowOpen?: () => Promise<void> } = {}) {
   const electron = o.electron ?? fakeElectron();
   const seen = {
     handles: new Map<string, (...args: unknown[]) => unknown>(),
@@ -93,26 +94,25 @@ function wire(o: { tools?: Record<string, string>; base?: () => Promise<string |
     taskServer: [] as (() => Promise<unknown>)[],
     toolsInfo: [] as (() => unknown)[],
     toolCalls: [] as unknown[],
+    prepare: [] as ((info: unknown) => Promise<unknown>)[],
+    phaseEnded: [] as ((info: unknown) => Promise<void>)[],
+    rows: [] as Record<string, unknown>[],
   };
   const app = {
     userData,
     mock: false,
     mainEntry: (name: string) => `/app/out/main/${name}.js`,
-    usage: { append: async () => {} },
+    usage: { append: async (line: Record<string, unknown>) => void seen.rows.push(line) },
     secrets: { values: async () => ({}) },
     taskServer: (p: () => Promise<unknown>) => (seen.taskServer.push(p), () => {}),
-    prepareTask: () => {
-      throw new Error("pre-steps are not the mod's yet");
-    },
-    phaseEnded: () => {
-      throw new Error("expects are not the mod's yet");
-    },
+    prepareTask: (fn: (info: unknown) => Promise<unknown>) => (seen.prepare.push(fn), () => {}),
+    phaseEnded: (fn: (info: unknown) => Promise<void>) => (seen.phaseEnded.push(fn), () => {}),
     toolsInfo: (p: () => unknown) => (seen.toolsInfo.push(p), () => {}),
     toolCall: (task: string, view: unknown) => void seen.toolCalls.push({ task, view }),
     toolData: async () => ({}),
     attention: { raise: async () => ({ shown: false, notify: false }), resolve: async () => {} },
     harnessCode: () => ({
-      harness: { id: "notes", root, permissions: { edit: "folder", exec: false, web: false }, actions: {}, tools: o.tools ?? { count: "./tools/count.ts" } },
+      harness: { id: "notes", root, permissions: { edit: "folder", exec: false, web: false }, actions: o.actions ?? {}, tools: o.tools ?? { count: "./tools/count.ts" } },
       base: o.base ?? (async () => base),
       references: async () => [],
       scoped: () => false,
@@ -128,7 +128,7 @@ function wire(o: { tools?: Record<string, string>; base?: () => Promise<string |
       exec: { resolve: async () => null, run: () => Promise.reject(new Error("no")), env: async () => ({ PATH: "", HOME: "", LANG: "" }) },
       fetch: () => Promise.reject(new Error("no network")),
       isPublicHost: async () => false,
-      shell: { Broker, brokerChecks, pluginProtocol, readFixtureFiles, plainLine },
+      shell: { Broker, brokerChecks, pluginProtocol, readFixtureFiles, plainLine, preRecord, expectsMissRecord },
     }),
   };
   const ctx = {
@@ -166,7 +166,7 @@ describe("the tools mod's main", () => {
     expect([...seen.handles.keys()].sort()).toEqual(["hh:toolsCall", "hh:toolsTrace"]);
     expect(seen.provided).toHaveLength(1);
     const service = seen.provided[0] as Record<string, unknown>;
-    expect(Object.keys(service).sort()).toEqual(["descriptions", "jobLimits", "lastCallOf", "meta", "registry", "withRunTrailer"]);
+    expect(Object.keys(service).sort()).toEqual(["descriptions", "jobLimits", "lastCallOf", "meta", "registry", "runToolStep", "withRunTrailer"]);
     const server = (await seen.taskServer[0]!()) as Server;
     expect(server).toMatchObject({ catalogue: path.join(userData, "tools-catalogue", "notes.json"), entry: "/app/out/main/tools-server.js" });
     await expect(server!.request({ tool: "count", args: {} }, { key: "main" })).rejects.toThrow("No task is running in this session");
@@ -175,6 +175,26 @@ describe("the tools mod's main", () => {
     expect(await (service.descriptions as () => Promise<unknown>)()).toEqual({ count: META.description });
     expect(await (service.meta as (id: string) => Promise<unknown>)("count")).toMatchObject({ description: META.description });
     expect(electron.windows).toHaveLength(1);
+  });
+
+  it("registers prepareTask only when an action has pre, and phaseEnded only with expects", async () => {
+    const counts = async (actions: Record<string, unknown>) => {
+      const { run, seen } = wire({ actions, windowOpen: () => new Promise<void>(() => {}) });
+      await run();
+      return [seen.prepare.length, seen.phaseEnded.length];
+    };
+    expect(await counts({})).toEqual([0, 0]);
+    expect(await counts({ plain: { label: "Plain", phases: [{ id: "one", label: "One" }] } })).toEqual([0, 0]);
+    expect(await counts({ ready: { label: "Ready", pre: [{ tool: "count" }] } })).toEqual([1, 0]);
+    expect(await counts({ checked: { label: "Checked", phases: [{ id: "one", label: "One", expects: ["count"] }] } })).toEqual([0, 1]);
+  });
+
+  it("writes the expects-miss row with the engine, through the app's usage log", async () => {
+    const { run, seen } = wire({ actions: { checked: { label: "Checked", phases: [{ id: "one", label: "One", expects: ["count"] }] } }, windowOpen: () => new Promise<void>(() => {}) });
+    await run();
+    await seen.phaseEnded[0]!({ task: "t1", action: "checked", scope: "main", phase: "one" });
+    expect(seen.rows).toEqual([expect.objectContaining({ engine: "claude", kind: "expects-miss", action: "checked", task: "t1", taskPhase: "one", tool: "count" })]);
+    expect(seen.rows[0]).not.toHaveProperty("scope");
   });
 
   it("does not wait for the host's start, and a start that ends after dispose opens no window", async () => {

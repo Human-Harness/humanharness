@@ -15,9 +15,9 @@
       "@humanharness/cli/ui": ["./packages/cli/src/ui.ts"],
       // Only for the fake-agent quiz fixture's screen (packages/fake-agent/fixtures/input-harness/ui).
       "@humanharness/ui": ["./packages/ui/src/index.ts"],
-      // A plugin's panel import, which `humanharness plugin build` aliases the same way (plugin-build.ts).
+      // A plugin's panel import.
       "@humanharness/plugin-ui": ["./packages/ui/src/plugin-ui/index.ts"]
     }
   },
-  "include": ["test/support", "packages/*/src", "packages/*/test", "packages/mods/*/src", "packages/mods/*/test", "packages/ui/scripts", "packages/protocol/scripts", "packages/fake-agent/fixtures", "packages/e2e/tests", "packages/e2e/real", "packages/e2e/playwright.config.ts", "harnesses/*/*.ts", "harnesses/*/backend", "harnesses/*/ui", "harnesses/*/test", "harnesses/*/mods/*/*.ts", "harnesses/*/mods/*/src", "packages/cli/template/*.ts", "packages/cli/template/ui", "packages/cli/template/tools", "packages/cli/plugin-template/*.ts", "packages/cli/plugin-template/panels", "harnesses/*/plugins/*/*.ts", "harnesses/*/plugins/*/panels"]
+  "include": ["test/support", "packages/*/src", "packages/*/test", "packages/mods/*/src", "packages/mods/*/test", "packages/ui/scripts", "packages/protocol/scripts", "packages/fake-agent/fixtures", "packages/e2e/tests", "packages/e2e/real", "packages/e2e/playwright.config.ts", "harnesses/*/*.ts", "harnesses/*/backend", "harnesses/*/ui", "harnesses/*/test", "harnesses/*/mods/*/*.ts", "harnesses/*/mods/*/src", "packages/cli/template/*.ts", "packages/cli/template/ui", "packages/cli/template/tools", "harnesses/*/plugins/*/*.ts", "harnesses/*/plugins/*/panels"]
 }

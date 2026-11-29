@@ -80,7 +80,7 @@ import { promptAnswer } from "./input-prompt";
 import { MANIFEST } from "./paths";
 import { type CoreModSources, startRunMods } from "./run-mods";
 import { clashMessage, matchClashes } from "./mock-match";
-import { stripExchange } from "./plugin-record";
+import { stripExchange } from "./tool-keys";
 import { Recorder, briefMatch, writeToolRecordings } from "./record";
 import { type RunReport, UsageTally, formatReport } from "./report";
 import { type RunTools, readyTools, startRunTools } from "./run-tools";

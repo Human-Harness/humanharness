@@ -8,7 +8,6 @@ import { mcpCommand } from "./mcp/server";
 import { measureCommand } from "./measure";
 import { layoutCommand, modCommand } from "./mod-command";
 import { packageCommandLine } from "./package";
-import { pluginCommand } from "./plugin";
 import { runCommand } from "./run";
 import { toolCommand } from "./tool-command";
 
@@ -29,7 +28,6 @@ export const USAGE = [
   "  build [--harness <dir>]                  Bundle the harness's tools into dist/ (tools.json)",
   "  package [--harness <dir>] [--publish] [--feed <url>] [--out <dir>]  Check the harness, then build its macOS app",
   "  measure [--folder <dir>]                 Print first-turn tokens with and without pre-steps, per action",
-  "  plugin <command>                         Build, check and try a plugin (humanharness plugin --help)",
   "  tool <command>                           Test and run the harness's tools (humanharness tool --help)",
   "  mod check <folder>                       Check a mod of the app's home folder without the app",
   "  mod clone <id> [as]                      Copy a core or harness mod into the home folder's mods/",
@@ -49,7 +47,6 @@ const COMMANDS: Record<string, Command> = {
   check: checkCommand,
   run: runCommand,
   dev: devCommandLine,
-  plugin: pluginCommand,
   build: buildCommand,
   package: packageCommandLine,
   measure: measureCommand,
@@ -62,13 +59,12 @@ const COMMANDS: Record<string, Command> = {
 };
 
 /**
- * Commands that end the process once they have printed: `plugin test` and `record` run plugin code in this process,
- * as `mod check` runs a mod's code
- * (P12), as `tool test` and `tool run` run tool code, and what it leaves behind (a timer or a request made through this realm, past the run's time limit) would
- * otherwise keep the command alive.
+ * Commands that end the process once they have printed: `mod check` runs a mod's code in this process (P12), as
+ * `tool test` and `tool run` run tool code, and what it leaves behind (a timer or a request made through this realm,
+ * past the run's time limit) would otherwise keep the command alive.
  */
 export function exitsWhenDone(argv: string[]): boolean {
-  return (argv[0] === "plugin" && (argv[1] === "test" || argv[1] === "record")) || (argv[0] === "tool" && (argv[1] === "test" || argv[1] === "run")) || (argv[0] === "mod" && argv[1] === "check");
+  return (argv[0] === "tool" && (argv[1] === "test" || argv[1] === "run")) || (argv[0] === "mod" && argv[1] === "check");
 }
 
 export async function main(argv: string[], io: Io): Promise<number> {

@@ -488,6 +488,7 @@ const appMods = createAppMods({
   commandDeps,
   window: () => window,
   tasks: () => tasks,
+  taskStartBlocked: () => (quitting ? "The app is closing" : turnBlocked()),
   validConfig,
   baseOf,
   scoped,

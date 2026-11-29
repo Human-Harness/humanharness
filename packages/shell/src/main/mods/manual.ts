@@ -137,7 +137,9 @@ export default defineMod({
   \`ctx.on.instructions?.(fn)\` answers lines added to its instructions as one section, and \`ctx.on.agentTools?.(fn)\` answers
   \`AgentTool\`s for its \`ui\` server: \`name\`, \`description\`, a JSON-schema \`inputSchema\`, \`handle(args)\` and an optional
   \`tasksOnly\`), \`ipc\`, \`engine.run(tier, prompt)\` (a
-  \`Tier\`: light, standard or deep; an \`EngineRunResult\` back), \`tasks\`, \`notes\`, \`storage\`, \`stores.open(name,
+  \`Tier\`: light, standard or deep; an \`EngineRunResult\` back), \`tasks\` (\`running()\`; \`start({ title, prompt, tier })\` starts a free
+  question for the person with that prompt, once the open task closed: call it from something they just did),
+  \`fixtures\` (true when the app runs on sample data: call no outside service then), \`notes\`, \`storage\`, \`stores.open(name,
   collection)\` (a \`ModStore\`), \`usage.record(kind, entry)\` (a \`UsageEntry\` with \`ModTokens\`) and \`usage.summary()\`
   (a \`UsageSummary\`), \`focus.set(taskId, on)\`, \`dataDir\`, \`notify\`, \`provide\`, \`mods\`, \`log\`. Every registration returns a \`Disposer\`; the app runs
   them before a reload. A \`schema\` (zod) checks the mod's config.

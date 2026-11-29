@@ -7,6 +7,7 @@ import { APP_SCOPE, DATA_CHANGE_PREFIX, DataStore, dataPath, dataRequestSchema, 
 import { type SidekickUsageMoment, type UsageRecord, UsageLog, capTokens, dayTokens, recentUsage } from "../usage-log";
 import { localDay } from "./host";
 import type { Services } from "./host";
+import type { ModTask } from "./task-start";
 
 /** The app's home folder (spec §5.1). 0a only uses `storage/` and `sessions/`; 0b lands the rest. */
 export const appHome = (userData: string, harnessId: string) => path.join(userData, harnessId, "app");
@@ -22,6 +23,10 @@ export interface ServiceDeps {
   /** One tool-less turn on a tier; `process` tags the usage line. app-mods.ts builds it on an EngineSession. */
   engineRun(r: { process: string; tier: Tier; prompt: string; workDir: string; signal?: AbortSignal }): Promise<EngineRunResult>;
   runningTask(): Promise<TaskRef | null>;
+  /** A mod's `ctx.tasks.start` (task-start.ts). Absent: refused. */
+  startTask?(mod: string, task: ModTask): Promise<void>;
+  /** `ctx.fixtures`: the app runs on sample data (mock mode, or the fixtures test hook). Absent: false. */
+  fixtures?: boolean;
   noteTitles(scope?: string): Promise<string[]>;
   notify(text: string): void;
   /**
@@ -186,7 +191,14 @@ export function buildServices(d: ServiceDeps): (id: string) => Services {
         run: (tier, prompt, opts) =>
           d.engineRun({ process: `mod:${id}`, tier, prompt, workDir: path.join(appHome(d.userData, d.harnessId), "sessions", id), ...(opts?.signal ? { signal: opts.signal } : {}) }),
       },
-      tasks: { running: () => d.runningTask() },
+      tasks: {
+        running: () => d.runningTask(),
+        start: async (task) => {
+          if (!d.startTask) throw new Error("This app can't start a task for a mod");
+          await d.startTask(id, task);
+        },
+      },
+      fixtures: d.fixtures === true,
       notes: { titles: (scope) => d.noteTitles(scope) },
       notify: (text) => d.notify(text),
       stores: modStores(id, d, (d.sharedStores?.(id) ?? true) ? registry : new ModStoreRegistry()),

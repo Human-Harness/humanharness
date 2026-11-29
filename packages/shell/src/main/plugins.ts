@@ -66,6 +66,7 @@ import type { runFile } from "./plugin-exec";
 import { type PluginEntry, type PluginPointers, distFolderOf, loadPlugins, readDist } from "./plugin-load";
 import { CrashPolicy, PluginScheduler } from "./plugin-scheduler";
 import type { SecretStore } from "./plugin-secrets";
+import type { PreparedStart } from "./prepared-start";
 import { DEFAULT_WORK_HOURS, type PluginState, PluginStateStore, type WorkHours, inWorkHours, parseWorkHours, removeRunStateEverywhere, reviewStatus } from "./plugin-state";
 
 /**
@@ -244,14 +245,6 @@ interface Prepared {
   expires: number;
   timer: ReturnType<typeof setTimeout>;
 }
-export interface PreparedStart {
-  prompt: string;
-  display: string;
-  tier: (typeof TIERS)[number];
-  plugin: string;
-  scope: "none" | "required";
-}
-
 export class PluginsController {
   private entries: PluginEntry[] = [];
   private ctx: BaseCtx | null = null;

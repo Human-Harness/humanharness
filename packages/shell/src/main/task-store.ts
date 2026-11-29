@@ -5,7 +5,7 @@ import type { ModelProfile } from "@humanharness/engines";
 import { BLOCK_ID, MODE_ID, PHASE_ID, PLUGIN_ID, refusedShape } from "@humanharness/harness-sdk";
 import type { Session } from "@humanharness/runtime";
 import type { ActionStatus, ContextItem, ContextItemKind, ContextRead, PolicyIds, TaskStatus } from "@humanharness/protocol";
-import { MAIN_SCOPE, isCanonicalPath, isScopeDir, isScopeId, tasksFile } from "@humanharness/workspace";
+import { MAIN_SCOPE, MOD_ID, isCanonicalPath, isScopeDir, isScopeId, tasksFile } from "@humanharness/workspace";
 import { INDEX_NOTES_MAX, LABEL_MAX, READS_MAX, START_ITEMS_MAX } from "./context-record";
 import { withTasksFile } from "./lane-store";
 import { cleanProfile } from "./models";
@@ -92,6 +92,8 @@ export interface CurrentTask {
   suspendedMode?: string;
   /** The plugin whose prepared task this is (plugins spec §5.3): its commits carry `Plugin: <id>`. */
   plugin?: string;
+  /** The mod that started the task (`ctx.tasks.start`): its commits carry `Mod: <id>`. */
+  mod?: string;
   /** Tokens the task's turns used so far (parallel spec §9.1 `TaskSummary.tokens`). Board mode only: kept in `lanes`. */
   tokens?: number;
   /** Paths another task also changed (spec §5.3), newest notice last, at most CONFLICT_MAX. Board mode only. */
@@ -351,6 +353,7 @@ function cleanCurrent(c: unknown, known: Known = {}): CurrentTask | null {
     ...(timeBox ? { timeBox } : {}),
     ...(!mode && isMode(c.suspendedMode) ? { suspendedMode: c.suspendedMode } : {}),
     ...(typeof c.plugin === "string" && PLUGIN_ID.test(c.plugin) ? { plugin: c.plugin } : {}),
+    ...(typeof c.mod === "string" && MOD_ID.test(c.mod) ? { mod: c.mod } : {}),
     ...(typeof c.review === "string" && !refusedShape(c.review) ? { review: c.review } : {}),
     ...(notices.length > 0 ? { notices } : {}),
     ...(start ? { start } : {}),

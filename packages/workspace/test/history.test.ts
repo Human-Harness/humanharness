@@ -693,6 +693,31 @@ describe("Plugin trailer (plugins spec §5.3)", () => {
   });
 });
 
+describe("Mod trailer (a task a mod started)", () => {
+  it("writes Mod: <id> after the others and reads it back", () => {
+    const msg = withTrailer("Before message", { task: "t-1", scope: "_app", mod: "on-this-day" });
+    expect(msg).toBe("Before message\n\nTask: t-1\nScope: _app\nMod: on-this-day");
+    expect(parseCommitMessage(msg)).toEqual({ subject: "Before message", task: "t-1", action: null, scope: "_app", mod: "on-this-day" });
+  });
+
+  it("drops an id that isn't a mod id, written or read", () => {
+    for (const mod of ["Bad Id", "-x", "1st", "a".repeat(41)]) expect(withTrailer("m", { task: "t", mod })).toBe("m\n\nTask: t");
+    expect(parseCommitMessage("m\n\nTask: t\nMod: Bad_Id")).toEqual({ subject: "m", task: "t", action: null });
+  });
+
+  it("ignores a forged Mod line outside the trailer block", () => {
+    expect(parseCommitMessage("m\n\nMod: evil\n\nTask: t")).toEqual({ subject: "m", task: "t", action: null });
+    expect(parseCommitMessage(withTrailer("m\n\nMod: evil", { task: "t" }))).not.toHaveProperty("mod");
+  });
+
+  it("reaches the history list", async () => {
+    write("a.md", "mod-1");
+    await history.save("Turn: explain", { task: "t-7", scope: "_app", mod: "on-this-day" });
+    const [mine] = await history.list();
+    expect(mine).toMatchObject({ task: "t-7", mod: "on-this-day" });
+  });
+});
+
 describe("data in the history", () => {
   it("tracks .harness/data/ like the notes, never its temp files or the data-meta stamps", async () => {
     const dir = fs.mkdtempSync(path.join(root, "data-"));

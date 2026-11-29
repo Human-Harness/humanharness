@@ -307,7 +307,21 @@ declare module "@humanharness/mod-sdk/_internal/src/types" {
       };
       readonly tasks: {
           running(): Promise<TaskRef | null>;
+          /**
+           * Starts a free question for the person with this exact `prompt`, on `tier` (absent: as a question they type);
+           * `title` is what the chat shows for it. The open task closes first, with its note, and the new task's commits
+           * carry `Mod: <id>`. Resolves once the app has taken it, not when its turns end; rejects, starting nothing, when
+           * the mod is off, the app can't start a task now, or the prompt is over the question limit. Call it from something
+           * the person just did. Optional in the type, as every member added to a published ctx; the app always gives it.
+           */
+          start?(task: {
+              title: string;
+              prompt: string;
+              tier?: Tier;
+          }): Promise<void>;
       };
+      /** True when the app runs on sample data (its test modes): a mod then uses fixtures and calls no outside service. */
+      readonly fixtures?: boolean;
       readonly notes: {
           titles(scope?: string): Promise<string[]>;
       };
@@ -1032,9 +1046,10 @@ declare module "@humanharness/ui/_internal/src/layout/registry" {
    * Settings › General's first row (a row: it always draws), the folder row's actions after Reveal, under that row, and
    * a notice between Profiles and About; Home's offer between the one-step-missing callout and Start, and a notice after
    * Pick up. `general.folderBelow` keeps room under the row for what is there: take the part away (its disposer) while
-   * it has nothing to show.
+   * it has nothing to show. `app.screen` is inside the screen (`.hh-screen`), after it: hidden and inert while Settings
+   * is open (the backend's card).
    */
-  export type CorePlace = "general.first" | "general.folderAction" | "general.folderBelow" | "general.notice" | "home.offer" | "home.notice" | "setup.folderIntro" | "app.always";
+  export type CorePlace = "general.first" | "general.folderAction" | "general.folderBelow" | "general.notice" | "home.offer" | "home.notice" | "setup.folderIntro" | "app.screen" | "app.always";
   /** What a core-only place's part gets: the app's client and state, and the way to say the state changed. */
   export interface CorePlaceProps extends SettingsAppProps {
       onChange(state: AppState): void;
@@ -1056,6 +1071,8 @@ declare module "@humanharness/ui/_internal/src/layout/registry" {
        */
       blocks: Record<string, ComponentType<any>>;
       stateBlocks: string[];
+      /** For a kind that `reportsReady`: whether Next may be pressed. The same function for the step's whole life. */
+      onReady(ready: boolean): void;
   }
   /**
    * A core mod's setup step kind on the setup screen (mods step 5): the step's `Body` under its head, and its Next.
@@ -1067,6 +1084,13 @@ declare module "@humanharness/ui/_internal/src/layout/registry" {
           step: SetupStepView;
           tasks: TaskView | null;
       }): boolean;
+      /**
+       * Next also waits until the body says `onReady(true)`, and takes focus when that follows an `onReady(false)`: a body
+       * that is ready from its first word leaves the focus where it was.
+       */
+      reportsReady?: boolean;
+      /** The key of the text for a Next refused as incomplete (default: the core's own). */
+      incomplete?: string;
       next(o: {
           step: SetupStepView;
           client: HarnessClient;

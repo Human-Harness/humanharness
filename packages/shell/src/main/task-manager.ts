@@ -61,6 +61,7 @@ import {
 import { notesIndexParts } from "./notes-index";
 import { INDEX_NOTES_MAX, READS_MAX, START_ITEMS_MAX, type SeenRead, approxTokens, markCompacted, mergeReads, readsOf } from "./context-record";
 import { RoundNotStarted } from "./review-round";
+import { type TaskStart, originOf } from "./prepared-start";
 import type { EngineHost, TaskPreset } from "./engine-config/engine-host";
 import {
   CHECKPOINT_PROMPT,
@@ -540,21 +541,21 @@ export class TaskManager {
   }
 
   /**
-   * A plugin's prepared task, after the person pressed Start (plugins spec §5.3): a free question with this exact text,
-   * at the action's tier, whose commits carry `Plugin: <id>`. `scope` is the action's: "none" runs in `_app`, "required"
-   * in the open scope (refused with none open, before anything closes); absent, where a free question runs. The open
-   * task closes first, as for `start`.
+   * A prepared task (a plugin's Start, or a mod's): a free question with this exact text, at its tier, whose commits
+   * carry its origin. `scope`: "none" runs in `_app`, "required" in the open scope (refused with none open, before
+   * anything closes); absent, where a free question runs. The open task closes first, as for `start`.
    */
-  startPrepared(p: { prompt: string; display: string; tier: Tier; plugin: string; scope?: "none" | "required" }): Promise<void> {
+  startPrepared(p: TaskStart): Promise<void> {
     return this.op(async () => {
       const state = await this.d.store.load();
       const where = !this.d.scoped ? MAIN_SCOPE : p.scope === "none" ? APP_SCOPE : p.scope === "required" ? state.open : this.scopeFor(state, undefined);
       if (where === undefined) throw new ScopeRequired();
+      p.taken?.();
       // A new task, like `start`: the open one closes first (its note), so Start never loses the person's work.
       if (!(await this.closeCurrent())) return this.stopped();
       const language = await this.d.language();
       await this.begin(
-        { ...keptQuestion(p.prompt), plugin: p.plugin },
+        { ...keptQuestion(p.prompt), ...originOf(p) },
         where,
         language,
         (notesIndex) => fillPrompt(QUESTION_PROMPT, { language, notesIndex, question: p.prompt }),
@@ -1020,7 +1021,7 @@ export class TaskManager {
       ...(c.action ? { action: c.action } : {}),
       ...(c.scope ? { scope: c.scope } : {}),
       ...(c.phase ? { phase: c.phase.id } : {}),
-      ...(c.plugin ? { plugin: c.plugin } : {}),
+      ...originOf(c),
     };
   }
 
@@ -1838,6 +1839,7 @@ export class TaskManager {
       phases?: { id: string; at: string; by: PhaseBy }[];
       timeBox?: TimeBoxState;
       plugin?: string;
+      mod?: string;
       review?: string;
     },
     scope: string,
@@ -1855,7 +1857,7 @@ export class TaskManager {
     const id = this.newId();
     // An action's pre-steps run before anything is written (tools spec §6); none without `prepare` or `pre` (D0).
     let prepared: PrepareAnswer | null = null;
-    if (task.action !== undefined && task.review === undefined && task.plugin === undefined && this.d.prepare && (this.d.actions[task.action]?.pre?.length ?? 0) > 0) {
+    if (task.action !== undefined && task.review === undefined && !task.plugin && !task.mod && this.d.prepare && (this.d.actions[task.action]?.pre?.length ?? 0) > 0) {
       try {
         prepared = await this.d.prepare({ action: task.action, scope, task: id, ...(task.phase ? { phase: task.phase.id } : {}) });
       } catch (err) {
@@ -1880,7 +1882,7 @@ export class TaskManager {
     const start = await this.startItems(first, items, briefLabel);
     const engine = await this.d.engine();
     // Resolved once: the task keeps its model, effort and cap to the end (spec D2). A floor only from a mode (task-modes §5.3),
-    // a tier only from a review task or a plugin action (plugins §5.3). Only the defined arguments are passed: callers
+    // a tier only from a review or a prepared task. Only the defined arguments are passed: callers
     // compare the call's arguments.
     const profile =
       policies !== undefined
@@ -2023,8 +2025,8 @@ export class TaskManager {
         ...(task.mode ? { mode: task.mode } : {}),
         // The task's phase (usage.jsonl, history): a change turn's is the new one, already saved. None without phases (D0).
         ...(task.phase ? { taskPhase: task.phase.id } : {}),
-        // A plugin's prepared task: its turn commits carry `Plugin: <id>` too. None otherwise (D0).
-        ...(task.plugin ? { plugin: task.plugin } : {}),
+        // A prepared task's origin: its turn commits carry it too. None otherwise (D0).
+        ...originOf(task),
         // The task's policy ids (usage.jsonl). A task with none passes none (D0).
         ...(task.policies ? { policies: task.policies } : {}),
         ...options,

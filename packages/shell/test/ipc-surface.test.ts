@@ -61,14 +61,18 @@ function group(text: string, start: number, opener = /[({]/): string {
   throw new Error("unbalanced");
 }
 
-/** B9/P6: a prepared task starts only from the person's Start, through one channel that carries only a token. */
+/**
+ * B9/P6: a plugin's prepared task starts only from the person's Start, through one channel that carries only a token. The
+ * one other way in is a mod's `ctx.tasks.start`, from its main: no channel of the app carries a prompt.
+ */
 describe("the prepared task's one way in (plugins spec P6)", () => {
-  it("startPrepared is called only in the hh:pluginsStartPrepared handler and the deps index.ts gives registerPluginsIpc", async () => {
+  it("startPrepared is called only in the hh:pluginsStartPrepared handler, the deps registerPluginsIpc gets and a mod's tasks.start", async () => {
     const all = await sources();
     // A call by name, optional (`?.(`) or by bracket (`["startPrepared"](`) all count.
     const CALL = /(?:\bstartPrepared|\[\s*(["'`])startPrepared\1\s*\])\s*(?:\?\.\s*)?\(/g;
     const calling = all.filter(([, text]) => new RegExp(CALL.source).test(text)).map(([f]) => f);
-    expect(calling.sort()).toEqual(["app-ipc.ts", "plugin-ipc.ts", "task-board.ts", "task-manager.ts"]);
+    const modStart = path.join("mods", "task-start.ts");
+    expect(calling.sort()).toEqual(["app-ipc.ts", modStart, "plugin-ipc.ts", "task-board.ts", "task-manager.ts"]);
     const text = (f: string) => all.find(([n]) => n === f)![1];
     const count = (t: string) => [...t.matchAll(CALL)].length;
 
@@ -82,6 +86,13 @@ describe("the prepared task's one way in (plugins spec P6)", () => {
     const register = group(index, index.indexOf("registerPluginsIpc(d.handle, d.pluginsCtl"));
     expect(count(register)).toBe(1);
     expect(count(index)).toBe(1);
+    // A mod's way in: one call, made only through the `startTask` app-mods.ts gives the mods' services. It registers no
+    // channel, and nothing else builds it, so no channel of the app reaches it.
+    expect(count(text(modStart))).toBe(1);
+    expect(text(modStart)).not.toMatch(/\bipcMain\b|\bhandle\(|"hh:/);
+    expect(all.filter(([n, t]) => n !== modStart && /\bmodTaskStart\b/.test(t)).map(([n]) => n)).toEqual([path.join("mods", "app-mods.ts")]);
+    expect([...text(path.join("mods", "app-mods.ts")).matchAll(/\bmodTaskStart\(/g)].length).toBe(1);
+    expect(text(path.join("mods", "app-mods.ts"))).toMatch(/startTask: modTaskStart\(/);
     // task-manager.ts only declares it.
     expect(count(text("task-manager.ts"))).toBe(1);
     // task-board.ts declares it too (board mode, parallel spec §6) and passes it on to a lane by name, never calling it.

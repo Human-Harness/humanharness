@@ -13,25 +13,35 @@ async function sources(): Promise<[string, string][]> {
   return out;
 }
 
+/** The shell's main, and the tools mod: its host registers the one channel besides handle() and the plugins'. */
+async function ipcSources(): Promise<[string, string][]> {
+  const toolsMod = path.resolve(__dirname, "../../mods/tools/src");
+  const out = await sources();
+  for (const f of await fs.readdir(toolsMod, { recursive: true })) {
+    if (f.endsWith(".ts")) out.push([`mods/tools/src/${f}`, await fs.readFile(path.join(toolsMod, f), "utf8")]);
+  }
+  return out;
+}
+
 /** B5: every app channel is registered through index.ts's handle(), which answers only the app's page. */
 describe("the IPC surface (plugins spec B5)", () => {
   it("no ipcMain or webContents.ipc use outside handle() and the plugin channel", async () => {
     const uses: string[] = [];
-    for (const [f, text] of await sources()) {
+    for (const [f, text] of await ipcSources()) {
       for (const m of text.matchAll(/\b(ipcMain|\.ipc)\s*\.\s*(handle|handleOnce|on|once|addListener|prependListener|prependOnceListener)\(\s*("[^"]*"|[A-Za-z_.]+)/g)) {
         uses.push(`${f}:${m[3]}`);
       }
     }
-    expect(uses.sort()).toEqual(["index.ts:channel", 'plugin-host.ts:"hh-plugin:rpc"', 'tools/tool-host.ts:"hh-tools:rpc"']);
+    expect(uses.sort()).toEqual(["index.ts:channel", 'mods/tools/src/tool-host.ts:"hh-tools:rpc"', 'plugin-host.ts:"hh-plugin:rpc"']);
   });
 
   it("ipcMain is named only where those channels are registered", async () => {
-    const named = (await sources()).filter(([, text]) => /\bipcMain\b/.test(text)).map(([f]) => f);
+    const named = (await ipcSources()).filter(([, text]) => /\bipcMain\b/.test(text)).map(([f]) => f);
     // app-lifecycle.ts only hands ipcMain to the plugin and tool hosts it builds.
-    expect(named.sort()).toEqual(["app-lifecycle.ts", "index.ts", "plugin-host.ts", "tools/tool-host.ts"]);
+    expect(named.sort()).toEqual(["app-lifecycle.ts", "index.ts", "mods/tools/src/tool-host.ts", "plugin-host.ts"]);
     // An alias (`const x = wc.ipc; x.on(…)`) would pass the test above: name `.ipc` only where it is allowed too.
     // plugin-host.ts registers on ipcMain, not on a webContents' own `.ipc`: nothing names `.ipc`.
-    const ipc = (await sources()).filter(([, text]) => /\.ipc\b/.test(text)).map(([f]) => f);
+    const ipc = (await ipcSources()).filter(([, text]) => /\.ipc\b/.test(text)).map(([f]) => f);
     expect(ipc.sort()).toEqual([]);
   });
 });

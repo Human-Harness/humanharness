@@ -4,10 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import type { ToolMeta } from "@humanharness/harness-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ToolChannel, ToolHostAnswer, ToolHostCall } from "../../src/main/tools/tool-host";
-import { recordedToolTransport as fromEntry } from "../../src/main/tools/tool-cli";
-import { readToolRecordings, recordedToolTransport } from "../../src/main/tools/recorded-transport";
-import { type ToolsHarness, type ToolsHostDeps, createToolsHost } from "../../src/main/tools/tools-host";
+import type { ToolChannel, ToolHostAnswer, ToolHostCall } from "../src/tool-host";
+import { recordedToolTransport as fromEntry } from "../../../shell/src/main/tools/tool-cli";
+import { readToolRecordings, recordedToolTransport } from "../src/recorded-transport";
+import { type ToolsHarness, type ToolsHostDeps, createToolsHost } from "../../../shell/src/main/tools/tools-host";
 
 const TASK = randomUUID();
 

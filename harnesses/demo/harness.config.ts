@@ -61,9 +61,6 @@ export default defineHarness({
   },
   path: ["manifest", "engines", "turn", "blocks", "context", "history"],
   questions: { tier: "light" },
-  // The demo ships one plugin, off until the person turns it on (plugins spec §10), and accepts plugins added from a
-  // folder (§3.4). Not in `on`: a normal demo run never reaches Wikimedia.
-  plugins: { bundled: ["on-this-day"], local: true },
   tagline: "How Human Harness works",
   tone: "clear and friendly, for developers; short sentences",
   author: "Marco Zanger",

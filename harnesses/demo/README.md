@@ -14,7 +14,8 @@ The demo explains Human Harness to developers who clone this repository, and exe
 | `agent/seed/` | Copied into the user's folder the first time. |
 | `ui/App.tsx` | Mounts `HarnessApp` with the two block components and the start view's strings. |
 | `ui/DiagramBlock.tsx`, `ui/FilesBlock.tsx`, `ui/demo.css` | The demo's blocks. |
-| `test/` | The manifest and the block components. |
+| `mods/on-this-day/` | A mod of the demo's own, as an example (see its README): today's events from Wikipedia in a panel on the work screen. The manifest doesn't declare it, so it ships off; turn it on in Settings › Mods. Off, it asks nothing of the network. |
+| `test/` | The manifest, the block components and the mod. |
 
 ## Topics
 

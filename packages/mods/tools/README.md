@@ -14,7 +14,8 @@ Its config is the map of the harness's tools, by id. `{}` declares the mod with 
   (`src/tools-host.ts`) with the app's services, answers `hh:toolsCall` and `hh:toolsTrace` and pushes
   `hh:toolsChange`, gives the `tools` MCP server, keeps `AppState.tools`, raises the "tools off" Attention item and
   provides `{ registry, meta, descriptions, withRunTrailer, jobLimits, lastCallOf }`. It doesn't wait for the host's
-  start (a main has five seconds). On dispose it stops the host and gives back the sandbox's Electron handlers, so it
+  start (a main has five seconds), and begins it only once the app's own window is open
+  (`ctx.app.harnessCode().windowOpen()`), so the hidden sandbox is never the app's first window. On dispose it stops the host and gives back the sandbox's Electron handlers, so it
   can be switched on again. While the mod is off the app answers its channels as if the harness had no tools
   (`packages/shell/src/main/mods/app-channels.ts`).
 - The registry, the trace, `tools.json` and the IPC are `src/tool-registry.ts`, `tool-trace.ts`, `tools-json.ts` and

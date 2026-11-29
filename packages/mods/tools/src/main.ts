@@ -56,7 +56,11 @@ export default defineMod({
       host.stop();
       sandbox.release();
     });
-    // Not awaited: a mod's main has five seconds, and the start reads, writes and opens a window.
-    void host.start().catch((err: unknown) => log("Could not start the tools", err));
+    // Not awaited: a mod's main has five seconds, and the start reads, writes and opens a window. That window comes
+    // after the app's own, never as its first. A call that needs the tools sooner starts them itself.
+    void code
+      .windowOpen()
+      .then(() => host.start())
+      .catch((err: unknown) => log("Could not start the tools", err));
   },
 });

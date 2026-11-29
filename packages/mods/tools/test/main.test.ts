@@ -83,7 +83,7 @@ function fakeElectron() {
   return { electron: { BrowserWindow, session: { fromPartition: sessionNamed }, ipcMain }, handlers, schemes, windows };
 }
 
-function wire(o: { tools?: Record<string, string>; base?: () => Promise<string | null>; electron?: ReturnType<typeof fakeElectron> } = {}) {
+function wire(o: { tools?: Record<string, string>; base?: () => Promise<string | null>; electron?: ReturnType<typeof fakeElectron>; windowOpen?: () => Promise<void> } = {}) {
   const electron = o.electron ?? fakeElectron();
   const seen = {
     handles: new Map<string, (...args: unknown[]) => unknown>(),
@@ -124,6 +124,7 @@ function wire(o: { tools?: Record<string, string>; base?: () => Promise<string |
       shellResources: resources,
       devTools: false,
       electron: electron.electron,
+      windowOpen: o.windowOpen ?? (() => Promise.resolve()),
       exec: { resolve: async () => null, run: () => Promise.reject(new Error("no")), env: async () => ({ PATH: "", HOME: "", LANG: "" }) },
       fetch: () => Promise.reject(new Error("no network")),
       isPublicHost: async () => false,
@@ -188,6 +189,19 @@ describe("the tools mod's main", () => {
     await seen.taskServer[0]!();
     expect(electron.windows.every((w) => w.destroyed)).toBe(true);
     expect(electron.handlers.size).toBe(0);
+  });
+
+  it("opens no window of its own before the app's window is open", async () => {
+    let open!: () => void;
+    const opened = new Promise<void>((resolve) => (open = resolve));
+    const { run, seen, electron } = wire({ windowOpen: () => opened });
+    await run();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(electron.windows).toEqual([]);
+    open();
+    // The change is pushed last in the start: the window is open and nothing is still being written.
+    await vi.waitFor(() => expect(seen.pushed).toHaveLength(1));
+    expect(electron.windows).toHaveLength(1);
   });
 
   it("gives back its sandbox on dispose, so it can be switched on again in the same app", async () => {

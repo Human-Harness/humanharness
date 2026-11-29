@@ -32,6 +32,8 @@ export interface ToolsHostDeps extends RunningDeps {
    * or failed. Once it has been there, this host never runs the tools itself (nor while the mods restart).
    */
   mod?(): { service?: ModService } | undefined;
+  /** `start()` was called: the app's window is open. The mod's own start waits for it (CoreHarnessCode.windowOpen). */
+  windowOpened?(): void;
 }
 
 export interface ToolsHost extends Omit<RunningTools, "descriptions"> {
@@ -155,6 +157,7 @@ export function createToolsHost(d: ToolsHostDeps): ToolsHost {
     prepare,
     phaseEnded,
     start: async () => {
+      d.windowOpened?.();
       if (!modded()) await ownHost().start();
     },
     // Only what was started here: the mod stops its own.

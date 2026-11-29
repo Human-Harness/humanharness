@@ -303,6 +303,11 @@ export interface CoreHarnessCode {
    * declares Electron for its types only (as a production dependency it would be packed into the app).
    */
   readonly electron: unknown;
+  /**
+   * Settles once the app's own window is open (at once, later on). A hidden window opened before it would be the app's
+   * first one: what a mod's main opens by itself waits for this.
+   */
+  windowOpen(): Promise<void>;
   /** Commands: found on the login shell's PATH, run by the app's own `runFile`, with PATH, HOME and LANG. */
   readonly exec: {
     resolve(command: string): Promise<string | null>;

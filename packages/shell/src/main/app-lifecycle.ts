@@ -370,6 +370,7 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
       slotTask: (key) => slotTaskOf(d.host ? d.host.lane(key)?.manager : d.tasks),
       jobRun: (key) => d.jobsHost?.runOf(key) ?? null,
       emitToTask: agent.emitToTask,
+      windowOpened: agent.windowOpened,
       changed: () => {
         if (d.toolsHost) sendToWindow(TOOLS_CHANGE_CHANNEL, d.toolsHost.info());
       },

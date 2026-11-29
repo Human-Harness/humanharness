@@ -67,7 +67,9 @@ export interface CodeParts {
  * The app's parts a mod that runs the harness's own code needs (mods step 6a), and `emitToTask`, which the core's tools
  * host shares until it moves into that mod.
  */
-export function codeParts({ harness, hooks, shellResources, devTools, electron, d }: CodeSources): CodeParts & { emitToTask(task: string, event: Event): void } {
+export function codeParts({ harness, hooks, shellResources, devTools, electron, d }: CodeSources): CodeParts & { emitToTask(task: string, event: Event): void; windowOpened(): void } {
+  let windowOpened = () => {};
+  const opened = new Promise<void>((resolve) => (windowOpened = resolve));
   const data = toolDataRequests({
     store: async () => {
       const c = await d.validConfig();
@@ -100,6 +102,7 @@ export function codeParts({ harness, hooks, shellResources, devTools, electron, 
   };
   return {
     emitToTask,
+    windowOpened: () => windowOpened(),
     toolCall: (task, view) => emitToTask(task, { type: "tool-call", call: view as ToolCallView }),
     toolData: (request, call) => {
       const trailer = call.trailer ?? trailers.getStore();
@@ -129,6 +132,7 @@ export function codeParts({ harness, hooks, shellResources, devTools, electron, 
       shellResources,
       devTools,
       electron,
+      windowOpen: () => opened,
       exec: {
         resolve: async (command) => resolveBinary(command, await loginShellPath(d.commandDeps), d.commandDeps),
         run: runFile,

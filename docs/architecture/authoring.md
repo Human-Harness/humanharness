@@ -91,7 +91,7 @@ Declare `linkedFolders` (it needs `scopes`) when a scope's work lives partly out
 
 ### A backend
 
-Declare `backend: "./backend/index.ts"` when the harness UI needs work the window can't do: convert a file, watch a folder, keep a cache. The backend is a Node process of the harness's own (`docs/architecture/hatches.md`, H2):
+Declare `mods: { backend: { entry: "./backend/index.ts" } }` when the harness UI needs work the window can't do: convert a file, watch a folder, keep a cache. The backend is a Node process of the harness's own (the `backend` core mod, `packages/mods/backend/README.md`):
 
 - **The loop.** Read stdin line by line; each line is one JSON-RPC 2.0 message. The app sends `init` once (`BackendInit`: `folder`, `scopes` with their usable links, `language`, `coreVersion`, `dataDir`, `mock`), then `scopesChanged` with a full `BackendInit` whenever a scope or a link changes, and calls with an `id`. Answer each call with one line `{"jsonrpc":"2.0","id":<same id>,"result":…}` or `…"error":{"code":…,"message":"…"}}`; send events as notifications `{"jsonrpc":"2.0","method":"<event>","params":…}`. The harness UI calls with `client.backend.call(method, params)` (30 s timeout) or `useBackend(client).call`, and listens with `client.backend.on(event, cb)`.
 - **Every line carries `"jsonrpc":"2.0"`.** The app drops a line without it, so a call answered that way times out after 30 s; `backend.log` says why.
@@ -121,22 +121,43 @@ Declare `enginePresets: true` (it needs `scopes`) when each scope should give th
 
 Per phase (`run`, `follow-up`, `checkpoint`, `close`; a phase change turn and the wrap-up count as follow-ups here, while `usage.jsonl` keeps their own kinds): turns, input, output, cache read and cache write tokens; the tier, model (asked and reported), effort and cap; the peak context against the cap; and the verdict, "used about N tokens (input+output, uncached)" with the total cache reads and writes printed next to it (not added), then the action's cost hint. The same lines go to `<folder>/.harness/usage.jsonl`, as in the app.
 
+## Keys
+
+Declare `mods.secrets` when the harness's tools need a key the person pastes (an API token). It is the `secrets` core mod, off unless declared (`packages/mods/secrets/README.md`). A `connect` setup step asks for the keys and Settings › Connections lists them; a value never reaches the window or the AI:
+
+```ts
+mods: {
+  secrets: { keys: [{ id: "jira", label: "Jira API token" }] },
+},
+setup: [{ id: "jira", kind: "connect", label: "Connect Jira", required: true, secrets: ["jira"] }],
+```
+
+A step's optional `test: <toolId>` adds Test connection and needs `mods.tools` too. The old top-level `secrets` key is refused by name.
+
 ## Tools
 
-A harness's tools (`docs/architecture/tools.md`) are files in its own folder, each default-exporting `defineTool` from `@humanharness/cli/tool` (which re-exports `z`), listed in the manifest's `tools`. A tool reaches the world only through `ctx` and imports only code that bundles for a browser: a Node built-in fails the build naming it. `humanharness build` writes `dist/tools/` and `dist/tools.json`, which the app reads at start; `dev` builds first, `check` builds in memory and reports `tool-build`, `tool-uses` and `tool-steps`. The app runs whatever `dist/` holds: rebuild after changing a tool (there is no staleness check). Tests rebuild a committed fixture `dist/` in memory to keep it current (`packages/cli/test/fixture-dist.test.ts`).
+A harness's tools (`packages/mods/tools/README.md`) are files in its own folder, each default-exporting `defineTool` from `@humanharness/cli/tool` (which re-exports `z`), listed in the manifest's `mods.tools` (the `tools` core mod, off unless declared; `{}` turns it on with no tools):
 
-An action's `pre` steps run its tools when the task starts and put the results in the first message; a phase's `expects` counts the tools the agent didn't call (`docs/architecture/tools.md`, "Pre-steps", "Expects").
+```ts
+mods: {
+  tools: { "word-count": "./tools/word-count.ts" },
+},
+```
 
-Trying tools in the terminal (tools slice 5; the details are in `docs/architecture/tools.md`, "Authoring"):
+The old top-level `tools` key is refused by name, and so are `pre`, `expects` and a recipe's `steps` without `mods.tools`. A tool reaches the world only through `ctx` and imports only code that bundles for a browser: a Node built-in fails the build naming it. `humanharness build` writes `dist/tools/` and `dist/tools.json`, which the app reads at start; `dev` builds first, `check` builds in memory and reports `tool-build`, `tool-uses` and `tool-steps`. The app runs whatever `dist/` holds: rebuild after changing a tool (there is no staleness check). Tests rebuild a committed fixture `dist/` in memory to keep it current (`packages/cli/test/fixture-dist.test.ts`).
+
+An action's `pre` steps run its tools when the task starts and put the results in the first message; a phase's `expects` counts the tools the agent didn't call (`packages/mods/tools/README.md`, "Pre-steps", "Expects").
+
+Trying tools in the terminal (tools slice 5; the details are in `packages/mods/tools/README.md`, "Authoring"):
 
 - **Fixtures and `tool test`.** One case per file, `tools/<id>/fixtures/<case>.json`: `args`, `inputs`, `scope`, the `exchanges` its fetches and commands get (the plugin fixture format), the `data` and `files` it starts from, and `expect: { result }` or `{ error }`. A case reaches no network, no command and no key (`fixture-<id>`); data stays in memory and files go to a temp folder. `humanharness tool test [<id>]` runs them, and `check` runs them all (`tool-fixture`).
 - **`tool run <id> --args '{…}'`** runs one tool for real: fetches to public hosts only, commands on this computer, the folder `--folder <dir>` (else a new temp folder, kept) and `--scope <id>`. It asks each key the tool declares, hidden (it can't read the app's), and refuses without a terminal. `--yes` is needed for a tool that writes to the folder or its data; fetches and commands always run for real.
 - **`run`** runs the pre-steps before the first message and serves the agent's tools, one line per call, the trace in the folder's `.harness/trace/`; it asks the reachable tools' keys at the start. It doesn't check `expects`. **`run --record`** adds the agent's calls to the recording and each tool's replies to `mock/tools/<tool>/`, keys replaced; review them before committing. **`dev --mock`** runs the tools for real on those replies only ("Not recorded: <target>" otherwise) and a recipe's AI step from `mock/steps/<job>.json` (`docs/architecture/mock-mode.md`, "Tools").
 - **Not a sandbox.** `tool test`, `tool run`, `check` (when a fixture runs) and `run` run tool code in the CLI's own Node process and say so first: "Note: tool code runs in this Node process, not in the app's sandbox. Run only tools you trust." It is the same trade-off as plugins' (P12 below).
 
-**The template's tool.** `init` gives every harness `tools/word-count.ts` (`agent: "call"`, `uses: { files: "read" }`) with `basic.json` and `outside.json` fixtures, its manifest line and a row in "Mechanical work". So on a fresh harness `check` and `run` print the note, `run` starts the `tools` server, and the agent sees `word-count` in every session (its description costs tokens, and it may call it unprompted). To remove it: delete `tools/`, the manifest's `tools` line, the `HARNESS.md` row and `"tools"` in `tsconfig.json`'s `include`.
+**The template's tool.** `init` gives every harness `tools/word-count.ts` (`agent: "call"`, `uses: { files: "read" }`) with `basic.json` and `outside.json` fixtures, its manifest line and a row in "Mechanical work". So on a fresh harness `check` and `run` print the note, `run` starts the `tools` server, and the agent sees `word-count` in every session (its description costs tokens, and it may call it unprompted). To remove it: delete `tools/`, the tool's line in the manifest's `mods.tools`, the `HARNESS.md` row and `"tools"` in `tsconfig.json`'s `include`.
 
-`humanharness measure` reads the `run` lines and `pre` rows of a folder's `usage.jsonl`. A task's first turn is its first `run` line (input + cache read + cache write); a task with a `pre` row counts as "with"; `run` writes that row too since slice 5. To compare, run the same actions in two fresh folders, one on a build without the pre-steps and one with them, on the same engine and tier, then `humanharness measure --folder <folder>` on each (`docs/architecture/tools.md`, "Measuring").
+`humanharness measure` reads the `run` lines and `pre` rows of a folder's `usage.jsonl`. A task's first turn is its first `run` line (input + cache read + cache write); a task with a `pre` row counts as "with"; `run` writes that row too since slice 5. To compare, run the same actions in two fresh folders, one on a build without the pre-steps and one with them, on the same engine and tier, then `humanharness measure --folder <folder>` on each (`packages/mods/tools/README.md`, "Measuring").
 
 ### Writing a recipe
 

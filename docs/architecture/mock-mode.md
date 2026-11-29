@@ -116,7 +116,7 @@ The agent's review tools are recorded the same way. In a harness whose agent may
 - **First visit only.** If an action is run again in the same folder as another task, only its first visit is recorded, with a warning.
 - **Atomic write.** Each file is written to a temp file and renamed, so a recording is never half written.
 - **Review.** The output says the recording holds what you typed and what the AI answered, and should be reviewed before committing.
-- **Tools.** In a harness with tools, `run` runs them, and `--record` adds each turn's agent tool calls (`tools`) and writes every tool's fetches and commands to `mock/tools/<tool>/` ("Tools" below; `docs/architecture/tools.md`, "`run --record`"). A harness without tools records exactly as before.
+- **Tools.** In a harness with tools, `run` runs them, and `--record` adds each turn's agent tool calls (`tools`) and writes every tool's fetches and commands to `mock/tools/<tool>/` ("Tools" below; `packages/mods/tools/README.md`, "`run --record`"). A harness without tools records exactly as before.
 
 ## check rules
 
@@ -142,7 +142,7 @@ The agent's review tools are recorded the same way. In a harness whose agent may
 - `packages/e2e/tests/mock.spec.ts`: `launchMock` opens the demo with its recordings and walks a topic end to end, including one off-script reply, the note and the engine list (only the test engine). A second test starts from a fresh app (`makeFreshSandbox`) and walks the setup flow to the demo, then checks Settings › Models shows the test model.
 - `packages/e2e/tests/review.spec.ts`: the review fixture `packages/fake-agent/fixtures/review-harness` (id `reviewer`, edit "folder", a spec part with `approve: "specs/*.md"`) and its hand-written `mock/ticket.json` walk a review from the agent's questions to the approval that moves the part, including focus mode. Its build is the fixture's own (`launchMock`'s third argument). A D0 test replays `packages/e2e/fixtures/review-d0-mock` on the demo (edit "none"): its call to `ask_in_document` finds no such tool, and no review UI or record appears.
 - `packages/e2e/tests/context.spec.ts`: the demo's recordings walk the context panel (the meter, the start items and totals, the `README.md` read, Add now through a stubbed file dialog, a pin written to `.harness/context/main.json` and shown in the next task, nothing marked as summarized after Add now, an exclusion, no absolute path in `tasks.json` under either spelling of the folder), and a D0 test that leaves no `.harness/context/`, before and after the task ends.
-- Tools: `packages/fake-agent/test/mock-tools.test.ts` (the `tools` key, step recordings), `mock-claude-tools.test.ts` (calls on the `tools` server, a failed call, step turns), `packages/shell/test/tools/tools-mock.test.ts` (the recorded transport, keys, the reader), `packages/shell/test/test-hooks.test.ts` (`mockToolsDir`), `packages/cli/test/record-tools.test.ts` and `check-mock-tools.test.ts`; e2e `tools-mock.spec.ts`.
+- Tools: `packages/fake-agent/test/mock-tools.test.ts` (the `tools` key, step recordings), `mock-claude-tools.test.ts` (calls on the `tools` server, a failed call, step turns), `packages/mods/tools/test/tools-mock.test.ts` (the recorded transport, keys, the reader), `packages/shell/test/test-hooks.test.ts` (`mockToolsDir`), `packages/cli/test/record-tools.test.ts` and `check-mock-tools.test.ts`; e2e `tools-mock.spec.ts`.
 - `packages/e2e/tests/scripts.ts` keeps the hand-written scripts for what a recording can't express: crashes, resume failures, model fallback.
 
 ## Plugins
@@ -151,7 +151,7 @@ In mock mode a harness's plugins run on their **fixtures**, never on the network
 
 ## Tools
 
-Tools slice 5 (`docs/architecture/tools.md`, "Mock mode"; plan `docs/superpowers/plans/2026-10-29-tools-slice5-authoring.md`, "Decision N"). A harness's tools run **for real** in mock mode, in the mock session's folder and data, pre-steps included. Only their outside world is replayed:
+Tools slice 5 (`packages/mods/tools/README.md`, "Mock mode"; plan `docs/superpowers/plans/2026-10-29-tools-slice5-authoring.md`, "Decision N"). A harness's tools run **for real** in mock mode, in the mock session's folder and data, pre-steps included. Only their outside world is replayed:
 
 - **Replies** (Decision 8): `mock/tools/<tool>/<NNN>.json`, one exchange per file in the plugin fixture format (`plugins.md`, "Fixture mode"): a fetch `{ request: { method, url, headers?, body? }, response: { status, headers, text } }` or a command `{ request: { cmd, args }, response: { code, stdout, stderr } }`. Read in file-name order with the plugin fixture files' rules (at most 200 files of 10 MB, no link or hard link, real folders); a bad file is logged as skipped. Matching ignores headers and body; the first unused match plays. `run --record` writes them, or write them by hand.
 - **A miss** (Decision 10) fails that `ctx.fetch` or `ctx.exec`: "Not recorded: GET https://api.weather.test/v1/oslo" (the tool sees "The request failed: Not recorded: …") or "Not recorded: gh pr checks 12". Nothing reaches the network and no command runs.
@@ -166,7 +166,7 @@ The e2e `packages/e2e/tests/tools-mock.spec.ts` (fixture `packages/fake-agent/fi
 
 ## The harness backend
 
-A harness's backend (`docs/architecture/hatches.md`, H2) runs in mock mode as in the real app: the same process, protocol and limits, with `init.mock: true`. Nothing is replayed for it; a backend that would reach the network or the person's tools checks `init.mock` and fakes that work itself. The demo's echo backend returns `mock` in its answer, and `packages/e2e/tests/backend.spec.ts` drives it in mock mode. A harness without `backend` sees no difference.
+A harness's backend (`packages/mods/backend/README.md`) runs in mock mode as in the real app: the same process, protocol and limits, with `init.mock: true`. Nothing is replayed for it; a backend that would reach the network or the person's tools checks `init.mock` and fakes that work itself. The demo's echo backend returns `mock` in its answer, and `packages/e2e/tests/backend.spec.ts` drives it in mock mode. A harness without `mods.backend` sees no difference.
 
 ## Known gaps
 

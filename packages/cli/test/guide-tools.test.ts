@@ -57,7 +57,7 @@ describe("the guide's tools phase (tools spec §11)", () => {
     const body = mechanical().body;
     for (const word of ["`defineTool`", "`returns`", '`agent: "none"`', "`uses`", "`pre`", "`expects`", "`steps`", "tools/<id>/fixtures/<case>.json"]) expect(body).toContain(word);
     expect(body).toContain("humanharness tool test <id>");
-    expect(body).toContain("<core>/docs/architecture/tools.md");
+    expect(body).toContain("<core>/packages/mods/tools/README.md");
   });
 
   it("it says what tool run, check and the recordings do today", () => {

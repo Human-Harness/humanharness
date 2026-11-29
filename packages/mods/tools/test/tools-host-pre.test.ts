@@ -6,7 +6,7 @@ import type { PreStep, ToolMeta } from "@humanharness/harness-sdk";
 import type { Event, ToolCallView } from "@humanharness/runtime";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 // The sandbox runs on the shell's code, bound first.
-import "../../../shell/src/main/tools/shell-code";
+import "./shell-code";
 import type { ToolDataCall } from "../../../shell/src/main/data-requests";
 import { PREPARE_FAILED } from "../../../shell/src/main/task-manager";
 import type { ToolChannel, ToolHostAnswer, ToolHostCall } from "../src/tool-host";

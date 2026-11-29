@@ -121,3 +121,43 @@ describe("the core alone (minimal-core 1a)", () => {
     expect(files).toEqual([]);
   });
 });
+
+describe("the core without the tools, secrets and backend features (mods step 6a)", () => {
+  const read = (file: string) => fs.readFile(path.join(main, file), "utf8");
+
+  it("the app services build with no mods and hold no tools host, connections controller or backend supervisor", () => {
+    expect(Object.keys(createAppServices(deps())).filter((k) => /tools|connections|backend/i.test(k))).toEqual([]);
+  });
+
+  it("the start-up builds, holds and stops none of them", async () => {
+    const start = (await Promise.all(["index.ts", "app-lifecycle.ts"].map(read))).join("\n");
+    expect(start).not.toMatch(/\bnew (ToolHost|ConnectionsController|BackendSupervisor)\b/);
+    expect(start).not.toMatch(/\b(createToolsHost|registerToolsIpc|registerConnectionsIpc|buildBackend|registerBackendIpc|createBackendWiring|connections)\(/);
+    expect(start).not.toMatch(/\bd\.(toolsHost|backend|backendReady|backendRebase|connections)\b/);
+  });
+
+  it("the shell's main imports nothing from the tools, the connections or the backend", async () => {
+    // The folders that held them, and the three mods' own: the core never takes a value or a type from them.
+    const gone = /(^|\/)(tools|backend)(\/|$)|secrets\/connections|mods\/(tools|secrets|backend)(\/|$)|@humanharness\/mod-(tools|secrets|backend)\b/;
+    const offenders: string[] = [];
+    for (const rel of await fs.readdir(main, { recursive: true })) {
+      if (!/\.tsx?$/.test(rel)) continue;
+      for (const m of (await read(rel)).matchAll(/(?:\bfrom|^import|\bimport\()\s*"([^"\n]+)"/gm)) if (gone.test(m[1])) offenders.push(`${rel}: ${m[1]}`);
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it("their folders are gone, `secrets` keeps the key store only, and the shell exports no ./tools", async () => {
+    for (const folder of ["tools", "backend"]) await expect(fs.stat(path.join(main, folder)), folder).rejects.toThrow(/ENOENT/);
+    expect((await fs.readdir(path.join(main, "secrets"))).sort()).toEqual(["safe-storage.ts", "secret-store.ts", "test-crypto.ts"]);
+    const pkg = JSON.parse(await read("../../package.json")) as { exports: Record<string, string> };
+    expect(Object.keys(pkg.exports)).not.toContain("./tools");
+  });
+
+  it("the mods' own start still waits for the app's window, which the start-up says is open", async () => {
+    const start = await read("app-lifecycle.ts");
+    expect(start).toContain("d.windowOpened = agent.windowOpened;");
+    expect(start).toContain("await createWindow();");
+    expect(start.indexOf("d.windowOpened()")).toBeGreaterThan(start.indexOf("await createWindow();"));
+  });
+});

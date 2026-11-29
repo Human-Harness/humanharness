@@ -21,35 +21,32 @@ function group(text: string, start: number, opener = /[({]/): string {
 const count = (text: string, re: RegExp) => [...text.matchAll(new RegExp(re.source, "g"))].length;
 
 describe("tools pre-steps surface (tools spec §6; D0)", () => {
-  it("D0: prepare and phaseEnded are passed only under hasTools and hasPre/hasExpects", async () => {
-    // index.ts and task-deps.ts, which holds the TaskManager's deps.
+  it("D0: with no mod that registers them, the core prepares and checks nothing but the refusal of a pre action", async () => {
+    // task-deps.ts holds the TaskManager's deps. Each is a getter (board lanes copy its getters): the mod's, which it
+    // registers only for a harness that declares pre or expects (main.test.ts).
     const index = (await Promise.all(["index.ts", "task-deps.ts"].map(read))).join("\n");
     const deps = group(index, index.indexOf("const taskDeps: TaskDeps = {"), /\{/);
-    // Each is a getter of taskDeps (board lanes copy its getters): defined only when toolsHost exists (built only under
-    // hasTools) and the harness declares pre (or expects); otherwise undefined, and the TaskManager runs nothing.
     const prepare = group(deps, deps.indexOf("get prepare()"), /\{/);
-    expect(prepare).toContain("const tools = d.toolsHost();");
-    expect(prepare).toContain("return tools && hasPre(d.harness()) ? tools.prepare : undefined;");
+    expect(prepare).toContain("const seam = d.modHost()?.preparer();");
+    // Without one, only an action with pre is refused (tools-off.test.ts, shell/test/mods).
+    expect(prepare).toContain("toolsOffPrepare(d.harness())");
     const ended = group(deps, deps.indexOf("get phaseEnded()"), /\{/);
-    expect(ended).toContain("const tools = d.toolsHost();");
-    expect(ended).toContain("return tools && hasExpects(d.harness()) ? tools.phaseEnded : undefined;");
-    // Named nowhere else in index.ts.
-    expect(count(index, /\.prepare\b/)).toBe(1);
-    expect(count(index, /\.phaseEnded\b/)).toBe(1);
-    expect(count(index, /\bhasPre\(/)).toBe(1);
-    expect(count(index, /\bhasExpects\(/)).toBe(1);
+    expect(ended).toContain("d.modHost()?.phaseEnder()");
+    expect(count(index, /\bhasPre\(/)).toBe(0);
+    expect(count(index, /\bhasExpects\(/)).toBe(0);
     // The task deps' `actions` are the loaded harness's, whose entries carry `pre` (the TaskManager's gate reads it).
     expect(deps).toContain("get actions() {\n      return d.harness().actions;\n    },");
   });
 
   it("the tools host gets the usage log, the engine and the scopes from the app", async () => {
-    // app-lifecycle.ts, the main entry's start-up, builds the tools host.
-    const start = await read("app-lifecycle.ts");
-    const deps = group(start, start.indexOf("d.toolsHost = createToolsHost("));
-    expect(deps).toContain("usage: async (record) => {");
-    expect(deps).toContain("await new UsageLog(baseOf(c)).append(record);");
-    expect(deps).toContain('engine: async () => (await d.config.load()).engineId ?? "",');
-    expect(deps).toContain("scoped,");
+    const mod = await read("../../../mods/tools/src/main.ts");
+    const deps = group(mod, mod.indexOf("const host = createToolsHost("));
+    expect(deps).toContain("usage: (record) => app.usage.append(");
+    expect(deps).toContain("engine: () => code.engine(),");
+    expect(deps).toContain("scoped: () => code.scoped(),");
+    const parts = await read(path.join("mods", "code-parts.ts"));
+    expect(parts).toContain('engine: async () => (await d.config.load()).engineId ?? "",');
+    expect(parts).toContain("scoped: () => d.scoped(),");
   });
 
   it("the tools host emits no pre call live: pre calls go only to the first turn", async () => {

@@ -1,8 +1,8 @@
 /**
  * The shell's code the tools run on until step 6b: the core broker and its argument rules, the plugin protocol's
  * checks, the fixture file reader, the one-line rule and the tools' usage rows. The mod never imports it (types aside, which the build
- * erases): whoever runs the sandbox binds it first, in the shape of `ctx.app.harnessCode().shell`. For the core's own
- * call sites and the CLI that is the shell (shell/src/main/tools/shell-code.ts).
+ * erases): whoever runs the sandbox binds it first, in the shape of `ctx.app.harnessCode().shell`. For the CLI that is
+ * `toolsShellCode` (`@humanharness/shell/plugins`).
  */
 export interface ShellCode {
   Broker: typeof import("../../../shell/src/main/broker/broker").Broker;

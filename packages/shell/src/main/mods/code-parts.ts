@@ -16,7 +16,6 @@ import { readFixtureFiles } from "../plugin-fixture-files";
 import * as pluginProtocol from "../plugin-protocol";
 import { type TestHooks, mockToolsDir } from "../test-hooks";
 import { plainLine } from "../jobs/one-line";
-import { slotTaskOf } from "../tools/tools-host";
 import { expectsMissRecord, preRecord } from "../usage-log";
 
 type Used =
@@ -64,10 +63,19 @@ export interface CodeParts {
 }
 
 /**
- * The app's parts a mod that runs the harness's own code needs (mods step 6a), and `emitToTask`, which the core's tools
- * host shares until it moves into that mod.
+ * The task `manager` runs now with its trailer. The two are read a moment apart: a trailer of another task (the open
+ * task changed in between) is never taken as this one's.
  */
-export function codeParts({ harness, hooks, shellResources, devTools, electron, d }: CodeSources): CodeParts & { emitToTask(task: string, event: Event): void; windowOpened(): void } {
+export async function slotTaskOf(
+  manager: { runningTask(): Promise<{ id: string; scope: string } | null>; trailerNow(): Promise<HistoryTrailer | undefined> } | undefined,
+): Promise<{ id: string; scope: string; trailer?: HistoryTrailer } | null> {
+  if (!manager) return null;
+  const [task, trailer] = await Promise.all([manager.runningTask(), manager.trailerNow()]);
+  return task ? { id: task.id, scope: task.scope, ...(trailer && trailer.task === task.id ? { trailer } : {}) } : null;
+}
+
+/** The app's parts a mod that runs the harness's own code needs, and `windowOpened`, which the start-up calls once. */
+export function codeParts({ harness, hooks, shellResources, devTools, electron, d }: CodeSources): CodeParts & { windowOpened(): void } {
   let windowOpened = () => {};
   const opened = new Promise<void>((resolve) => (windowOpened = resolve));
   const data = toolDataRequests({
@@ -101,7 +109,6 @@ export function codeParts({ harness, hooks, shellResources, devTools, electron, 
     return base && d.sharedAttention ? d.sharedAttention.forBase(base, create) : null;
   };
   return {
-    emitToTask,
     windowOpened: () => windowOpened(),
     toolCall: (task, view) => emitToTask(task, { type: "tool-call", call: view as ToolCallView }),
     toolData: (request, call) => {

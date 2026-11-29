@@ -20,73 +20,39 @@ function group(text: string, start: number, opener = /[({]/): string {
 
 const count = (text: string, re: RegExp) => [...text.matchAll(new RegExp(re.source, "g"))].length;
 
-/** The `if (hasTools(harness)) { … }` blocks of a file, each from its `if` to its closing brace. */
-function toolsBlocks(index: string): string[] {
-  const out: string[] = [];
-  let at = index.indexOf("if (hasTools(harness)) {");
-  while (at >= 0) {
-    out.push(group(index, at + "if (hasTools(harness)) ".length, /\{/));
-    at = index.indexOf("if (hasTools(harness)) {", at + 1);
-  }
-  return out;
-}
-
 describe("tools surface (tools spec §4, §5; D0)", () => {
-  it("D0: tools channels, scheme and host exist only under hasTools", async () => {
-    const index = await read("index.ts");
-    // app-lifecycle.ts, the main entry's start-up, builds them; index.ts only hands it a setter over toolsHost.
-    const start = await read("app-lifecycle.ts");
-    const blocks = toolsBlocks(start);
-    expect(blocks.length).toBeGreaterThan(0);
-    const inBlocks = blocks.join("\n");
-    // The host, the IPC and the toolsHost itself: once each, inside a hasTools block.
-    for (const re of [/createToolsHost\(/, /registerToolsIpc\(/, /new ToolHost\(/, /\bd\.toolsHost = /]) {
-      expect(count(index, re), re.source).toBe(0);
-      expect(count(start, re), re.source).toBe(1);
-      expect(count(inBlocks, re), re.source).toBe(1);
-    }
-    expect([...index.matchAll(/\btoolsHost = /g)].map((m) => index.slice(m.index, m.index + 15))).toEqual(["toolsHost = v;\n"]);
-    // The scheme: alone inside the block, or beside the plugins' only when the harness has tools.
-    expect(count(index, /\bTOOL_SCHEME\b/)).toBe(0);
-    expect(count(start, /\bTOOL_SCHEME\b/)).toBe(3); // the import, the plugins' call and the tools-only call
-    expect(inBlocks).toContain("protocol.registerSchemesAsPrivileged([MOD_SCHEME, TOOL_SCHEME]);");
-    expect(start).toContain("protocol.registerSchemesAsPrivileged(hasTools(harness) ? [MOD_SCHEME, PLUGIN_SCHEME, TOOL_SCHEME] : [MOD_SCHEME, PLUGIN_SCHEME]);");
-    expect(count(index, /registerSchemesAsPrivileged\(/)).toBe(0);
-    expect(count(start, /registerSchemesAsPrivileged\(/)).toBe(3); // and hh-mod alone when neither
-    // toolsHost starts null and is set only there; everything else reads it through `toolsHost?.` or `toolsHost ?`.
-    expect(index).toContain("let toolsHost: ToolsHost | null = null;");
-    // index.ts never names a tools channel or the scheme in a string; only the tools/ files that own them do, and
-    // mods/app-channels.ts, which lists them while they leave the core (it registers them only under hasTools: its tests).
+  it("D0: the core builds no tools host, channel or sandbox; its list names the mod's scheme as plain data", async () => {
+    // index.ts and app-lifecycle.ts, the main entry's start-up. The tools mod builds them all, and only with tools (main.test.ts).
+    const index = (await read("index.ts")) + (await read("app-lifecycle.ts"));
+    for (const re of [/createToolsHost\(/, /registerToolsIpc\(/, /new ToolHost\(/, /\btoolsHost = /, /\bTOOL_SCHEME\b/]) expect(count(index, re), re.source).toBe(0);
+    // The scheme is registered before ready through the mods' list (mods/mod-scheme.ts), only for a declared mod.
+    expect(await read(path.join("mods", "core-mod-list.ts"))).toContain('scheme: "hh-tools"');
+    // No main file names a tools channel or the scheme in a string, but the two lists: mods/app-channels.ts (registered
+    // only under hasTools: its tests) and mods/core-mod-list.ts.
     for (const f of (await fs.readdir(main, { recursive: true })).filter((f) => f.endsWith(".ts"))) {
-      if ([path.join("tools", "tools-ipc.ts"), path.join("tools", "tool-host.ts"), path.join("tools", "tool-protocol.ts"), path.join("mods", "app-channels.ts")].includes(f)) continue;
+      if (f === path.join("mods", "app-channels.ts") || f === path.join("mods", "core-mod-list.ts")) continue;
       expect(await read(f), f).not.toMatch(/["'`](hh:tools|hh-tools)/);
     }
   });
 
-  it("AppState.tools only under hasTools; the workspace's tools option only from toolsHost", async () => {
-    const index = await read("index.ts");
-    // app-state.ts holds appState; index.ts passes it the tools host.
+  it("AppState.tools only under hasTools; the runtime's options take no tools of the core's", async () => {
+    // app-state.ts holds appState: what the manifest declares, off until the mod answers (`ctx.app.toolsInfo`).
     const appState = await read("app-state.ts");
     const state = group(appState, appState.indexOf("async function appState(): Promise<AppState>"), /\{/);
-    expect(state).toContain("...(d.toolsHost() ? { tools: d.toolsHost()!.info() } : {}),");
-    expect(count(appState, /\btools: d\.toolsHost\(\)!\.info\(\)/)).toBe(1);
-    expect(index).toMatch(/createAppState\(\{[^]*?\n  toolsHost: \(\) => toolsHost,\n/);
-    // runtime-wiring.ts holds runtimeOptions; index.ts passes it the tools host.
+    expect(state).toContain("...(hasTools(harness) ? { tools: { ids: Object.keys(harness.tools ?? {}).sort(), off: TOOLS_OFF } } : {}),");
+    expect(count(appState, /\btools: \{ ids:/)).toBe(1);
+    // The `tools` MCP server is the mod's, through `ctx.app.taskServer` (core-code-seams.test.ts).
     const wiring = await read("runtime-wiring.ts");
-    const options = wiring.slice(wiring.indexOf("async function runtimeOptions("), wiring.indexOf("const runtime = memoise<HarnessRuntime>"));
-    expect(options).toContain("const tools = await d.toolsHost()?.workspaceOptions();");
-    expect(options).toContain("...(tools ? { tools } : {}),");
-    expect(count(index + wiring, /workspaceOptions\(\)/)).toBe(1);
-    expect(index).toMatch(/createRuntimeWiring\(\{[^]*?\n    toolsHost: \(\) => toolsHost,\n/);
+    expect(wiring).toContain("...(await withModTaskServer(() => d.modHost())),");
+    expect(count((await read("index.ts")) + wiring, /workspaceOptions\(\)/)).toBe(0);
   });
 
   it("Decision 7: the tools' Attention item goes only to the shared store (board and single mode; plain mode has none, D0)", async () => {
-    // app-lifecycle.ts, the main entry's start-up, builds the stores and the tools host.
+    // app-lifecycle.ts, the main entry's start-up, builds the stores; the mod raises through `ctx.app.attention`.
     const start = await read("app-lifecycle.ts");
     expect(start).toContain('if (hasTools(harness)) stores.registerKnown("tool", (id) => id === harness.id);');
-    const deps = group(start, start.indexOf("d.toolsHost = createToolsHost("));
-    // The dep exists only when the shared store does; it asks that store for the current base.
-    expect(deps).toContain("...(d.sharedAttention\n        ? {\n            attention: async (create: boolean) => {");
-    expect(deps).toContain("d.sharedAttention.forBase(base, create)");
+    // That answers only with the shared store, for the current base.
+    const parts = await read(path.join("mods", "code-parts.ts"));
+    expect(parts).toContain("return base && d.sharedAttention ? d.sharedAttention.forBase(base, create) : null;");
   });
 });

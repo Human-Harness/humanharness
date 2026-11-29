@@ -1,8 +1,7 @@
 import os from "node:os";
 import path from "node:path";
 import { app, clipboard, dialog, shell } from "electron";
-import { electronLauncher } from "@humanharness/blocks";
-import { hasBackend, hasEnginePresets, hasLinkedFolders } from "@humanharness/harness-sdk";
+import { hasEnginePresets, hasLinkedFolders } from "@humanharness/harness-sdk";
 import { flushFileIndexes } from "@humanharness/workspace";
 import { chooseModeHandler } from "./mode-ipc";
 import { setPhaseHandler } from "./phase-ipc";
@@ -12,7 +11,6 @@ import { jobsIpc } from "./jobs/jobs-host";
 import { linkedIpcDeps, registerLinkedIpc } from "./linked-ipc";
 import { engineIpcDeps, registerEngineIpc } from "./engine-config/engine-ipc";
 import { EPOCHS_FILE, EngineEpochs } from "./engine-config/epochs";
-import { buildBackend, registerBackendIpc } from "./backend/backend-ipc";
 import { tasksIpc } from "./tasks-ipc";
 import { respondHandler } from "./respond-ipc";
 import { layoutIpc } from "./layout-ipc";
@@ -64,8 +62,6 @@ export function registerAppIpc(d: LifecycleDeps): void {
       rebasePlugins: d.rebasePlugins,
       validConfig: d.validConfig,
       jobsReady: d.jobsReady,
-      backendRebase: d.backendRebase,
-      backendReady: d.backendReady,
       applyAppearance: d.applyAppearance,
       applyTextSize: d.applyTextSize,
       jobsChanged: d.jobsChanged,
@@ -152,15 +148,10 @@ export function registerAppIpc(d: LifecycleDeps): void {
     );
   }
   if (hasEnginePresets(d.harness)) void d.pruneEngineConfig();
-  // The harness's backend (hatches spec §4): only a harness that declares one has a supervisor and these channels (D0).
-  if (hasBackend(d.harness)) {
-    d.backend = buildBackend(d.harness, { userData: app.getPath("userData"), launcher: electronLauncher(process.execPath), send: d.sendToWindow });
-    if (d.backend) registerBackendIpc(d.handle, { supervisor: d.backend });
-  }
   d.handleAll(dataIpc({ harness: () => d.harness, scopesSettled: d.scopesSettled, harnessUiData: d.harnessUiData, currentHistory: d.currentHistory }));
   // The app channels a core mod answers (Sidekick's, sidekick spec §7): each call goes to the mod host.
-  // Those leaving the core for a feature's mod fall back to its own handlers, kept in `coreAnswers`.
-  registerModAppChannels(d.handleFrom, () => d.appMods.state.modHost, { harness: d.harness, core: d.coreAnswers });
+  // A feature's channels (tools, Connections, the backend) only for a harness that declares it (D0).
+  registerModAppChannels(d.handleFrom, () => d.appMods.state.modHost, d.harness);
   // The layout the screen shows (minimal-core spec §5.2).
   d.handle("hh:layout", () => shownLayout(appHome(app.getPath("userData"), d.harness.id)));
   // The person's pick (0b2): written in the home folder's settings.json; the watcher redraws the window too.

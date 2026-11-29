@@ -66,8 +66,6 @@ describe("folderChanged", () => {
       scopesChanged: async () => {},
       validConfig: async () => null,
       jobsReady: async () => {},
-      backendRebase: async () => {},
-      backendReady: async () => {},
       appState: async () => ({}) as never,
     } as never);
     await ipc["hh:saveConfig"](patch);

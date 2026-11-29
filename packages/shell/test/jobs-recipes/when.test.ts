@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { whenHolds } from "../../src/main/jobs/when";
-import type { StepValues } from "../../src/main/tools/pre-steps";
+import type { StepValues } from "../../../mods/tools/src/pre-steps";
 
 const v = (entries: Record<string, unknown>): StepValues =>
   new Map(Object.entries(entries).map(([k, value]) => [k, { ok: true as const, value }]));

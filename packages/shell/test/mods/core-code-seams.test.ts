@@ -4,7 +4,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { CoreMainCtx, CorePreparedTask, CoreTaskServer } from "@humanharness/mod-sdk/core";
+import { TOOL_SCHEME } from "../../../mods/tools/src/tool-protocol";
 import { type CoreAppParts, coreAppFor } from "../../src/main/mods/core-app";
+import { CORE_MOD_LIST } from "../../src/main/mods/core-mod-list";
 import { type HostDeps, ModHost } from "../../src/main/mods/host";
 import { withModSchemes } from "../../src/main/mods/mod-scheme";
 import { withModTaskServer } from "../../src/main/mods/wiring";
@@ -77,7 +79,8 @@ describe("the task sessions' separate MCP server (ctx.app.taskServer)", () => {
   it("is what the runtime's options spread after the core's own, so only task and job slots get it", () => {
     // runtime/src/workspace.ts opens `RuntimeOptions.tools` for task and job slots only.
     const wiring = fs.readFileSync(path.resolve(__dirname, "../../src/main/runtime-wiring.ts"), "utf8");
-    expect(wiring).toContain("      ...(tools ? { tools } : {}),\n      // A core mod's own server (`ctx.app.taskServer`), in the core's place.\n      ...(await withModTaskServer(() => d.modHost())),\n");
+    expect(wiring).toContain("      // A core mod's own server (`ctx.app.taskServer`).\n      ...(await withModTaskServer(() => d.modHost())),\n");
+    expect(wiring).not.toMatch(/\btools \? \{ tools \}/);
   });
 });
 
@@ -160,7 +163,7 @@ describe("a new task's preparation (ctx.app.prepareTask and phaseEnded)", () => 
   it("is what the task manager's deps ask first", () => {
     const deps = fs.readFileSync(path.resolve(__dirname, "../../src/main/task-deps.ts"), "utf8");
     expect(deps).toContain("const seam = d.modHost()?.preparer();");
-    expect(deps).toContain("const seam = d.modHost()?.phaseEnder();");
+    expect(deps).toContain("d.modHost()?.phaseEnder()");
   });
 });
 
@@ -225,6 +228,10 @@ describe("a core mod's privileged schemes", () => {
 
   it("never name a scheme twice", () => {
     expect(registered({ boxes: {} }, [MOD, BOX])).toEqual([MOD, BOX]);
+  });
+
+  it("are the tools mod's own, which the core's list repeats as plain data", () => {
+    expect(CORE_MOD_LIST.tools).toEqual({ schemes: [TOOL_SCHEME] });
   });
 
   it("go through every registration the start-up makes", () => {

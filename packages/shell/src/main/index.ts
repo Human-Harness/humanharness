@@ -23,6 +23,7 @@ import {
   hasPhases,
   hasProfiles,
   hasSecrets,
+  hasTools,
   loadHarness,
   materialStageKey,
   pluginsAccepted,
@@ -71,9 +72,7 @@ import { type ResolvedReference } from "./references";
 import { PluginBackendHost } from "./plugin-host";
 import { PluginPanelsOnDemand, installPluginPanels, safeStorageCrypto } from "./plugin-ipc";
 import { SecretStore } from "./plugin-secrets";
-import { ConnectionsController, connectTests } from "./secrets/connections";
 import { testCrypto } from "./secrets/test-crypto";
-import { type ToolsHost } from "./tools/tools-host";
 import { type BoardHost } from "./board-host";
 import { type AttentionStores } from "./attention-stores";
 import { type TaskAttention, keepNotification } from "./task-attention";
@@ -86,8 +85,6 @@ import { EngineHost } from "./engine-config/engine-host";
 import { type EngineIpc } from "./engine-config/engine-ipc";
 import { EPOCHS_FILE, EngineEpochs } from "./engine-config/epochs";
 import { type PruneBase, pruneEngineSnapshots } from "./engine-config/prune";
-import { createBackendWiring } from "./backend/backend-wiring";
-import type { BackendSupervisor } from "./backend/backend-supervisor";
 import { linkedHistoryDir, markRelinked } from "./linked-history";
 import { LinkedInstructions, type ScopeAccess, createScopeAccess, refreshUnlessBusy } from "./scope-access";
 import {
@@ -105,7 +102,7 @@ import { createAppState } from "./app-state";
 import { createScopeStores } from "./scope-stores";
 import { createRuntimeWiring } from "./runtime-wiring";
 import { createAppMods } from "./mods/app-mods";
-import { type CoreAnswers, keepCoreAnswer } from "./mods/app-channels";
+import { type ProvidedTools, modRecipeTools } from "./mods/tools-off";
 import { createAppViews } from "./app-views";
 import type { MaterialService } from "./material";
 import type { MaterialJobs } from "./material-jobs";
@@ -153,8 +150,6 @@ let engineEpochs: EngineEpochs | null = null;
 let engineIpc: EngineIpc | null = null;
 /** The linked-folder channels' deps, made once when they are registered (hasLinkedFolders only). */
 let linkedDeps: LinkedIpcDeps | null = null;
-/** The harness's backend (hatches spec §4); null without `backend` (D0: no process, no file, no channel). */
-let backend: BackendSupervisor | null = null;
 /** The install, update, login or logout process running now, if any. */
 let setupRun: RunningSetup | null = null;
 /** How long quitting waits for the test prompt to clean up (its temporary folder, the CLI it started). */
@@ -182,11 +177,8 @@ let control: { stop(): Promise<void> } | null = null;
 let pluginsCtl: PluginsController | null = null;
 /** The plugins' backend windows (Electron), with pluginsCtl. */
 let pluginHost: PluginBackendHost | null = null;
-/**
- * The harness's tools (tools spec §4, §5); null for a harness without `tools` (D0): no tools scheme, no host
- * window, no IPC handler, no `tools` server, no AppState.tools, no trace.
- */
-let toolsHost: ToolsHost | null = null;
+/** Tells the mods that the app's window is open (mods/code-parts.ts); set with them at start-up. */
+let windowOpened: () => void = () => {};
 let secretStore_: SecretStore | null | undefined;
 /**
  * The one key store (tools spec §9, Decision 8), in the app's own per-harness folder (outside every base): for the
@@ -199,29 +191,6 @@ function secretStore(): SecretStore | null {
 }
 /** How keys are encrypted: the OS's (Electron safeStorage), or a reversible fake for the e2e (HH_TEST_FAKE_SECRETS). */
 const secretCrypto = () => (hooks.fakeSecrets ? testCrypto() : safeStorageCrypto(safeStorage));
-let connections_: ConnectionsController | undefined;
-/** Settings › Connections (tools spec §9): only when the harness declares secrets, so the store exists. Built once. */
-function connections(): ConnectionsController {
-  const steps = connectTests(harness.setup);
-  connections_ ??= new ConnectionsController({
-    secrets: harness.secrets!,
-    store: secretStore()!,
-    changed: (view) => sendToWindow("hh:connectionsChange", view),
-    // Test connection (slice 2): only when a connect step names a test, whose tool the manifest declares (D0).
-    ...(steps.length > 0
-      ? {
-          test: {
-            steps,
-            file: path.join(hooks.sharedDir ?? sharedConfigDir(), harness.id, "connections.json"),
-            // Built after this controller: looked up at each test. As the UI, with {}, in no scope.
-            run: (tool: string) =>
-              toolsHost ? toolsHost.registry.call({ tool, args: {}, caller: "ui", scope: null }) : Promise.resolve({ ok: false as const, error: "Tools are off" }),
-          },
-        }
-      : {}),
-  });
-  return connections_;
-}
 /**
  * The panel handler, request filter and frame guards (P1–P3, P7), installed when the first plugin with panels starts
  * (D0: a harness that takes plugins but runs none with panels gets none of them).
@@ -312,7 +281,6 @@ async function refreshJobBadge(): Promise<void> {
 /** `<appDir>/plugin-state`, with pluginsCtl: a folder move carries each base's approvals there to the new key. */
 let pluginStateRoot: string | null = null;
 const pluginLog = (message: string, err?: unknown) => console.error(`[plugins] ${message}`, err ?? "");
-const toolsLog = (message: string, err?: unknown) => console.error(`[tools] ${message}`, err ?? "");
 /** The base changed (profile switch, folder change or move, set up): the old base's plugins stop, the new base's start. */
 const rebasePlugins = (): Promise<void> => pluginsCtl?.rebase().catch((err: unknown) => pluginLog("Could not move the plugins to the new folder", err)) ?? Promise.resolve();
 /** The harness's setup steps (setup-steps spec); null without any (D0): no `.harness/setup.json` is ever read or written. */
@@ -359,7 +327,6 @@ const appState = createAppState({
   config: () => config,
   hooks,
   pluginsCtl: () => pluginsCtl,
-  toolsHost: () => toolsHost,
   offered,
   harnessLogo,
   engineLogo,
@@ -443,9 +410,6 @@ const {
   kickMaterial,
   interruptTasks: () => interruptTasks(),
   rebasePlugins,
-  backendScopes: () => backendScopes(),
-  backendLeaveBase: () => backendLeaveBase(),
-  backendRebase: () => backendRebase(),
   modHost: () => appMods.state.modHost,
 });
 
@@ -478,7 +442,6 @@ const { prepareEngine, runtimeOptions, runtime, closeRuntime, dropRuntime, undoB
     restores: () => restores,
     pluginsCtl: () => pluginsCtl,
     settingsCtl: () => settingsCtl,
-    toolsHost: () => toolsHost,
     host: () => host,
     single: () => single,
     singleParts,
@@ -597,7 +560,6 @@ const taskDeps: TaskDeps = createTaskDeps({
   modHost: () => appMods.state.modHost,
   pluginsCtl: () => pluginsCtl,
   settingsCtl: () => settingsCtl,
-  toolsHost: () => toolsHost,
   host: () => host,
   tasks: () => tasks,
   engineHost: engineHost_,
@@ -721,7 +683,8 @@ const jobsWiring = (): JobsWiringDeps => ({
   changed: jobsChanged,
   sharedAttention: () => sharedAttention,
   refreshJobBadge,
-  toolsHost: () => toolsHost,
+  // A recipe's tool steps run on what the tools mod provides, looked up at each use (temporary, step 9).
+  toolsHost: () => (hasTools(harness) ? modRecipeTools(() => appMods.state.modHost?.provided<ProvidedTools>("tools")) : null),
 });
 
 /** Jobs (Decision 7): once the app is set up in this process, the `start` runs and the `every` timers; once only. */
@@ -735,9 +698,6 @@ async function jobsReady(): Promise<void> {
   await scopesSettled();
   await jobs.appReady();
 }
-
-/** The backend's start, rebase, scopes and stop for a profile switch (backend/backend-wiring.ts). */
-const { backendReady, backendRebase, backendScopes, backendLeaveBase } = createBackendWiring(() => lifecycle);
 
 /**
  * A tracked linked folder's history (hatches spec §3.4): the open workspace's (board's or the runtime's) once a turn
@@ -876,12 +836,8 @@ function linkedRuntimeOptions(): Pick<RuntimeOptions, "instructionLinked" | "lin
   };
 }
 
-const coreAnswers: CoreAnswers = new Map();
-
 /** Registers an IPC handler that only answers the app's own page; only table channels (replaceable parts §5.3). */
 function handle(channel: InvokeChannel, fn: (...args: never[]) => unknown) {
-  // A channel leaving for a feature mod is registered once, with the mods' (app-ipc), which falls back to this.
-  if (keepCoreAnswer(coreAnswers, channel, fn)) return;
   handleFrom(channel, (_sender, ...args) => fn(...(args as never[])));
 }
 
@@ -987,12 +943,6 @@ const loaded = await loadHarness(path.join(here, "harness.js"), { root: harnessD
 
 /** What the start-up blocks (app-lifecycle.ts) read and set here. Getters and setters for what changes later. */
 const lifecycle = {
-  get backend() {
-    return backend;
-  },
-  set backend(v) {
-    backend = v;
-  },
   get engineEpochs() {
     return engineEpochs;
   },
@@ -1191,11 +1141,11 @@ const lifecycle = {
   set tasks(v) {
     tasks = v;
   },
-  get toolsHost() {
-    return toolsHost;
+  get windowOpened() {
+    return windowOpened;
   },
-  set toolsHost(v) {
-    toolsHost = v;
+  set windowOpened(v) {
+    windowOpened = v;
   },
   get userLayerWatch() {
     return appMods.state.userLayerWatch;
@@ -1209,16 +1159,13 @@ const lifecycle = {
   harnessDir,
   PAPER,
   QUIT_TEST_WAIT_MS,
-  coreAnswers,
   activeScope,
   announceCommits,
-  backendReady,
   baseOf,
   boardHost,
   checkTurn,
   closeRuntime,
   commandDeps,
-  connections,
   createWindow,
   currentBase,
   currentHistory,
@@ -1273,7 +1220,6 @@ const lifecycle = {
   switches,
   taskDeps,
   taskStoreOptions,
-  toolsLog,
   translateEngine: engineChange.translateEngine,
   turnBlocked,
   turnChatLog,
@@ -1288,7 +1234,6 @@ const lifecycle = {
   appState,
   applyAppearance,
   applyTextSize,
-  backendRebase,
   confirmGoBack: engineChange.confirmGoBack,
   dropDataStoresUnder,
   engineFor,

@@ -170,11 +170,13 @@ export interface ToolsService {
   jobLimits: typeof jobLimits;
   runToolStep: typeof runToolStep;
   lastCallOf: typeof lastCallOf;
+  /** A job run's calls: a recipe run's line is its last one. */
+  trace: ToolsHost["trace"];
 }
 
 export function toolsService(host: ToolsHost): ToolsService {
   const { registry } = host;
-  return { registry, meta: (id) => registry.meta(id), descriptions: () => host.descriptions(), withRunTrailer: (trailer, fn) => host.withRunTrailer(trailer, fn), jobLimits, lastCallOf, runToolStep };
+  return { registry, meta: (id) => registry.meta(id), descriptions: () => host.descriptions(), withRunTrailer: (trailer, fn) => host.withRunTrailer(trailer, fn), jobLimits, lastCallOf, runToolStep, trace: (id) => host.trace(id) };
 }
 
 /** A recipe run's last call (its line, tools spec §7.4), never a trace note: an AI round's "AI step: …" would give "step_output: AI step…". */
@@ -199,18 +201,6 @@ export function toolExecEnv(env: Record<string, string>): Record<string, string>
   const out: Record<string, string> = { TERM: "dumb" };
   for (const k of ["PATH", "HOME", "LANG"]) if (Object.hasOwn(env, k) && typeof env[k] === "string") out[k] = env[k];
   return out;
-}
-
-/**
- * The task `manager` runs now with its trailer (index.ts's `slotTask`). The two are read a moment apart: a trailer of
- * another task (the open task changed in between) is never taken as this one's.
- */
-export async function slotTaskOf(
-  manager: { runningTask(): Promise<{ id: string; scope: string } | null>; trailerNow(): Promise<HistoryTrailer | undefined> } | undefined,
-): Promise<SlotTask | null> {
-  if (!manager) return null;
-  const [task, trailer] = await Promise.all([manager.runningTask(), manager.trailerNow()]);
-  return task ? { id: task.id, scope: task.scope, ...(trailer && trailer.task === task.id ? { trailer } : {}) } : null;
 }
 
 /** The first `n` code points of `s`. */

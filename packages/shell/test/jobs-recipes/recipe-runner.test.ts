@@ -4,8 +4,8 @@ import type { HistoryTrailer } from "@humanharness/workspace";
 import type { AiStepResult } from "../../src/main/jobs/ai-step";
 import type { JobRunRecord } from "../../src/main/jobs/job-log";
 import { type RecipeRunDeps, runRecipe } from "../../src/main/jobs/recipe-runner";
-import { runToolStep } from "../../src/main/tools/pre-steps";
-import type { ToolAnswer, ToolCall } from "../../src/main/tools/tool-registry";
+import { runToolStep } from "../../../mods/tools/src/pre-steps";
+import type { ToolAnswer, ToolCall } from "../../../mods/tools/src/tool-registry";
 import { TurnGate } from "../../src/main/turn-gate";
 
 afterEach(() => vi.restoreAllMocks());

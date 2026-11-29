@@ -7,7 +7,7 @@ import { type LinkedFolderEntry, type ScopeEntry, ScopeStore, scopesFile } from 
 import { type LinkSigning, linkedSigning, registerLinkedIpc } from "../src/main/linked-ipc";
 import { LinkedInstructions, checkGitChanges, refreshUnlessBusy, createScopeAccess, linkedLines, linkedSection, scopeAccessFor } from "../src/main/scope-access";
 import { folderProblem } from "../src/main/validate";
-import { backendInit, usableLinks } from "../src/main/backend/backend-ipc";
+import { backendInit, usableLinks } from "../../mods/backend/src/backend-ipc";
 
 const entries: ScopeEntry[] = [
   {

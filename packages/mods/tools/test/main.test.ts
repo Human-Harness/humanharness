@@ -166,7 +166,7 @@ describe("the tools mod's main", () => {
     expect([...seen.handles.keys()].sort()).toEqual(["hh:toolsCall", "hh:toolsTrace"]);
     expect(seen.provided).toHaveLength(1);
     const service = seen.provided[0] as Record<string, unknown>;
-    expect(Object.keys(service).sort()).toEqual(["descriptions", "jobLimits", "lastCallOf", "meta", "registry", "runToolStep", "withRunTrailer"]);
+    expect(Object.keys(service).sort()).toEqual(["descriptions", "jobLimits", "lastCallOf", "meta", "registry", "runToolStep", "trace", "withRunTrailer"]);
     const server = (await seen.taskServer[0]!()) as Server;
     expect(server).toMatchObject({ catalogue: path.join(userData, "tools-catalogue", "notes.json"), entry: "/app/out/main/tools-server.js" });
     await expect(server!.request({ tool: "count", args: {} }, { key: "main" })).rejects.toThrow("No task is running in this session");

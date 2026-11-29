@@ -14,8 +14,6 @@ export interface ExclusiveDeps {
   profilesCtl(): Profiles | null;
   /** The plugins, or null without them. */
   pluginsCtl(): { stop(): Promise<void> } | null;
-  /** The harness's backend, or null without one. */
-  backend(): { stop(): Promise<void> } | null;
   /** Board mode's host, or null. */
   host(): { board: { checkpointAllBeforeMove(): Promise<void>; moveEnded(): void } } | null;
   /** The open task(s): a TaskManager, or board mode's TaskBoard. */
@@ -35,7 +33,6 @@ export interface ExclusiveDeps {
   closeRuntime(): Promise<void>;
   pluginLog(message: string, err?: unknown): void;
   rebasePlugins(): Promise<void>;
-  backendRebase(): Promise<void>;
   appState(): Promise<AppState>;
   dropDataStoresUnder(root: string): void;
 }
@@ -66,7 +63,7 @@ export type ExclusiveResult<R> = { ok: true; from: string; done: R; state: AppSt
 /**
  * Runs `work` on the app's folder with nothing else working in it. Refused (`busy`) while another one, a turn or a
  * restore runs, or the app quits. `precheck` refuses before the open task's checkpoint, so it costs no turn. Turns,
- * restores and history writes are then held, the runtime, plugins and backend closed, and `work(from)` runs; it
+ * restores and history writes are then held, the runtime and plugins closed, and `work(from)` runs; it
  * answers where the folder went (`to`), or throws an error named `MoveFailed` whose code is the answer. Moved or not, the app opens
  * again on whichever folder is its own; after a success, what was keyed by the old bases is dropped.
  */
@@ -84,7 +81,6 @@ export function folderExclusive(d: ExclusiveDeps) {
     // Checked and set with no await in between, so two requests can't both start.
     if (d.moving()) return { ok: false, error: "busy" };
     let pluginsStopped = false;
-    let backendStopped = false;
     let baseLeft = false;
     const run = guardedMove<R>({
       guards: d.guards,
@@ -107,11 +103,7 @@ export function folderExclusive(d: ExclusiveDeps) {
         await d.closeRuntime();
         pluginsStopped = true;
         await d.pluginsCtl()?.stop().catch((err: unknown) => d.pluginLog("Could not stop the plugins before the move", err));
-        // The backend works in the old folder too: stopped with the runtime, started again after (below).
-        const backend = d.backend();
-        backendStopped = backend !== null;
-        await backend?.stop().catch((err: unknown) => console.error("Could not stop the backend before the move", err));
-        // So does what a core mod runs there.
+        // So does what a core mod runs there (the harness's backend).
         baseLeft = true;
         await d.events.baseLeave?.();
       },
@@ -129,8 +121,6 @@ export function folderExclusive(d: ExclusiveDeps) {
       d.host()?.board.moveEnded();
       // Moved or not, the plugins start again in whichever folder is the app's now.
       if (pluginsStopped) await d.rebasePlugins();
-      // Moved or not, the backend starts again in whichever folder is the app's now (never while quitting).
-      if (backendStopped) void d.backendRebase().catch((err: unknown) => console.error("Could not start the backend after the move", err));
       if (baseLeft) d.events.baseRebase?.();
       // What was checked against the folder as it was (the reader's watches) no longer holds.
       d.events.folderChanged();

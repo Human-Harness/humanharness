@@ -1,5 +1,5 @@
 // The tool host probe's app (tools threat row T1): a bare Electron main that runs the real ToolHost (bundled by the
-// e2e from packages/shell/src/main/tools/) on this folder's built/, laid out as the dist/ `humanharness build` writes
+// e2e from packages/mods/tools/src/) on this folder's built/, laid out as the dist/ `humanharness build` writes
 // (dist/ itself is ignored by git), with no harness and no app window. The e2e drives it through `app.evaluate`:
 // `globalThis.probe.call(…)` runs one tool call and answers the host's answer.
 const path = require("node:path");

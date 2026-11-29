@@ -23,9 +23,6 @@ function deps(o: Partial<ScopeStoresDeps> = {}): ScopeStoresDeps {
     kickMaterial: () => {},
     interruptTasks: async () => {},
     rebasePlugins: async () => {},
-    backendScopes: async () => {},
-    backendLeaveBase: async () => {},
-    backendRebase: async () => {},
     ...o,
   };
 }

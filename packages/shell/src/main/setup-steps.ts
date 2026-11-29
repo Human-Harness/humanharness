@@ -1,4 +1,4 @@
-import { type ActionCost, type Collection, type HarnessSecret, type HarnessSettings, type HarnessSetupStep, setupFormSpec, type z } from "@humanharness/harness-sdk";
+import { type ActionCost, type Collection, type HarnessSettings,type HarnessSetupStep, setupFormSpec, type z } from "@humanharness/harness-sdk";
 import type { CoreAfterBriefInfo, CoreSetupStep, CoreSetupStepKind, CoreSetupStepViewServices } from "@humanharness/mod-sdk/core";
 import type { InputIssue, SettingsResult, SetupStepResult, SetupStepView, SetupStepsState } from "@humanharness/protocol";
 import { APP_SCOPE, type DataContext, DataError, type DataRequest, type DataStore } from "@humanharness/workspace";
@@ -26,7 +26,7 @@ export interface SetupStepsDeps {
   settings?: HarnessSettings;
   /** The manifest's actions: a step kind is told of its step's own. */
   actions?: Actions;
-  /** The step kinds mods serve. Absent: none (connect and component are the core's). */
+  /** The step kinds mods serve. Absent: none (component is the core's). */
   kind?: ProvidedKinds;
   /** The folder `.harness/` is under (`baseOf`, the profile's folder from plan 7); null before the app is set up. */
   base(): Promise<string | null>;
@@ -42,8 +42,6 @@ export interface SetupStepsDeps {
   openAction(): Promise<string | undefined>;
   /** The folder ran tasks before (`tasks.json` exists). */
   ranBefore(base: string): Promise<boolean>;
-  /** ConnectionsController.allSet: every id is stored. Absent without `secrets`: a connect step is then never done. */
-  secretsSet?(ids: readonly string[]): Promise<boolean>;
   quitting(): boolean;
   /** Tells the window. */
   changed(state: SetupStepsState): void;
@@ -115,8 +113,8 @@ export class SetupSteps {
   }
 
   /**
-   * The end of any step but a form. A connect step needs every secret it lists set (tools spec §9), a component's
-   * ends here, and any other kind decides for itself (the mod that serves it); a kind nobody serves never ends.
+   * The end of any step but a form. A component's ends here, and any other kind decides for itself (the mod that
+   * serves it: a connect step's is the secrets mod); a kind nobody serves never ends.
    */
   complete(id: unknown): Promise<SetupStepResult> {
     return this.serial(async () => {
@@ -124,9 +122,7 @@ export class SetupSteps {
       if (!step || step.kind === "form") return { ok: false, reason: "unknown" };
       const base = await this.ready();
       if (!base) return { ok: false, reason: "not-ready" };
-      if (step.kind === "connect") {
-        if (!(await this.secretsSet(step.secrets))) return { ok: false, reason: "incomplete" };
-      } else if (step.kind !== "component") {
+      if (step.kind !== "component") {
         const kind = this.d.kind?.(step.kind);
         if (!kind) return { ok: false, reason: "unknown" };
         const answer = await this.ask(kind, step);
@@ -240,15 +236,6 @@ export class SetupSteps {
     return state;
   }
 
-  private async secretsSet(ids: readonly string[]): Promise<boolean> {
-    // An empty list is never "all set", whatever the schema lets through.
-    if (!this.d.secretsSet || ids.length === 0) return false;
-    return this.d.secretsSet(ids).then(
-      (all) => all === true,
-      () => false,
-    );
-  }
-
   private async hasRecord(collection: string): Promise<boolean> {
     const store = await this.d.store().catch(() => null);
     if (!store) return false;
@@ -342,9 +329,9 @@ export function afterBriefWith(mods: Pick<ModHost, "registered" | "afterBrief"> 
 }
 
 /**
- * What the window draws of each setup step (spec §3), in order: a form's fields, a connect step's secrets (ids, labels,
- * help; never a value), a component's name, and of any other kind what the mod that serves it says. A kind nobody
- * serves is the step alone: the window shows it as unknown.
+ * What the window draws of each setup step (spec §3), in order: a form's fields, a component's name, and of any other
+ * kind what the mod that serves it says (a connect step's keys: ids, labels, help; never a value). A kind nobody
+ * serves is the step alone.
  */
 export function setupStepViews(
   h: {
@@ -352,15 +339,12 @@ export function setupStepViews(
     actions: Actions;
     data: Record<string, Collection>;
     settings?: HarnessSettings;
-    secrets?: readonly HarnessSecret[];
   },
   kinds?: ProvidedKinds,
 ): SetupStepView[] {
   return (h.setup ?? []).map((s): SetupStepView => {
     const base = { id: s.id, kind: s.kind, label: s.label, required: s.required, ...(s.description ? { description: s.description } : {}) };
     if (s.kind === "form") return { ...base, form: setupFormSpec(s, h) };
-    // The manifest guarantees each listed id is declared; the step's order is kept.
-    if (s.kind === "connect") return { ...base, secrets: s.secrets.flatMap((id) => (h.secrets ?? []).filter((x) => x.id === id).map((x) => ({ id: x.id, label: x.label, ...(x.help ? { help: x.help } : {}) }))) };
     if (s.kind === "component") return { ...base, component: s.component };
     const step: CoreSetupStep = s;
     return { ...kinds?.(step.kind)?.view(step, viewServices(h.actions, step.action)), ...base } as SetupStepView;

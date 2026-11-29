@@ -2,8 +2,8 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { ConnectionsController, connectTests, missingSecretMessage } from "../../src/main/secrets/connections";
-import { SecretStore } from "../../src/main/secrets/secret-store";
+import { ConnectionsController, connectTests, missingSecretMessage } from "../src/connections";
+import { SecretStore } from "../../../shell/src/main/secrets/secret-store";
 
 /** Reversible, never the Keychain. */
 const crypto = {

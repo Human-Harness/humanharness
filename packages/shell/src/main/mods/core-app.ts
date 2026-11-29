@@ -135,6 +135,7 @@ export function coreAppFor(p: CoreAppParts, id: string): CoreApp {
     taskServer: () => () => {},
     prepareTask: () => () => {},
     phaseEnded: () => () => {},
+    toolsInfo: () => () => {},
     toolCall: (taskId, view) => agent().toolCall(taskId, view),
     withTrailer: (trailer, fn) => agent().withTrailer(trailer, fn),
     toolData: async (request, call) => agent().toolData(request, call),

@@ -19,7 +19,7 @@ export interface ScopeStoresDeps {
   baseOf(c: { folder: string; profile?: string }): string;
   scoped(): boolean;
   sendToWindow(channel: PushChannel, value: unknown): void;
-  events(): Pick<CoreEvents, "dataChanged" | "folderChanged">;
+  events(): Pick<CoreEvents, "dataChanged" | "folderChanged"> & Partial<Pick<CoreEvents, "baseLeave" | "baseRebase" | "scopesChanged">>;
   settingsCtl(): SettingsController | null;
   profilesCtl(): Profiles | null;
   setupCtl(): SetupSteps | null;
@@ -120,6 +120,7 @@ export function createScopeStores(d: ScopeStoresDeps) {
     d.jobsChanged();
     // A running backend hears the active scopes and their links (hatches spec §4.2). Without one, nothing (D0).
     void d.backendScopes().catch((err: unknown) => console.error("Could not tell the backend the scopes", err));
+    d.events().scopesChanged?.();
     try {
       sendToWindow("hh:scopes", await scopesView());
     } catch (err) {
@@ -136,6 +137,7 @@ export function createScopeStores(d: ScopeStoresDeps) {
     await d.rebasePlugins();
     // The old profile's backend too: stopped now, started in the new one once its scopes are settled (below).
     await d.backendLeaveBase();
+    await d.events().baseLeave?.();
     // Another profile is another folder: the reader's watches were checked against the old one.
     d.events().folderChanged();
     await d.interruptTasks();
@@ -158,6 +160,7 @@ export function createScopeStores(d: ScopeStoresDeps) {
     void d.jobsReady().catch((err: unknown) => console.error("Could not start the jobs", err));
     // The backend follows the base: started, or stopped and started in the new profile. Without one, nothing (D0).
     void d.backendRebase().catch((err: unknown) => console.error("Could not move the backend to the profile", err));
+    d.events().baseRebase?.();
   }
 
   async function scopeStore(): Promise<ScopeStore> {

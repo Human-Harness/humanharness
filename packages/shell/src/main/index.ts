@@ -105,6 +105,7 @@ import { createAppState } from "./app-state";
 import { createScopeStores } from "./scope-stores";
 import { createRuntimeWiring } from "./runtime-wiring";
 import { createAppMods } from "./mods/app-mods";
+import { type CoreAnswers, keepCoreAnswer } from "./mods/app-channels";
 import { createAppViews } from "./app-views";
 import type { MaterialService } from "./material";
 import type { MaterialJobs } from "./material-jobs";
@@ -531,6 +532,7 @@ const appMods = createAppMods({
   pickProfile,
   showNotice,
   sendToWindow,
+  appReady: () => events.wasReady(),
 });
 const { modsView, startModHost, watchUserMods, watchUserLayouts, safeMode, startHomeHistory } = appMods;
 // Mock mode: the test engine has no provider to disclose and nothing leaves the computer, so its notice counts as accepted.
@@ -874,8 +876,12 @@ function linkedRuntimeOptions(): Pick<RuntimeOptions, "instructionLinked" | "lin
   };
 }
 
+const coreAnswers: CoreAnswers = new Map();
+
 /** Registers an IPC handler that only answers the app's own page; only table channels (replaceable parts §5.3). */
 function handle(channel: InvokeChannel, fn: (...args: never[]) => unknown) {
+  // A channel leaving for a feature mod is registered once, with the mods' (app-ipc), which falls back to this.
+  if (keepCoreAnswer(coreAnswers, channel, fn)) return;
   handleFrom(channel, (_sender, ...args) => fn(...(args as never[])));
 }
 
@@ -1203,6 +1209,7 @@ const lifecycle = {
   harnessDir,
   PAPER,
   QUIT_TEST_WAIT_MS,
+  coreAnswers,
   activeScope,
   announceCommits,
   backendReady,

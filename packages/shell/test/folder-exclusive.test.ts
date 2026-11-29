@@ -105,6 +105,39 @@ describe("folder.exclusive", () => {
     expect(t.running()).toBeNull();
   });
 
+  it.each([false, true])("awaits the core mods' leaving before the work, and says the rebase after it (the work fails: %s)", async (fail) => {
+    const log: string[] = [];
+    const t = setup({
+      events: {
+        folderChanged: () => {},
+        baseGone: async () => {},
+        baseLeave: async () => {
+          await new Promise((r) => setTimeout(r, 5));
+          log.push("left");
+        },
+        baseRebase: () => void log.push("rebase"),
+      },
+    });
+    await t.exclusive(async () => {
+      log.push("work");
+      if (fail) throw new MoveFailed("mismatch");
+      return DONE;
+    });
+    expect(log).toEqual(["left", "work", "rebase"]);
+  });
+
+  it("says neither when it is refused before anything stopped", async () => {
+    const said = vi.fn();
+    const events = { folderChanged: () => {}, baseGone: async () => {}, baseLeave: async () => void said("leave"), baseRebase: () => void said("rebase") };
+    await setup({ events, folderBusy: () => true }).exclusive(async () => DONE);
+    await setup({ events }).exclusive(async () => DONE, {
+      precheck: async () => {
+        throw new MoveFailed("exists");
+      },
+    });
+    expect(said).not.toHaveBeenCalled();
+  });
+
   it("is moving from its first step until the work ends, so a second call is refused untouched", async () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));

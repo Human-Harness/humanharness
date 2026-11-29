@@ -6,8 +6,10 @@ interface Seams {
   taskServer: Parameters<CoreApp["taskServer"]>[0];
   prepareTask: Parameters<CoreApp["prepareTask"]>[0];
   phaseEnded: Parameters<CoreApp["phaseEnded"]>[0];
+  toolsInfo: Parameters<CoreApp["toolsInfo"]>[0];
 }
 
+type ToolsInfo = ReturnType<Seams["toolsInfo"]>;
 type PrepareInfo = Parameters<Seams["prepareTask"]>[0];
 type PhaseInfo = Parameters<Seams["phaseEnded"]>[0];
 
@@ -53,6 +55,18 @@ export class CodeSeams {
         return { text: "", items: [], views: [], failed: PREPARE_FAILED };
       }
     };
+  }
+
+  /** The tools info as the mod gives it now; undefined with none, or when asking failed. */
+  toolsInfo(): ToolsInfo | undefined {
+    const held = this.held.toolsInfo;
+    if (!held) return undefined;
+    try {
+      return held.fn();
+    } catch {
+      console.error(`Mod ${held.mod}: its tools info threw`);
+      return undefined;
+    }
   }
 
   /** What hears a part left; undefined with none. Never throws. */

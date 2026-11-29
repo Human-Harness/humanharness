@@ -35,9 +35,10 @@ describe("connections surface (tools spec §9, D0)", () => {
     // The window hears of a change on one channel, named only in the controller's deps.
     expect(count(index, /"hh:connections[A-Za-z]*"/)).toBe(1);
     expect(count(ctl, /"hh:connectionsChange"/)).toBe(1);
-    // No other main file registers or names a connections channel (in a string; a comment may mention one).
+    // No other main file registers or names a connections channel (in a string; a comment may mention one), but
+    // mods/app-channels.ts, which lists them while they leave the core (it registers them only under hasSecrets: its tests).
     for (const f of (await fs.readdir(main, { recursive: true })).filter((f) => f.endsWith(".ts"))) {
-      if (f === "index.ts" || f === "app-lifecycle.ts" || f === path.join("secrets", "connections-ipc.ts")) continue;
+      if (f === "index.ts" || f === "app-lifecycle.ts" || f === path.join("secrets", "connections-ipc.ts") || f === path.join("mods", "app-channels.ts")) continue;
       expect(await read(f), f).not.toMatch(/["'`]hh:connections/);
     }
   });

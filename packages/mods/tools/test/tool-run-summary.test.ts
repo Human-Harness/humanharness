@@ -1,11 +1,12 @@
+import "../../../shell/src/main/tools/shell-code";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { ToolMeta } from "@humanharness/harness-sdk";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ToolBroker, type ToolBrokerDeps } from "../../src/main/tools/tool-broker";
-import { type ToolCall, ToolRegistry } from "../../src/main/tools/tool-registry";
-import type { TraceEntry } from "../../src/main/tools/tool-trace";
+import { ToolBroker, type ToolBrokerDeps } from "../src/tool-broker";
+import { type ToolCall, ToolRegistry } from "../src/tool-registry";
+import type { TraceEntry } from "../src/tool-trace";
 
 const SECRET = "tok-SECRET-1234";
 const RUN = "0b9f3c1e-5a2d-4c6b-9e8f-1a2b3c4d5e6f";

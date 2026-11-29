@@ -34,6 +34,12 @@ const state = (h: ModHost, id: string) => h.view().find((m) => m.id === id)!;
 describe("the task sessions' separate MCP server (ctx.app.taskServer)", () => {
   const server: CoreTaskServer = { catalogue: "/tmp/catalogue.json", request: async () => "ok", entry: "/tmp/server.js" };
 
+  /** The server the options carry, and what a request through it answers. */
+  const offered = async (h: ModHost) => {
+    const { tools } = await withModTaskServer(() => h);
+    return { ...tools, answer: await tools?.request({}, { key: "main" }) };
+  };
+
   it("adds nothing without a provider, or without a mod host (D0)", async () => {
     const { h, mod } = await loaded();
     mod("quiet");
@@ -47,7 +53,7 @@ describe("the task sessions' separate MCP server (ctx.app.taskServer)", () => {
     mod("runner").app.taskServer(async () => (on ? server : undefined));
     expect(await withModTaskServer(() => h)).toEqual({});
     on = true;
-    expect(await withModTaskServer(() => h)).toEqual({ tools: server });
+    expect(await offered(h)).toEqual({ ...server, request: expect.any(Function), answer: "ok" });
     await h.stop();
     expect(await withModTaskServer(() => h)).toEqual({});
   });
@@ -65,7 +71,7 @@ describe("the task sessions' separate MCP server (ctx.app.taskServer)", () => {
     log.mockRestore();
     off();
     other.app.taskServer(async () => server);
-    expect(await withModTaskServer(() => h)).toEqual({ tools: server });
+    expect(await offered(h)).toEqual({ ...server, request: expect.any(Function), answer: "ok" });
   });
 
   it("is what the runtime's options spread after the core's own, so only task and job slots get it", () => {

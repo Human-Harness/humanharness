@@ -1,3 +1,4 @@
+import "../../../shell/src/main/tools/shell-code";
 import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import os from "node:os";
@@ -5,10 +6,10 @@ import path from "node:path";
 import type { ToolMeta } from "@humanharness/harness-sdk";
 import type { Event } from "@humanharness/runtime";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { ToolDataCall } from "../../src/main/data-requests";
+import type { ToolDataCall } from "../../../shell/src/main/data-requests";
 import { TOOLS_OFF_CRASHES } from "@humanharness/protocol";
-import { TOOLS_OFF, type ToolChannel, type ToolHostAnswer, type ToolHostCall } from "../../src/main/tools/tool-host";
-import { TOOL_BROKE, type ToolsHarness, type ToolsHostDeps, TOOLS_OFF_ITEM, createToolsHost, slotTaskOf, toolCallView, toolExecEnv } from "../../src/main/tools/tools-host";
+import { TOOLS_OFF, type ToolChannel, type ToolHostAnswer, type ToolHostCall } from "../src/tool-host";
+import { TOOL_BROKE, type ToolsHarness, type ToolsHostDeps, TOOLS_OFF_ITEM, createToolsHost, slotTaskOf, toolCallView, toolExecEnv } from "../src/tools-host";
 
 const TASK = randomUUID();
 const RUN = randomUUID();

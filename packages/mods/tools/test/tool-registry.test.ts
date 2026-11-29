@@ -1,8 +1,8 @@
 import type { ToolMeta } from "@humanharness/harness-sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { TOOL_BROKER_LIMITS, type TraceAccess, type TraceLog } from "../../src/main/tools/tool-broker";
-import { TRACE_CUT, ToolRegistry, type ToolRegistryDeps } from "../../src/main/tools/tool-registry";
-import type { TraceEntry } from "../../src/main/tools/tool-trace";
+import { TOOL_BROKER_LIMITS, type TraceAccess, type TraceLog } from "../src/tool-broker";
+import { TRACE_CUT, ToolRegistry, type ToolRegistryDeps } from "../src/tool-registry";
+import type { TraceEntry } from "../src/tool-trace";
 
 const SECRET = "tok-SECRET-1234";
 const TASK = "0b9f3c1e-5a2d-4c6b-9e8f-1a2b3c4d5e6f";

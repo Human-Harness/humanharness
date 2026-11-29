@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { TOOLS_IPC_ARGS_MAX_BYTES, TOOLS_IPC_CHANNELS, registerToolsIpc } from "../../src/main/tools/tools-ipc";
+import { TOOLS_IPC_ARGS_MAX_BYTES, TOOLS_IPC_CHANNELS, registerToolsIpc } from "../src/tools-ipc";
 
 function wire(over: Record<string, unknown> = {}) {
   const handlers = new Map<string, (...args: never[]) => unknown>();

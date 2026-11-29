@@ -2,7 +2,7 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { TRACE_DAYS, TRACE_FILE_MAX_BYTES, ToolTrace, type TraceEntry } from "../../src/main/tools/tool-trace";
+import { TRACE_DAYS, TRACE_FILE_MAX_BYTES, ToolTrace, type TraceEntry } from "../src/tool-trace";
 
 let base: string;
 const NOW = new Date("2026-10-29T12:00:00.000Z");

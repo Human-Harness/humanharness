@@ -2,7 +2,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-const main = path.resolve(__dirname, "../src/main");
+const main = path.resolve(__dirname, "../../../shell/src/main");
 const read = (f: string) => fs.readFile(path.join(main, f), "utf8");
 
 /** The text from `start` to the end of the first balanced group `opener` finds (as connections-surface.test.ts). */

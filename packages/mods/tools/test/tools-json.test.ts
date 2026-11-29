@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import type { ToolMeta, ToolsManifest } from "@humanharness/harness-sdk";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { NOT_BUILT, TOOLS_JSON_MAX_BYTES, readToolsJson } from "../../src/main/tools/tools-json";
+import { NOT_BUILT, TOOLS_JSON_MAX_BYTES, readToolsJson } from "../src/tools-json";
 
 let root: string;
 let logs: string[];

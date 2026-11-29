@@ -31,7 +31,7 @@ import { buildJobsHost, buildSingleJobs } from "./jobs/jobs-wiring";
 import { buildMaterial, buildMaterialJobs } from "./material-wiring";
 import { buildTaskAttention, keepNotification } from "./task-attention";
 import { cleanModels, pinnedBudget } from "./models";
-import { type ToolsHostDeps, createToolsHost, slotTaskOf } from "./tools/tools-host";
+import { type ModService, type ToolsHostDeps, createToolsHost, slotTaskOf } from "./tools/tools-host";
 import defaultLayoutJson from "./mods/default-layout.json";
 import { devDockIcon } from "./dock-icon";
 import { devEngine } from "./test-hooks";
@@ -140,7 +140,7 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
       dropDataStoresUnder: d.dropDataStoresUnder,
     });
   // What a mod that runs the harness's code calls; the core's tools host shares it until it moves into that mod.
-  const agent = codeParts({ harness, hooks, shellResources, devTools: !app.isPackaged, d });
+  const agent = codeParts({ harness, hooks, shellResources, devTools: !app.isPackaged, electron: { BrowserWindow, session, ipcMain }, d });
   const core: CoreAppParts = {
     agent,
     secrets: { declared: (harness.secrets ?? []).map((s) => s.id), store: secretStore },
@@ -354,6 +354,8 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
       base: currentBase,
       references,
       userData: app.getPath("userData"),
+      // While the tools mod is loaded it runs them: this host then only stands for it (tools/tools-host.ts).
+      mod: () => (d.modHost?.has("tools") ? { service: d.modHost.provided<ModService>("tools") } : undefined),
       // The one key store; a harness with tools but no secrets has no key to read.
       store: secretStore() ?? { harnessValues: async () => ({}) },
       data: agent.toolData,
@@ -368,6 +370,7 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
       slotTask: (key) => slotTaskOf(d.host ? d.host.lane(key)?.manager : d.tasks),
       jobRun: (key) => d.jobsHost?.runOf(key) ?? null,
       emitToTask: agent.emitToTask,
+      windowOpened: agent.windowOpened,
       changed: () => {
         if (d.toolsHost) sendToWindow(TOOLS_CHANGE_CHANNEL, d.toolsHost.info());
       },

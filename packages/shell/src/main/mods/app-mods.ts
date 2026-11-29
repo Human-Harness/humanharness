@@ -140,7 +140,7 @@ export function createAppMods(d: AppModsDeps) {
       state.userLayer = null;
       return;
     }
-    const resolved = await resolveMods({ declared: harness.mods, harnessModsDir: path.join(harness.root, "mods"), local, user, core: CORE_MODS });
+    const resolved = await resolveMods({ declared: harness.mods, harnessModsDir: path.join(harness.root, "mods"), local, user, core: CORE_MODS, listUndeclared: true });
     for (const p of resolved.problems) console.error(`Mod ${p.id}: ${p.reason}`);
     state.resolvedMods = resolved.mods;
     // The user layer's folders that couldn't be read are its own (they come and go with the watcher).

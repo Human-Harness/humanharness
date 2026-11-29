@@ -192,10 +192,10 @@ export function profileFlags(argv: string[]): (string | undefined)[] {
 export const usageFile = (s: Sandbox) => path.join(s.folder, ".harness", "usage.jsonl");
 
 /**
- * Unfolds the left overlay (task view one column): the path, the material panel or the Plugins section, by its button in
+ * Unfolds the left overlay (task view one column): the path or the material panel, by its button in
  * the bar ("Path · 1 / 6", "Material", …). A no-op when it is already open.
  */
-export async function openLeft(page: Page, name: string | RegExp = /^(Path|Material|Plugins|Harness)\b/): Promise<void> {
+export async function openLeft(page: Page, name: string | RegExp = /^(Path|Material|Harness)\b/): Promise<void> {
   const label = typeof name === "string" ? new RegExp(`^${name}\\b`) : name;
   const overlay = page.locator("aside.hh-overlay-left");
   if ((await overlay.count()) === 0) await page.locator(".hh-shell header.hh-topbar").getByRole("button", { name: label }).click();

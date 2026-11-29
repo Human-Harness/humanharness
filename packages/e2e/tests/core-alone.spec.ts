@@ -25,9 +25,9 @@ const coreLayout = {
   overlay: [{ mod: "search", block: "palette" }],
 };
 
-const modIds = ["backend", "context-panel", "documents", "history-view", "home", "language", "move-folder", "search", "secrets", "setup-interview", "sidekick", "tools", "usage"];
-/** Search stays on: with Home off, its ⌘K palette is the only way to start a task (a decision for Marco, not this spec). */
-const offIds = modIds.filter((id) => id !== "search");
+const modIds = ["backend", "context-panel", "documents", "history-view", "home", "language", "move-folder", "on-this-day", "search", "secrets", "setup-interview", "sidekick", "tools", "usage"];
+/** Search stays on: with Home off, its ⌘K palette is the only way to start a task (a decision for Marco, not this spec). The demo's own on-this-day gets no switch: it ships off. */
+const offIds = modIds.filter((id) => id !== "search" && id !== "on-this-day");
 
 /**
  * No mod's block or slot part is in the window. A block: any layout block but the core's `work`, the off or missing

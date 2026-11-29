@@ -349,6 +349,27 @@ export interface CoreToolDataCall {
   trailer?: unknown;
 }
 
+/** What a backend's `init` is built from, in the base the app is in now. */
+export interface CoreBackendBase {
+  base: string;
+  language: string;
+  /** With profiles, the active profile's id. */
+  profile?: string;
+  /** The base's scope entries (`@humanharness/workspace`'s `ScopeEntry`; the mod casts them); [] without scopes. */
+  scopes: unknown[];
+  /** Scope `id`'s entries as a turn would use their links now; absent without linked folders. */
+  links?: (id: string) => Promise<unknown[]>;
+}
+
+/** What the mod that runs the harness's backend needs of the app, beside `harnessCode`, `userData` and `folder`. */
+export interface CoreBackend {
+  readonly coreVersion: string;
+  /** How the backend's file is run (`@humanharness/blocks`'s `Launcher`): the app's own binary as Node. */
+  readonly launcher: { command: string; args: string[]; env: Record<string, string> };
+  /** Read once the pending scope writes have ended; null before setup. */
+  base(): Promise<CoreBackendBase | null>;
+}
+
 /** The app's own services a core mod needs (Sidekick's main, moved out of the core). */
 export interface CoreApp {
   readonly harness: {
@@ -541,6 +562,8 @@ export interface CoreApp {
   readonly attention: CoreAttention;
   /** The rest of what a mod that runs the harness's own code needs. */
   harnessCode(): CoreHarnessCode;
+  /** The harness backend's needs (`ctx.app.backend`). */
+  readonly backend: CoreBackend;
   /** The harness's own keys. Core mods only: another mod has no `ctx.app`, so no key store. */
   readonly secrets: CoreSecrets;
   /** What the documents mod needs of the app: the folder, its history, the tasks' review rounds. */

@@ -76,10 +76,28 @@ export interface CoreAppParts {
   saveDecision(o: { scope: string; action?: string; title: string; decision: string }): Promise<void>;
   /** The folder's exclusive service (folder-exclusive.ts). */
   folder: CoreApp["folder"];
+  /** The harness backend's needs (`ctx.app.backend`). Absent only in tests of other parts: reading it throws. */
+  backend?: CoreApp["backend"];
   /** The harness's keys (`ctx.app.secrets`, core-secrets.ts). Absent only in tests of other parts: none is declared. */
   secrets?: CoreSecretParts;
   /** What a mod that runs the harness's code calls (code-parts.ts). Absent only in tests of other parts: each call throws. */
   agent?: CodeParts;
+}
+
+/** The stand-in without backend parts: the host spreads `ctx.app`, so it throws only when used. */
+function unwiredBackend(): CoreApp["backend"] {
+  const missing = (): never => {
+    throw new Error("The app's backend parts are not wired");
+  };
+  return {
+    get coreVersion() {
+      return missing();
+    },
+    get launcher() {
+      return missing();
+    },
+    base: async () => missing(),
+  };
 }
 
 /** Core mod `id`'s `ctx.app`: the app's parts, by engine id; its model is its own process's (`id`). */
@@ -163,6 +181,7 @@ export function coreAppFor(p: CoreAppParts, id: string): CoreApp {
     documents: p.documents,
     folder: p.folder,
     secrets: coreSecrets(p.secrets),
+    backend: p.backend ?? unwiredBackend(),
     person: {
       data: (request, options) => p.personData(request, options ?? {}),
       note: (o) => p.saveDecision(o),

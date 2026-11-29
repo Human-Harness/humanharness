@@ -3,11 +3,11 @@ import os from "node:os";
 import path from "node:path";
 import type { BackendInit } from "@humanharness/harness-sdk";
 import { afterEach, describe, expect, it } from "vitest";
-import type { BackendLogStream } from "../../src/main/backend/backend-log";
-import { BackendProcess, type BackendProcessOptions } from "../../src/main/backend/backend-process";
+import type { BackendLogStream } from "../src/backend-log";
+import { BackendProcess, type BackendProcessOptions } from "../src/backend-process";
 
 const launcher = { command: process.execPath, args: [], env: { HH_LAUNCHER_MARK: "1" } };
-const fixtures = path.resolve(__dirname, "../fixtures/backends");
+const fixtures = path.resolve(__dirname, "fixtures/backends");
 const fixture = (n: string) => path.join(fixtures, `${n}.mjs`);
 const init: BackendInit = { folder: "/w", scopes: [], language: "en", coreVersion: "0.1.0", dataDir: "/d", mock: false };
 

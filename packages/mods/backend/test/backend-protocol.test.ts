@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EventLimiter, LineReader, classifyIncoming, encode, isBackendName, refusalFor } from "../../src/main/backend/backend-protocol";
+import { EventLimiter, LineReader, classifyIncoming, encode, isBackendName, refusalFor } from "../src/backend-protocol";
 
 describe("LineReader", () => {
   it("splits on newlines across chunks and keeps the tail", () => {

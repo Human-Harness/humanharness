@@ -3,10 +3,10 @@ import path from "node:path";
 import { type BackendInit, defineHarness } from "@humanharness/harness-sdk";
 import type { ScopeEntry } from "@humanharness/workspace";
 import { describe, expect, it, vi } from "vitest";
-import { type BackendWiringDeps, backendFor, backendInit } from "../../src/main/backend/backend-ipc";
-import type { BackendLogStream } from "../../src/main/backend/backend-log";
-import type { BackendExit } from "../../src/main/backend/backend-process";
-import type { SupervisedProcess } from "../../src/main/backend/backend-supervisor";
+import { type BackendWiringDeps, backendFor, backendInit } from "../src/backend-ipc";
+import type { BackendLogStream } from "../src/backend-log";
+import type { BackendExit } from "../src/backend-process";
+import type { SupervisedProcess } from "../src/backend-supervisor";
 
 const plain = {
   id: "t", name: "T", core: "^0.1.0", engines: ["claude"], folder: { suggested: "Documents/T" }, instructions: "./AGENTS.md",
@@ -156,7 +156,7 @@ describe("the backend's wiring in main", () => {
   });
 
   it("never names an engine home (B9)", async () => {
-    const dir = path.resolve(__dirname, "../../src/main/backend");
+    const dir = path.resolve(__dirname, "../src");
     const files = (await fs.readdir(dir)).filter((f) => f.endsWith(".ts"));
     expect(files).toContain("backend-ipc.ts");
     for (const f of files) {

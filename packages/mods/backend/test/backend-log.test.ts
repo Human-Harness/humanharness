@@ -2,7 +2,7 @@ import { lstatSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, wr
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BackendLog } from "../../src/main/backend/backend-log";
+import { BackendLog } from "../src/backend-log";
 
 const at = new Date("2026-10-28T10:00:00Z");
 const PREFIX = "2026-10-28T10:00:00.000Z stderr ";

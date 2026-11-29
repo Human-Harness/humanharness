@@ -58,6 +58,7 @@ import { shownLayout } from "./mods/layout";
 import { startControl } from "./mods/control";
 import { stopSetupProcess } from "./setup-runner";
 import { codeParts } from "./mods/code-parts";
+import { coreBackend } from "./backend/backend-wiring";
 import type { LifecycleDeps } from "./index";
 
 /**
@@ -143,6 +144,7 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
   const agent = codeParts({ harness, hooks, shellResources, devTools: !app.isPackaged, electron: { BrowserWindow, session, ipcMain }, d });
   const core: CoreAppParts = {
     agent,
+    backend: coreBackend(d),
     secrets: { declared: (harness.secrets ?? []).map((s) => s.id), store: secretStore, testsFile: path.join(hooks.sharedDir ?? sharedConfigDir(), harness.id, "connections.json") },
     folder: { quitting: () => d.quitting, exclusive: (work, options) => exclusive()(work, options) },
     harness: { name: harness.name, ...(harness.tagline ? { tagline: harness.tagline } : {}), ...(harness.tone ? { tone: harness.tone } : {}), ...(harness.mods ? { mods: harness.mods } : {}) },

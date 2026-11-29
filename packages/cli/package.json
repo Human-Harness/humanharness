@@ -13,6 +13,7 @@
     "@humanharness/i18n": "workspace:*",
     "@humanharness/mod-context-panel": "workspace:*",
     "@humanharness/mod-sdk": "workspace:*",
+    "@humanharness/mod-tools": "workspace:*",
     "@humanharness/policies": "workspace:*",
     "@humanharness/protocol": "workspace:*",
     "@humanharness/runtime": "workspace:*",

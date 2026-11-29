@@ -7,7 +7,7 @@ import type { LoadedHarness } from "@humanharness/harness-sdk";
 import { type FixtureExchange, hideSecrets } from "@humanharness/harness-sdk/plugin-fixtures";
 import type { BrokerDataOp, runFile } from "@humanharness/shell/plugins";
 import { PREPARE_FAILED, type TaskDeps, type UsageLog, dataWriteQueue, preRecord, toolDataRequests } from "@humanharness/shell/tasks";
-import { ToolTrace, type TraceEntry, prepareTask, readToolsJson } from "@humanharness/shell/tools";
+import { ToolTrace, type TraceEntry, prepareTask, readToolsJson } from "@humanharness/mod-tools/cli";
 import { APP_SCOPE, type DataStore, MAIN_SCOPE, type ScopeStore } from "@humanharness/workspace";
 import { CliError } from "./cli";
 import type { ToolExchange } from "./record";

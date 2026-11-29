@@ -48,7 +48,7 @@ describe("the backend's wiring in main", () => {
     expect(d.log.write).not.toHaveBeenCalled();
   });
 
-  it("with a backend: states and events reach the window on their channels", async () => {
+  it("with a backend: states and events reach the window on the mod's pushes", async () => {
     let onEvent!: (event: string, data: unknown) => void;
     const d = deps({
       startProcess: async (_init, cb) => {
@@ -60,9 +60,9 @@ describe("the backend's wiring in main", () => {
     await sup.start(init);
     onEvent("tick", { n: 1 });
     expect(d.send.mock.calls).toEqual([
-      ["hh:backendStateChange", "starting"],
-      ["hh:backendStateChange", "running"],
-      ["hh:backendEvent", { event: "tick", data: { n: 1 } }],
+      ["state", "starting"],
+      ["state", "running"],
+      ["event", { event: "tick", data: { n: 1 } }],
     ]);
   });
 
@@ -97,7 +97,7 @@ describe("the backend's wiring in main", () => {
     expect(d.log.write.mock.calls).toEqual([1, 2, 3, 4].map((n) => ["app", `Could not start the backend: spawn ENOENT ${n}`]));
     expect(d.mainLog).toHaveBeenCalledTimes(1);
     expect(d.mainLog).toHaveBeenCalledWith("The harness's backend stopped working after crashing too often; see backend.log");
-    expect(d.send).toHaveBeenLastCalledWith("hh:backendStateChange", "failed");
+    expect(d.send).toHaveBeenLastCalledWith("state", "failed");
   });
 
   it("init for a base: folder, active scopes with links, language, coreVersion, dataDir under userData, mock", () => {

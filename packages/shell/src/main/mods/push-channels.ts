@@ -30,15 +30,12 @@ const ALL: Record<Bare, boolean> = {
   pluginSurface: true,
   pluginData: true,
   attention: true,
-  toolsChange: true,
   tasksChange: true,
   jobsChange: true,
   setupSteps: true,
   profiles: true,
   materialStatus: true,
   textSize: true,
-  backendEvent: true,
-  backendStateChange: true,
   engineConfigChanged: true,
 };
 

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { BackendGeneration, type BackendIpcSupervisor, registerBackendIpc } from "../src/backend-ipc";
 import type { BackendState } from "../src/backend-supervisor";
 
-/** The channels registered, by name, as `handle()` would keep them. */
+/** The mod's own names, as registered. */
 function rig(state: BackendState = "running", call?: (method: string, params: unknown) => Promise<unknown>) {
   const handlers = new Map<string, (...args: unknown[]) => unknown>();
   const box = { current: state };
@@ -25,14 +25,14 @@ function rig(state: BackendState = "running", call?: (method: string, params: un
 }
 
 describe("registerBackendIpc (threat model B2)", () => {
-  it("registers exactly the backend's three channels", () => {
-    expect([...rig().handlers.keys()].sort()).toEqual(["hh:backendCall", "hh:backendRestart", "hh:backendState"]);
+  it("registers exactly the backend's three names", () => {
+    expect([...rig().handlers.keys()].sort()).toEqual(["call", "restart", "state"]);
   });
 
-  it("hh:backendCall forwards a valid method and params and answers the result", async () => {
+  it("call forwards a valid method and params and answers the result", async () => {
     const { supervisor, invoke } = rig();
-    expect(await invoke("hh:backendCall", "echo", { a: 1 })).toEqual({ method: "echo", params: { a: 1 } });
-    expect(await invoke("hh:backendCall", "ns.list:all_v-2")).toEqual({ method: "ns.list:all_v-2", params: undefined });
+    expect(await invoke("call", "echo", { a: 1 })).toEqual({ method: "echo", params: { a: 1 } });
+    expect(await invoke("call", "ns.list:all_v-2")).toEqual({ method: "ns.list:all_v-2", params: undefined });
     expect(supervisor.call.mock.calls).toEqual([
       ["echo", { a: 1 }],
       ["ns.list:all_v-2", undefined],
@@ -41,7 +41,7 @@ describe("registerBackendIpc (threat model B2)", () => {
 
   it.each([[""], ["has space"], ["x".repeat(101)], [42], ["1abc"], [null], [{ toString: () => "echo" }]])("refuses method %j (B2)", async (method) => {
     const { supervisor, invoke } = rig();
-    await expect(invoke("hh:backendCall", method, {})).rejects.toThrow("Invalid backend method");
+    await expect(invoke("call", method, {})).rejects.toThrow("Invalid backend method");
     expect(supervisor.call).not.toHaveBeenCalled();
   });
 
@@ -49,22 +49,22 @@ describe("registerBackendIpc (threat model B2)", () => {
     const { supervisor, invoke } = rig();
     const cyclic: Record<string, unknown> = {};
     cyclic.self = cyclic;
-    await expect(invoke("hh:backendCall", "echo", cyclic)).rejects.toThrow("The call's params can't be sent to the backend");
-    await expect(invoke("hh:backendCall", "echo", 10n)).rejects.toThrow("The call's params can't be sent to the backend");
-    await expect(invoke("hh:backendCall", "echo", "x".repeat(1024 * 1024 + 1))).rejects.toThrow("Too large");
+    await expect(invoke("call", "echo", cyclic)).rejects.toThrow("The call's params can't be sent to the backend");
+    await expect(invoke("call", "echo", 10n)).rejects.toThrow("The call's params can't be sent to the backend");
+    await expect(invoke("call", "echo", "x".repeat(1024 * 1024 + 1))).rejects.toThrow("Too large");
     expect(supervisor.call).not.toHaveBeenCalled();
   });
 
   it("refuses more than 64 calls in flight, and takes calls again once they end", async () => {
     const waiting: (() => void)[] = [];
     const { supervisor, invoke } = rig("running", () => new Promise((r) => waiting.push(() => r("ok"))));
-    const calls = Array.from({ length: 64 }, () => invoke("hh:backendCall", "slow"));
+    const calls = Array.from({ length: 64 }, () => invoke("call", "slow"));
     await new Promise((r) => setTimeout(r, 0));
-    await expect(invoke("hh:backendCall", "slow")).rejects.toThrow("Too many calls to the backend");
+    await expect(invoke("call", "slow")).rejects.toThrow("Too many calls to the backend");
     expect(supervisor.call).toHaveBeenCalledTimes(64);
     for (const w of waiting) w();
     expect(await Promise.all(calls)).toHaveLength(64);
-    const next = invoke("hh:backendCall", "slow");
+    const next = invoke("call", "slow");
     await new Promise((r) => setTimeout(r, 0));
     waiting.at(-1)!();
     expect(await next).toBe("ok");
@@ -75,24 +75,24 @@ describe("registerBackendIpc (threat model B2)", () => {
       throw new Error("y".repeat(900));
     });
     for (let i = 0; i < 70; i++) {
-      const err = (await invoke("hh:backendCall", "boom").catch((e: unknown) => e)) as Error;
+      const err = (await invoke("call", "boom").catch((e: unknown) => e)) as Error;
       expect(err.message).toBe("y".repeat(500));
     }
   });
 
-  it("hh:backendState answers the supervisor's state; hh:backendRestart restarts only from failed", async () => {
+  it("state answers the supervisor's state; restart restarts only from failed", async () => {
     const { supervisor, invoke } = rig("running");
-    expect(await invoke("hh:backendState")).toBe("running");
-    await invoke("hh:backendRestart");
+    expect(await invoke("state")).toBe("running");
+    await invoke("restart");
     expect(supervisor.restart).not.toHaveBeenCalled();
     supervisor.current = "starting";
-    await invoke("hh:backendRestart");
+    await invoke("restart");
     expect(supervisor.restart).not.toHaveBeenCalled();
     supervisor.current = "failed";
-    expect(await invoke("hh:backendState")).toBe("failed");
-    await invoke("hh:backendRestart");
+    expect(await invoke("state")).toBe("failed");
+    await invoke("restart");
     expect(supervisor.restart).toHaveBeenCalledTimes(1);
-    expect(await invoke("hh:backendState")).toBe("running");
+    expect(await invoke("state")).toBe("running");
   });
 });
 

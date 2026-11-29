@@ -138,9 +138,8 @@ describe("hatches IPC surface (hatches D0)", () => {
     });
   });
 
-  it("backend channels are registered only by the backend mod, and only under hasBackend (D0)", async () => {
-    // The core builds no supervisor and registers nothing: mods/app-channels.ts passes the mod's channels on, registered
-    // only under hasBackend (its tests).
+  it("the backend's names are registered only by the backend mod, and only under hasBackend (D0)", async () => {
+    // The core builds no supervisor and registers nothing.
     const index = (await read("index.ts")) + (await read("app-ipc.ts")) + (await read("app-lifecycle.ts"));
     for (const re of [/registerBackendIpc\(/, /\bbuildBackend\(/, /\bbackend = /]) expect(count(index, re), re.source).toBe(0);
     // The mod: nothing without a declared backend, and the supervisor is made only by buildBackend (backend-ipc.ts)
@@ -159,10 +158,8 @@ describe("hatches IPC surface (hatches D0)", () => {
     expect(count(ipc, /BackendProcess\.start\(/)).toBe(1);
     expect(count(build, /BackendProcess\.start\(/)).toBe(1);
     for (const f of (await fs.readdir(main, { recursive: true })).filter((f) => f.endsWith(".ts"))) {
-      // mods/app-channels.ts lists the channels for the mod (registered only under hasBackend: its tests).
-      if (f === path.join("mods", "app-channels.ts")) continue;
       const text = await read(f);
-      expect(text, f).not.toMatch(/new BackendSupervisor|hh:backend|BackendProcess\.start/);
+      expect(text, f).not.toMatch(/new BackendSupervisor|BackendProcess\.start/);
     }
   });
 

@@ -343,7 +343,7 @@ export class FakeClient implements HarnessClient {
   get backendCalls(): unknown[][] {
     return this.backend.call.mock.calls;
   }
-  /** The backend sends `event` (as hh:backendEvent would). */
+  /** The backend sends `event` (as the backend mod's event push would). */
   backendEmit(event: string, data: unknown): void {
     for (const l of this.backendListeners) l({ event, data });
   }

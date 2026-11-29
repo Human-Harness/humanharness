@@ -27,11 +27,10 @@ describe("tools surface (tools spec §4, §5; D0)", () => {
     for (const re of [/createToolsHost\(/, /registerToolsIpc\(/, /new ToolHost\(/, /\btoolsHost = /, /\bTOOL_SCHEME\b/]) expect(count(index, re), re.source).toBe(0);
     // The scheme is registered before ready through the mods' list (mods/mod-scheme.ts), only for a declared mod.
     expect(await read(path.join("mods", "core-mod-list.ts"))).toContain('scheme: "hh-tools"');
-    // No main file names a tools channel or the scheme in a string, but the two lists: mods/app-channels.ts (registered
-    // only under hasTools: its tests) and mods/core-mod-list.ts.
+    // No main file names the scheme in a string, but the list: mods/core-mod-list.ts.
     for (const f of (await fs.readdir(main, { recursive: true })).filter((f) => f.endsWith(".ts"))) {
-      if (f === path.join("mods", "app-channels.ts") || f === path.join("mods", "core-mod-list.ts")) continue;
-      expect(await read(f), f).not.toMatch(/["'`](hh:tools|hh-tools)/);
+      if (f === path.join("mods", "core-mod-list.ts")) continue;
+      expect(await read(f), f).not.toMatch(/["'`]hh-tools/);
     }
   });
 

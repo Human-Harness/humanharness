@@ -1,14 +1,13 @@
-import { type LoadedHarness, hasBackend, hasTools } from "@humanharness/harness-sdk";
 import type { CoreSender } from "@humanharness/mod-sdk/core";
 import type { InvokeChannel } from "@humanharness/protocol/channels";
 import type { ModHost } from "./host";
 
 /**
  * The app channels a core mod answers (`ctx.handle`): the reader's five, the nine of reviews and the file timeline's
- * three, all the documents mod's; then those of tools and the backend.
+ * three, all the documents mod's.
  * Sidekick's 26 left for the mod's own channels in 1b, the context panel's seven in context-cleanup, search's two in
  * search-cleanup, language's five in language-channels, the folder move in folder-channels, Connections' four in
- * connections-channels.
+ * connections-channels, tools' two and the backend's three in tools-backend-channels.
  */
 export const MOD_APP_CHANNELS = [
   "hh:readDocument",
@@ -28,20 +27,11 @@ export const MOD_APP_CHANNELS = [
   "hh:fileTimeline",
   "hh:fileDiff",
   "hh:fileRestore",
-  "hh:toolsCall",
-  "hh:toolsTrace",
-  "hh:backendCall",
-  "hh:backendState",
-  "hh:backendRestart",
 ] as const satisfies readonly InvokeChannel[];
 
 type AppChannel = (typeof MOD_APP_CHANNELS)[number];
 
 const notReady = () => ({ ok: false, reason: "not-ready" });
-/** Thrown, as the window's backend client has no other way to hear it; the preload keeps the message. */
-const noBackend = () => {
-  throw new Error("This harness has no backend");
-};
 
 /** What each call answers while the mod that handles it is off: what the window already handles. */
 const OFF: Record<AppChannel, (args: unknown[]) => unknown> = {
@@ -64,40 +54,18 @@ const OFF: Record<AppChannel, (args: unknown[]) => unknown> = {
   "hh:fileTimeline": notReady,
   "hh:fileDiff": notReady,
   "hh:fileRestore": notReady,
-  "hh:toolsCall": () => ({ ok: false, error: "Tools are off" }),
-  "hh:toolsTrace": () => [],
-  "hh:backendCall": noBackend,
-  "hh:backendState": noBackend,
-  "hh:backendRestart": noBackend,
-};
-
-type Declares = Pick<LoadedHarness, "tools" | "backend">;
-/** A channel only some harnesses have at all (D0): whether `h` declares the feature its mod brings. */
-type Needs = (h: Declares) => boolean;
-
-const NEEDS: Partial<Record<InvokeChannel, Needs>> = {
-  "hh:toolsCall": hasTools,
-  "hh:toolsTrace": hasTools,
-  "hh:backendCall": hasBackend,
-  "hh:backendState": hasBackend,
-  "hh:backendRestart": hasBackend,
 };
 
 /**
  * Registers each of `MOD_APP_CHANNELS` to the mod host: the call reaches the core mod that handles it, with the window
  * that asked and its arguments. With no host, or no mod on that handles it (the mod is off), the call is answered as
- * data (`OFF`), not thrown (the backend's say, as ever, that there is none).
- *
- * A channel of a harness's feature is registered only for a `harness` that declares it.
+ * data (`OFF`), not thrown.
  */
 export function registerModAppChannels(
   handleFrom: (channel: InvokeChannel, fn: (sender: CoreSender, ...args: unknown[]) => unknown) => void,
   host: () => ModHost | null,
-  harness?: Declares,
 ): void {
   for (const channel of MOD_APP_CHANNELS) {
-    const needs = NEEDS[channel];
-    if (needs && !(harness && needs(harness))) continue;
     handleFrom(channel, (sender, ...args) => {
       const h = host();
       return h?.handles(channel) ? h.channel(channel, args, sender) : OFF[channel](args);

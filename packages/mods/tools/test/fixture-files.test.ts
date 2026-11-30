@@ -1,8 +1,9 @@
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { parseFixture } from "@humanharness/harness-sdk/fixtures";
 import { describe, expect, it, vi } from "vitest";
-import { FIXTURE_BYTES, FIXTURE_FILES, readFixtureFolder } from "../src/fixture-files";
+import { FIXTURE_BYTES, FIXTURE_FILES, readFixtureFiles } from "../src/fixture-files";
 
 const tmp = (p = "hh-pl-ctl-") => fs.mkdtemp(path.join(os.tmpdir(), p));
 
@@ -12,7 +13,7 @@ const FIXTURE = {
   response: { status: 200, headers: {}, text: "ok" },
 };
 
-/** `<plugin>/fixtures/<source>/` with `files`; answers the fixtures folder. */
+/** `<temp>/fixtures/<source>/` with `files`; answers the fixtures folder. */
 async function fixtures(source: string, files: Record<string, unknown>): Promise<string> {
   const dir = path.join(await tmp(), "fixtures");
   await fs.mkdir(path.join(dir, source), { recursive: true });
@@ -22,13 +23,15 @@ async function fixtures(source: string, files: Record<string, unknown>): Promise
 
 const logged = (log: ReturnType<typeof vi.fn>) => log.mock.calls.map(([m, e]) => `${String(m)}: ${e instanceof Error ? e.message : ""}`).join("\n");
 
-describe("readFixtureFolder (the controller's and the CLI's fixture reader)", () => {
-  it("reads <fixtures>/<source>/*.json in file-name order; a missing folder is no fixtures", async () => {
+const read = async (folder: string, skipped: (name: string, err: unknown) => void) => (await readFixtureFiles(folder, parseFixture, skipped)).map((f) => f.value);
+
+describe("readFixtureFiles (the reader of tool fixtures and recorded tool exchanges)", () => {
+  it("reads <folder>/*.json in file-name order; a missing folder is no fixtures", async () => {
     const dir = await fixtures("q", { "002.json": { ...FIXTURE, response: { ...FIXTURE.response, text: "two" } }, "001.json": FIXTURE });
     const log = vi.fn();
-    expect((await readFixtureFolder(dir, "q", log)).map((x) => (x.response as { text: string }).text)).toEqual(["ok", "two"]);
-    expect(await readFixtureFolder(dir, "other", log)).toEqual([]);
-    expect(await readFixtureFolder(path.join(dir, "nope"), "q", log)).toEqual([]);
+    expect((await read(path.join(dir, "q"), log)).map((x) => (x.response as { text: string }).text)).toEqual(["ok", "two"]);
+    expect(await read(path.join(dir, "other"), log)).toEqual([]);
+    expect(await read(path.join(dir, "nope", "q"), log)).toEqual([]);
     expect(log).not.toHaveBeenCalled();
     expect(FIXTURE_FILES).toBe(200);
   });
@@ -39,8 +42,8 @@ describe("readFixtureFolder (the controller's and the CLI's fixture reader)", ()
     await fs.writeFile(big, "");
     await fs.truncate(big, FIXTURE_BYTES + 1);
     const log = vi.fn();
-    expect(await readFixtureFolder(dir, "q", log)).toHaveLength(1);
-    expect(logged(log)).toMatch(/fixtures\/q\/001\.json skipped: larger than 10 MB/);
+    expect(await read(path.join(dir, "q"), log)).toHaveLength(1);
+    expect(logged(log)).toMatch(/001\.json: larger than 10 MB/);
   });
 
   it("a file of exactly 10 MB is read (and fails as JSON, not on size)", async () => {
@@ -49,21 +52,18 @@ describe("readFixtureFolder (the controller's and the CLI's fixture reader)", ()
     await fs.writeFile(f, "");
     await fs.truncate(f, FIXTURE_BYTES);
     const log = vi.fn();
-    expect(await readFixtureFolder(dir, "q", log)).toEqual([]);
-    expect(logged(log)).toMatch(/001\.json skipped/);
+    expect(await read(path.join(dir, "q"), log)).toEqual([]);
+    expect(logged(log)).toMatch(/001\.json: /);
     expect(logged(log)).not.toMatch(/larger than/);
   });
 
-  it("a linked fixtures/ folder, or a linked fixtures/<source> folder, is not followed", async () => {
+  it("a linked folder is not followed", async () => {
     const real = await fixtures("q", { "001.json": FIXTURE });
     const log = vi.fn();
-    const linkedRoot = path.join(await tmp(), "fixtures");
-    await fs.symlink(real, linkedRoot);
-    expect(await readFixtureFolder(linkedRoot, "q", log)).toEqual([]);
     const dir = await fixtures("other", {});
     await fs.symlink(path.join(real, "q"), path.join(dir, "q"));
-    expect(await readFixtureFolder(dir, "q", log)).toEqual([]);
-    expect(await readFixtureFolder(real, "q", log)).toHaveLength(1);
+    expect(await read(path.join(dir, "q"), log)).toEqual([]);
+    expect(await read(path.join(real, "q"), log)).toHaveLength(1);
   });
 
   it("a file link or a hard link (a second name for a file elsewhere) is skipped", async () => {
@@ -73,8 +73,8 @@ describe("readFixtureFolder (the controller's and the CLI's fixture reader)", ()
     await fs.symlink(outside, path.join(dir, "q", "001.json"));
     await fs.link(outside, path.join(dir, "q", "002.json"));
     const log = vi.fn();
-    expect(await readFixtureFolder(dir, "q", log)).toHaveLength(1);
-    expect(logged(log)).toMatch(/002\.json skipped: a hard link/);
+    expect(await read(path.join(dir, "q"), log)).toHaveLength(1);
+    expect(logged(log)).toMatch(/002\.json: a hard link/);
     expect(logged(log)).not.toMatch(/003\.json/);
   });
 });

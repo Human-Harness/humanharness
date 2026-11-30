@@ -102,6 +102,24 @@ export default defineMod({
     expect(r.code).toBe(0);
   }, 120_000);
 
+  it("gives main the between-tasks, phase and close hooks to register, as the app does", async () => {
+    const dir = path.join(home, "mods", "hello");
+    const hooks = `import { defineMod } from "@humanharness/mod-sdk";
+export default defineMod({
+  id: "hello",
+  main(ctx) {
+    ctx.on.betweenTasks(() => {});
+    ctx.on.phaseMoved(() => {});
+    ctx.on.close(() => {});
+  },
+});
+`;
+    write(dir, { "mod.json": modJson({ main: "main.ts" }), "main.ts": hooks });
+    const r = await run(["mod", "check", "mods/hello"]);
+    expect(r.out).toContain("✓ main: ran (betweenTasks, phaseMoved, close)");
+    expect(r.code).toBe(0);
+  }, 120_000);
+
   it("fails a mod.json that doesn't parse or doesn't validate", async () => {
     const dir = path.join(home, "mods", "bad");
     write(dir, { "mod.json": json({ id: "Bad Id", name: "x", version: "1", apiVersion: 1 }) });

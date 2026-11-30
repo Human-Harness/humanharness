@@ -15,6 +15,7 @@ export const HARNESS_MD = "HARNESS.md";
 export const cliDirOf = (core: string) => path.join(core, "packages", "cli");
 export const templateDirOf = (core: string) => path.join(cliDirOf(core), "template");
 export const guideFileOf = (core: string) => path.join(cliDirOf(core), "guide", "new-harness.md");
+export const modGuideFileOf = (core: string) => path.join(cliDirOf(core), "guide", "new-mod.md");
 
 /** packages/shell, resolved as this package's dependency: `dev` runs its electron-vite there. */
 export function shellDir(): string {

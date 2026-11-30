@@ -41,3 +41,27 @@ function between(text: string, startMarker: string, endMarker: string): string |
 export function guideSection(text: string): string | null {
   return between(text, GUIDE_START, GUIDE_END);
 }
+
+export const MOD_GUIDE_START = "<!-- humanharness:mod-guide:start -->";
+export const MOD_GUIDE_END = "<!-- humanharness:mod-guide:end -->";
+
+const MOD_SKILL_DESCRIPTION =
+  "Guides the creation of a mod of this Human Harness harness one question at a time (purpose, config, hooks and services, data, blocks and layout, starting tasks, check and look), records each decision in the mod's README.md and writes the code. Use when the developer runs /new-mod or asks to create, shape or change a mod.";
+
+/** `.claude/skills/new-mod/SKILL.md` (Claude Code): the mod guide, unchanged, under the skill's front matter. */
+export function modSkillFile(guide: string): string {
+  return `---\nname: new-mod\ndescription: ${JSON.stringify(MOD_SKILL_DESCRIPTION)}\n---\n\n${guide}`;
+}
+
+/**
+ * The /new-mod section of the harness repo's `AGENTS.md`, after the harness guide. It points to the skill file and
+ * doesn't repeat the guide: Codex loads 32 KiB of project instructions, and both guides don't fit.
+ */
+export function modAgentsSection(): string {
+  return [
+    MOD_GUIDE_START,
+    "When the developer types /new-mod or asks to create, shape or change a mod of this harness, read `.claude/skills/new-mod/SKILL.md` and follow it.",
+    MOD_GUIDE_END,
+    "",
+  ].join("\n");
+}

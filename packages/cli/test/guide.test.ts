@@ -1,6 +1,7 @@
+import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { agentsFile, guideSection, skillFile } from "../src/guide";
+import { MOD_GUIDE_END, MOD_GUIDE_START, agentsFile, guideSection, modAgentsSection, modSkillFile, skillFile } from "../src/guide";
 import { HARNESS_SECTIONS } from "../src/harness-md";
 import { HARNESS_TOOLS } from "../src/mcp/tool-names";
 import { CORE, read } from "./helpers";
@@ -94,6 +95,57 @@ describe("the /new-harness guide", () => {
   it("asks the developer before running a real task, since it uses their plan", () => {
     const verify = phases(guide).find((p) => p.name === "Verify")!;
     expect(verify.body).toMatch(/ask the developer/i);
+  });
+});
+
+describe("the /new-mod guide", () => {
+  const modGuide = read(path.join(CORE, "packages", "cli", "guide"), "new-mod.md");
+
+  it("runs the phases in order, from the purpose to checking and looking", () => {
+    expect(phases(modGuide).map((p) => [p.n, p.name])).toEqual(
+      ["Purpose", "Config", "Hooks and services", "Data", "Blocks and layout", "Starting tasks", "Check and look"].map((name, i) => [i + 1, name]),
+    );
+  });
+
+  it("starts with mod_new and names every file the template writes", () => {
+    const purpose = phases(modGuide)[0].body;
+    expect(purpose).toContain("`mod_new`");
+    const files = fs.readdirSync(path.join(CORE, "packages", "cli", "mod-template"));
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) expect(purpose, file).toContain(`\`${file}\``);
+  });
+
+  it("names the demo's mod as the full example, and the path exists", () => {
+    expect(modGuide).toContain("<core>/harnesses/demo/mods/on-this-day");
+    expect(fs.existsSync(path.join(CORE, "harnesses", "demo", "mods", "on-this-day", "mod.json"))).toBe(true);
+  });
+
+  it("names only docs of the core that exist", () => {
+    const docs = [...modGuide.matchAll(/<core>\/(docs\/[\w/.-]+\.md)/g)].map((m) => m[1]);
+    expect(docs).toContain("docs/architecture/mods.md");
+    for (const doc of docs) expect(fs.existsSync(path.join(CORE, doc)), doc).toBe(true);
+  });
+
+  it("checks without the app and looks with it", () => {
+    const check = phases(modGuide).find((p) => p.name === "Check and look")!.body;
+    for (const word of ["`mod_check`", "humanharness mod check", "harness_check", "humanharness shot"]) expect(check).toContain(word);
+    expect(check).toMatch(/ask the developer/i);
+  });
+
+  it("goes into SKILL.md unchanged, and AGENTS.md gets a marked section that points to it", () => {
+    const skill = modSkillFile(modGuide);
+    expect(skill).toMatch(/^---\nname: new-mod\ndescription: ".+"\n---\n\n/);
+    expect(skill.slice(skill.indexOf("\n---\n\n") + 6)).toBe(modGuide);
+    const section = modAgentsSection();
+    expect(section).toContain(`${MOD_GUIDE_START}\n`);
+    expect(section.endsWith(`${MOD_GUIDE_END}\n`)).toBe(true);
+    expect(section).toContain("/new-mod");
+    expect(section).toContain("`.claude/skills/new-mod/SKILL.md`");
+  });
+
+  it("leaves the whole AGENTS.md under Codex's 32 KiB limit for project instructions", () => {
+    const agents = `${agentsFile("a-harness-with-a-rather-long-identifier", guide)}\n${modAgentsSection()}`;
+    expect(Buffer.byteLength(agents)).toBeLessThan(32 * 1024);
   });
 });
 

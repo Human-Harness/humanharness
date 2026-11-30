@@ -479,7 +479,6 @@ Our icon set stays. Radix has no icons of its own that we adopt (spec §2).
 - **Do** let Settings save itself. There is no Save button and no Save icon (spec §2, guide §4).
 - **Do** use tokens for every color, and the closed scales for spacing, widths and radii (guide §1, §2).
 - **Do** let a harness chat block draw with its own CSS that uses tokens only (guide §15).
-- **Do** copy Radix's few static `<style>` rules into the panel CSS at build time, or add their hashes to `PANEL_CSP` (spec §6).
 - **Do** follow the UI loop for every change that touches UI (spec §5):
   1. Shape: a short plan in the PR with the user tasks, the hierarchy and which pattern each part uses.
   2. Build with the barrel pieces only.

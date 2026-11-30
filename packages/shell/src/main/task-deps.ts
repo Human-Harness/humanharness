@@ -29,7 +29,6 @@ import { cleanModels, manifestTier, nearestTier } from "./models";
 import type { ModHost } from "./mods/host";
 import { toolsOffPrepare } from "./mods/tools-off";
 import { toTurnEnd } from "./mods/wiring";
-import type { PluginsController } from "./plugins";
 import type { LinkedInstructions, ScopeAccess } from "./scope-access";
 import type { SettingsController } from "./settings";
 import { afterBriefWith } from "./setup-steps";
@@ -111,7 +110,6 @@ export interface TaskDepsDeps {
   setSingleNote(note: string | undefined): void;
   jobsHost(): JobsHost | null;
   modHost(): ModHost | null;
-  pluginsCtl(): PluginsController | null;
   settingsCtl(): SettingsController | null;
   /** Board mode's host, or null. */
   host(): BoardHost | null;
@@ -126,7 +124,6 @@ export interface TaskDepsDeps {
   activeScope(id: string): Promise<boolean>;
   dataStoreFor(base: string): DataStore;
   materialStore(base: string, scope: string): MaterialStore;
-  closeRuntime(): Promise<void>;
   readPhaseBrief(action: string, phase: string): Promise<string>;
   sendToWindow(channel: PushChannel, value: unknown): void;
   currentHistory(): Promise<History | null>;
@@ -148,7 +145,6 @@ export function createTaskDeps(d: TaskDepsDeps): TaskDeps {
     activeScope,
     dataStoreFor,
     materialStore,
-    closeRuntime,
     readPhaseBrief,
     sendToWindow,
     currentHistory,
@@ -219,17 +215,13 @@ export function createTaskDeps(d: TaskDepsDeps): TaskDeps {
       ),
     // Spec §4.4: only a harness with a collection that goes into the context gets the hook (D2).
     // A getter, because the harness is loaded after this object is built.
-    // Plugins' tables follow the harness's (Decision 16); none: "" adds nothing to the first message.
     get dataContext() {
       const own = Object.values(d.harness().data).some((c) => c.context !== false);
-      const plugins = d.pluginsCtl();
-      if (!own && !plugins) return undefined;
+      if (!own) return undefined;
       return async (scope: string, action: string | undefined) => {
         const c = await validConfig();
         // One part per collection: the context panel lists each (context-panel spec §3.1); the agent gets them joined.
-        const tables = c && own ? await buildDataContextParts(dataStoreFor(baseOf(c)), d.harness().data, scope, action) : [];
-        const extra = plugins ? await plugins.contextParts(action) : [];
-        return [...tables, ...extra];
+        return c ? await buildDataContextParts(dataStoreFor(baseOf(c)), d.harness().data, scope, action) : [];
       };
     },
     // Context panel (context-panel spec §3.1): the size of AGENTS.md in the agent's working folder.
@@ -295,23 +287,15 @@ export function createTaskDeps(d: TaskDepsDeps): TaskDeps {
     // A getter, because the harness is loaded after this object is built. Undefined without settings (D0).
     get betweenTasks() {
       const settings = d.settingsCtl();
-      const plugins = d.pluginsCtl();
       const linked = d.linked();
       // The mods' betweenTasks (minimal-core 1a): only while some mod that is on registered one (D0).
       const mods = d.modHost()?.registered("betweenTasks") ? d.modHost() : null;
-      if (!settings && !plugins && !linked && !mods) return undefined;
+      if (!settings && !linked && !mods) return undefined;
       return async () => {
         await settings?.betweenTasks();
         // A link change a running turn kept from AGENTS.md, or another scope opened since it was written.
         await linked?.instructions.betweenTasks();
         await mods?.betweenTasks();
-        // Plugin settings reach AGENTS.md; plugin collections coming or going need a runtime with (or without) them.
-        await plugins?.betweenTasks();
-        // Board mode closes the workspace only once no task is open (Decision 13).
-        if (plugins?.takeRuntimeStale()) {
-          const host = d.host();
-          await (host ? host.runtimeStale() : closeRuntime());
-        }
       };
     },
     // The mods' turn hooks (minimal-core spec §4; Sidekick's after-reply moment is its turnEnd). Getters: undefined
@@ -402,7 +386,7 @@ export function createTaskDeps(d: TaskDepsDeps): TaskDeps {
       const c = await d.config().load();
       const engine = c.engineId ?? "";
       const models = cleanModels(c.models);
-      // `tier`: a plugin action's prepared task (plugins spec §5.3) or a core review task (review spec §11.3); otherwise
+      // `tier`: a mod's prepared task or a core review task (review spec §11.3); otherwise
       // the action's, or the free questions'.
       // `floor`: the mode's minTier when a task restarts in that mode (task-modes spec §5.3); passed only when there is one.
       // Codex: a model its saved list lacks falls back before the turn (spec §5.3).

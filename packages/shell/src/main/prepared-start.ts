@@ -1,18 +1,17 @@
 import type { Tier } from "@humanharness/harness-sdk";
 
 /**
- * Where a prepared task's text came from, as tasks.json, its turns and its commits keep it: a plugin
- * (`Plugin: <id>`, plugins spec §5.3) or a mod (`ctx.tasks.start`, `Mod: <id>`). Neither for a task the person typed.
+ * Where a prepared task's text came from, as tasks.json, its turns and its commits keep it: a mod (`ctx.tasks.start`,
+ * `Mod: <id>`). Absent for a task the person typed.
  */
 export interface Origin {
-  plugin?: string;
   mod?: string;
 }
 
 /** `t`'s origin alone, with no empty key. */
-export const originOf = (t: Origin): Origin => ({ ...(t.plugin ? { plugin: t.plugin } : {}), ...(t.mod ? { mod: t.mod } : {}) });
+export const originOf = (t: Origin): Origin => (t.mod ? { mod: t.mod } : {});
 
-/** A plugin's prepared task, after the person pressed Start. */
+/** A plugin's prepared task: only plugin-ipc.ts and plugins.ts name it, until `shell-delete`. */
 export interface PreparedStart {
   prompt: string;
   display: string;
@@ -21,8 +20,9 @@ export interface PreparedStart {
   scope: "none" | "required";
 }
 
-/** A task the app starts with a text it was given: a plugin's prepared task, or a mod's. */
-export type TaskStart = {
+/** A task the app starts with a text a mod gave it. */
+export interface TaskStart {
+  mod: string;
   prompt: string;
   /** What the chat shows for the first message. */
   display: string;
@@ -31,4 +31,4 @@ export type TaskStart = {
   scope?: "none" | "required";
   /** Called once nothing refuses the start any more, before the open task closes. */
   taken?(): void;
-} & ({ plugin: string; mod?: never } | { mod: string; plugin?: never });
+}

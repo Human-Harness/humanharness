@@ -182,7 +182,7 @@ describe("TaskAttention (parallel spec §9.2, Decision 10, P4)", () => {
     expect(notify).toHaveBeenCalledTimes(1);
   });
 
-  it("a badge that throws is logged and never reaches the caller (plugins' attentionChanged)", async () => {
+  it("a badge that throws is logged and never reaches the caller", async () => {
     const log = vi.fn();
     let other = 0;
     const { a } = attention({ badge: () => { throw new Error("no dock"); }, otherCount: () => other, log });
@@ -243,11 +243,11 @@ describe("D0: plain mode never sets the Dock badge, raises a task item or shares
   });
 
   it("part 3: the badge outside the task attention is set only with jobs, and never in board mode", () => {
-    // The one setDockBadge caller outside TaskAttention: refreshDockBadge, which plain-mode plugins reach too
-    // (attentionChanged). Its guard keeps plain mode (no jobs host) from ever setting a badge (D0).
+    // The one setDockBadge caller outside TaskAttention: refreshDockBadge. Its guard keeps plain mode (no jobs host)
+    // from ever setting a badge (D0).
     expect([...index.matchAll(/\bsetDockBadge\(/g)]).toHaveLength(1);
     expect(index).toMatch(
-      /function refreshDockBadge\(\): void \{\n\s*if \(taskAttention\) return taskAttention\.refreshBadge\(\);\n\s*if \(!jobsHost \|\| host\) return;\n\s*try \{\n\s*setDockBadge\(pluginBadge \+ jobBadge\);/,
+      /function refreshDockBadge\(\): void \{\n\s*if \(taskAttention\) return taskAttention\.refreshBadge\(\);\n\s*if \(!jobsHost \|\| host\) return;\n\s*try \{\n\s*setDockBadge\(jobBadge\);/,
     );
     expect(index).toMatch(/const setDockBadge = \(n: number\): void => app\.dock\?\.setBadge\(/);
     // jobsHost is assigned only where the harness has jobs (index.ts only through the start-up's setter).
@@ -256,10 +256,9 @@ describe("D0: plain mode never sets the Dock badge, raises a task item or shares
     expect(start).toMatch(/if \(hasJobs\(harness\)\) \{\n\s*const board = d\.host;\n\s*d\.jobsHost = board/);
   });
 
-  it("the shared stores exist only in board (and, part 3, single) mode; plain mode's plugins build their own", () => {
+  it("the shared stores exist only in board (and, part 3, single) mode", () => {
     expect([...index.matchAll(/\bsharedAttention = /g)].map((m) => index.slice(m.index, m.index + 21))).toEqual(["sharedAttention = v;\n"]);
     expect([...start.matchAll(/\bsharedAttention = /g)]).toHaveLength(1);
     expect(start).toMatch(/if \(hostMode\(harness\) !== "plain"\) \{\n\s*const stores = attentionStores\(/);
-    expect(start).toMatch(/\.\.\.\(attentionShared\n\s*\? \{\n\s*attentionStoreFor:/);
   });
 });

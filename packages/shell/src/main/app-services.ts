@@ -15,7 +15,6 @@ import { historyView } from "./history-view";
 import { holds } from "./holds";
 import type { JobsHost } from "./jobs/jobs-host";
 import { cleanModels, pinnedBudget } from "./models";
-import type { PluginsController } from "./plugins";
 import { ProfileSwitch } from "./profile-switch";
 import type { Profiles } from "./profiles";
 import type { ResolvedReference } from "./references";
@@ -48,7 +47,6 @@ export interface AppServicesDeps {
   jobsHost(): JobsHost | null;
   profilesCtl(): Profiles | null;
   settingsCtl(): SettingsController | null;
-  pluginsCtl(): PluginsController | null;
   engineIpc(): EngineIpc | null;
   validConfig(): Promise<ConfiguredApp | null>;
   baseOf(c: { folder: string; profile?: string }): string;
@@ -205,7 +203,6 @@ export function createAppServices(d: AppServicesDeps) {
     collections: () => dataCollections(d.harness()),
     scopes: async (base) => (await scopeStoreFor(base).list()).filter((s) => !s.archived).map((s) => s.id),
     store: (base) => dataStoreFor(base),
-    plugins: () => d.pluginsCtl() ?? null,
   };
 
   /** Passes on which paths each commit touched (null: too many to list). */

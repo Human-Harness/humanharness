@@ -33,7 +33,6 @@ import type { ModHost } from "./mods/host";
 import type { ResolvedMod } from "./mods/resolve";
 import { withModAgent, withModTaskServer } from "./mods/wiring";
 import { engineHold } from "./parallel-config";
-import type { PluginsController } from "./plugins";
 import { baseFor } from "./profile-base";
 import type { ResolvedReference } from "./references";
 import type { RestoreGuard } from "./restore-guard";
@@ -63,7 +62,6 @@ export interface RuntimeWiringDeps {
   validConfig(): Promise<ConfiguredApp | null>;
   baseOf(c: { folder: string; profile?: string }): string;
   restores(): Pick<RestoreGuard, "settled">;
-  pluginsCtl(): PluginsController | null;
   settingsCtl(): SettingsController | null;
   host(): BoardHost | null;
   single(): { gate: TurnGate; turns: Turns } | null;
@@ -78,7 +76,6 @@ export interface RuntimeWiringDeps {
   resolvedMods(): ResolvedMod[];
   /** The mod host running now, or null (D0): its mods add to the agent's instructions and tools. */
   modHost(): ModHost | null;
-  pluginLog(message: string, err?: unknown): void;
   dataStoreFor(base: string): DataStore;
   materialRequest(base: string, request: unknown, runningTask: () => Promise<{ id: string; scope: string } | null>): Promise<unknown>;
   workReferences(c: AppConfig, base: string, log?: boolean): Promise<ResolvedReference[]>;
@@ -95,8 +92,8 @@ export function createRuntimeWiring(d: RuntimeWiringDeps) {
   const { hooks, commandDeps, here, singleParts } = d;
 
   /**
-   * What a runtime (or board mode's workspace) starts with: the config's checks, the engine's command and the plugin
-   * catalogue. Null when the engine CLI isn't installed.
+   * What a runtime (or board mode's workspace) starts with: the config's checks and the engine's command. Null when the
+   * engine CLI isn't installed.
    */
   async function prepareEngine() {
     const harness = d.harness();
@@ -121,11 +118,7 @@ export function createRuntimeWiring(d: RuntimeWiringDeps) {
       cmd = await engineCommand(engine, commandDeps, { sharedPath: hasEnginePresets(harness) });
     }
     if (!cmd) return null;
-    const plugins = d.pluginsCtl();
-    // The running plugins' collections the agent reads (plugins spec §3.2), written for this base; none: no file (D0).
-    const extra = plugins ? await plugins.catalogueFile(base).catch((err: unknown) => (d.pluginLog("Could not write the plugin data catalogue", err), null)) : null;
-    plugins?.markRuntimeBuilt(extra !== null);
-    return { c, base, engine, cmd, extra };
+    return { c, base, engine, cmd };
   }
 
   /**
@@ -133,12 +126,11 @@ export function createRuntimeWiring(d: RuntimeWiringDeps) {
    * material request is for: the open task's, or in board mode the asking slot's (P3).
    */
   async function runtimeOptions(
-    { c, base, engine, cmd, extra }: NonNullable<Awaited<ReturnType<typeof prepareEngine>>>,
+    { c, base, engine, cmd }: NonNullable<Awaited<ReturnType<typeof prepareEngine>>>,
     runningTask: (slot?: SlotRef) => Promise<RunningTask>,
   ) {
     const harness = d.harness();
     const settings = d.settingsCtl();
-    const plugins = d.pluginsCtl();
     return {
       harness,
       engine,
@@ -149,10 +141,8 @@ export function createRuntimeWiring(d: RuntimeWiringDeps) {
       uiServerEntry: path.join(here, "ui-server.js"),
       dataServerEntry: path.join(here, "data-server.js"),
       // The person's store (one write queue per base), for the folder this runtime runs in.
-      // A dotted collection name is a running plugin's (read only); absent without plugins (D0).
       data: (request: unknown, slot?: SlotRef) =>
-        agentDataRequest({ store: async () => d.dataStoreFor(base), runningTask: () => runningTask(slot), ...(plugins ? { plugin: (r: unknown) => plugins.agentData(r) } : {}) }, request),
-      ...(extra ? { extraData: { catalogue: extra } } : {}),
+        agentDataRequest({ store: async () => d.dataStoreFor(base), runningTask: () => runningTask(slot) }, request),
       // The person's material in this folder, for the running task's scope (material spec §9): the base this runtime was
       // built for, so a request never reaches another profile's material. Absent without material (D0).
       ...(harness.material
@@ -165,10 +155,7 @@ export function createRuntimeWiring(d: RuntimeWiringDeps) {
       env: cmd.env,
       references: (await d.workReferences(c, base, true)).map((r) => ({ label: r.label, path: r.path })),
       // The settings' sentences, read now and on every refresh (harness-settings spec §5). Absent without settings (D0).
-      // Plugins' sentences follow the harness's own (Decision 16); none on: the same AGENTS.md as without them.
-      ...(settings || plugins
-        ? { instructionSettings: async () => [...(settings ? await settings.sentences() : []), ...(plugins ? await plugins.sentences() : [])] }
-        : {}),
+      ...(settings ? { instructionSettings: () => settings.sentences() } : {}),
       // Linked folders (hatches spec §3.3, §3.4): absent without them (D0).
       ...d.linkedRuntimeOptions(),
       // The Subagents part of AGENTS.md follows the open scope's engine preset (agentsFile) when the manifest is silent.

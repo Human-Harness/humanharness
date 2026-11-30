@@ -118,12 +118,6 @@ describe("ctx.tasks.start", () => {
     expect(t.sent).toEqual([{ task: "t1", kind: "start", title: "Explain" }, text, ok]);
   });
 
-  it("a plugin's prepared task sends no notice: its window draws the line itself", async () => {
-    const t = await setup();
-    await t.manager.startPrepared({ prompt: PROMPT, display: "Explain", plugin: "on-this-day" });
-    expect(t.sent).toEqual([ok]);
-  });
-
   it("a parallel harness's lane sends the notice too: its window shows another task's chat until then", async () => {
     const t = await setup({ extra: { successor: async () => {} } });
     await t.explain(EXPLAIN);

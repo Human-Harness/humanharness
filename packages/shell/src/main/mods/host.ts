@@ -480,7 +480,7 @@ export class ModHost {
   refresh(): Promise<void> {
     return this.each("refresh", undefined);
   }
-  /** The base's data changed (a collection write, a plugin's data or on/off; `collection` null for a plugin): the core mods that listen hear it. */
+  /** The base's data changed (a collection write; `collection` null when it isn't one collection): the core mods that listen hear it. */
   dataChanged(collection: string | null): Promise<void> {
     return this.each("dataChanged", { collection });
   }

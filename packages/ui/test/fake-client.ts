@@ -56,7 +56,6 @@ import type {
   PanelAnswer,
   PanelCall,
   PhaseResult,
-  PluginDataChange,
   PluginDetail,
   PluginPick,
   PluginResult,
@@ -1523,35 +1522,12 @@ export class FakeClient implements HarnessClient {
   pluginTests: PluginTestResult[] = [];
   /** What the plugins and attention namespaces were asked, in order (reads are not recorded). */
   readonly pluginCalls: unknown[][] = [];
-  /** What plugins.surface answers (part 2); emitSurface sets it and tells the listeners. */
+  /** What plugins.surface answers (part 2). */
   surfaceView: PluginSurfaceView = { panels: [], chips: [], reloads: {} };
   /** How plugins.panel answers; a test sets it. Every call is recorded in pluginCalls either way. */
   panelAnswers: (plugin: string, panel: string, call: PanelCall, args: unknown) => PanelAnswer | Promise<PanelAnswer> = () => ({ ok: false, error: "Not running" });
   /** What attention.open answers. */
   attentionTarget: AttentionTarget = { kind: "none" };
-  private pluginsListeners = new Set<(v: PluginsView) => void>();
-  private attentionListeners = new Set<(v: AttentionView) => void>();
-  private surfaceListeners = new Set<(v: PluginSurfaceView) => void>();
-  private pluginDataListeners = new Set<(v: PluginDataChange) => void>();
-  emitSurface(view: PluginSurfaceView) {
-    this.surfaceView = view;
-    for (const l of this.surfaceListeners) l(view);
-  }
-  emitPluginData(change: PluginDataChange) {
-    for (const l of this.pluginDataListeners) l(change);
-  }
-  /** How many onPluginData listeners are subscribed (a frame unsubscribes on unmount). */
-  get pluginDataListenerCount(): number {
-    return this.pluginDataListeners.size;
-  }
-  emitPlugins(view: PluginsView) {
-    this.pluginsView = view;
-    for (const l of this.pluginsListeners) l(view);
-  }
-  emitAttention(view: AttentionView) {
-    this.attentionView = view;
-    for (const l of this.attentionListeners) l(view);
-  }
   private pluginChange(...call: unknown[]): Promise<PluginResult> {
     this.pluginCalls.push(call);
     return Promise.resolve(this.pluginResults.shift() ?? { ok: false, message: "No plugins" });
@@ -1582,12 +1558,6 @@ export class FakeClient implements HarnessClient {
       return this.pluginTests;
     },
     refresh: (id: string, source: string) => this.pluginChange("refresh", id, source),
-    onChange: (l: (v: PluginsView) => void) => {
-      this.pluginsListeners.add(l);
-      return () => {
-        this.pluginsListeners.delete(l);
-      };
-    },
     surface: async () => this.surfaceView,
     panel: async (plugin: string, panel: string, call: PanelCall, args?: unknown) => {
       this.pluginCalls.push(["panel", plugin, panel, call, args]);
@@ -1596,18 +1566,6 @@ export class FakeClient implements HarnessClient {
     startPrepared: (token: string) => this.pluginChange("startPrepared", token),
     cancelPrepared: async (token: string) => {
       this.pluginCalls.push(["cancelPrepared", token]);
-    },
-    onSurface: (l: (v: PluginSurfaceView) => void) => {
-      this.surfaceListeners.add(l);
-      return () => {
-        this.surfaceListeners.delete(l);
-      };
-    },
-    onPluginData: (l: (v: PluginDataChange) => void) => {
-      this.pluginDataListeners.add(l);
-      return () => {
-        this.pluginDataListeners.delete(l);
-      };
     },
   };
   attention = {
@@ -1621,12 +1579,6 @@ export class FakeClient implements HarnessClient {
     open: async (plugin: string, key: string) => {
       this.pluginCalls.push(["attention.open", plugin, key]);
       return this.attentionTarget;
-    },
-    onChange: (l: (v: AttentionView) => void) => {
-      this.attentionListeners.add(l);
-      return () => {
-        this.attentionListeners.delete(l);
-      };
     },
   };
 

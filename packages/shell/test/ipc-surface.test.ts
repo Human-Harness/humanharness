@@ -62,17 +62,17 @@ function group(text: string, start: number, opener = /[({]/): string {
 }
 
 /**
- * B9/P6: a plugin's prepared task starts only from the person's Start, through one channel that carries only a token. The
- * one other way in is a mod's `ctx.tasks.start`, from its main: no channel of the app carries a prompt.
+ * B9/P6: a prepared task starts only from a mod's `ctx.tasks.start`, in its main: no channel of the app carries a
+ * prompt. plugin-ipc.ts stays in the tree until `shell-delete`, and nothing installs it.
  */
 describe("the prepared task's one way in (plugins spec P6)", () => {
-  it("startPrepared is called only in the hh:pluginsStartPrepared handler, the deps registerPluginsIpc gets and a mod's tasks.start", async () => {
+  it("startPrepared is called only by a mod's tasks.start and the uninstalled plugin channels", async () => {
     const all = await sources();
     // A call by name, optional (`?.(`) or by bracket (`["startPrepared"](`) all count.
     const CALL = /(?:\bstartPrepared|\[\s*(["'`])startPrepared\1\s*\])\s*(?:\?\.\s*)?\(/g;
     const calling = all.filter(([, text]) => new RegExp(CALL.source).test(text)).map(([f]) => f);
     const modStart = path.join("mods", "task-start.ts");
-    expect(calling.sort()).toEqual(["app-ipc.ts", modStart, "plugin-ipc.ts", "task-board.ts", "task-manager.ts"]);
+    expect(calling.sort()).toEqual([modStart, "plugin-ipc.ts", "task-board.ts", "task-manager.ts"]);
     const text = (f: string) => all.find(([n]) => n === f)![1];
     const count = (t: string) => [...t.matchAll(CALL)].length;
 
@@ -81,11 +81,8 @@ describe("the prepared task's one way in (plugins spec P6)", () => {
     expect(count(handler)).toBeGreaterThan(0);
     expect(count(ipc)).toBe(count(handler));
 
-    // app-ipc.ts registers the app's channels.
-    const index = text("app-ipc.ts");
-    const register = group(index, index.indexOf("registerPluginsIpc(d.handle, d.pluginsCtl"));
-    expect(count(register)).toBe(1);
-    expect(count(index)).toBe(1);
+    // No file installs the plugin channels: only plugin-ipc.ts names its register function.
+    expect(all.filter(([, t]) => /\bregisterPluginsIpc\b/.test(t)).map(([n]) => n)).toEqual(["plugin-ipc.ts"]);
     // A mod's way in: one call, made only through the `startTask` app-mods.ts gives the mods' services. It registers no
     // channel, and nothing else builds it, so no channel of the app reaches it.
     expect(count(text(modStart))).toBe(1);
@@ -106,27 +103,6 @@ describe("the prepared task's one way in (plugins spec P6)", () => {
     const method = group(board, board.indexOf("\n  startPrepared("), /\{/);
     expect(literal(method)).toBe(3);
     expect(method).toMatch(/\{\s*return this\.begin\(\(l\) => need\(l, "startPrepared"\)\(p\)\);\s*\}$/);
-  });
-
-  it("D0: index.ts installs panels only through PluginPanelsOnDemand, needed by the controller, per window in createWindow's plugins block", async () => {
-    const index = (await sources()).find(([n]) => n === "index.ts")![1];
-    expect(index).not.toMatch(/\.installPanels\s*\(/);
-    expect([...index.matchAll(/\binstallPluginPanels\s*\(/g)].length).toBe(1);
-    expect(index).toMatch(/new PluginPanelsOnDemand<BrowserWindow>\(\s*\(win\) => installPluginPanels\(win, pluginHost, pluginsCtl\),/);
-    // needed() only from the controller's deps (app-lifecycle.ts builds the controller): a plugin with panels starting.
-    const lifecycle = (await sources()).find(([n]) => n === "app-lifecycle.ts")![1];
-    expect(index).not.toMatch(/\bpluginPanels\.needed\s*\(/);
-    expect([...lifecycle.matchAll(/\bpluginPanels\.needed\s*\(/g)].length).toBe(1);
-    expect(lifecycle).toMatch(/panelsNeeded: \(\) => pluginPanels\.needed\(\),/);
-    // window.ts holds createWindow; index.ts hands it pluginPanels and a getter over pluginsCtl.
-    const win = (await sources()).find(([n]) => n === "window.ts")![1];
-    const create = group(win, win.indexOf("export async function createWindow(d: WindowDeps)"), /\{/);
-    const at = create.indexOf("if (plugins) {");
-    expect(at).toBeGreaterThan(0);
-    expect(create.slice(0, create.indexOf("if (plugins) {"))).toMatch(/const plugins = d\.pluginsCtl;\s*$/);
-    expect(index).not.toMatch(/\bpluginPanels\.window\s*\(/);
-    expect([...win.matchAll(/\bpluginPanels\.window\s*\(/g)].length).toBe(1);
-    expect(group(create, at, /\{/)).toMatch(/pluginPanels\.window\(win\)/);
   });
 
   it("profileFor passes a prepared task's tier on as the manifest tier", async () => {

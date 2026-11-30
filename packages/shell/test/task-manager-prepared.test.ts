@@ -15,7 +15,7 @@ const NOTE: SavedNote = { title: "Event", summary: ["An event."], decisions: [],
 const saveNote: Event = { type: "block", name: "save_note", data: NOTE };
 const profileOf = (tier: Tier): ModelProfile => ({ engine: "claude", tier, model: "sonnet", effort: "medium", cap: 200_000 });
 const PROMPT = "Explain this event from 1913 for someone curious: Sample event.";
-const PREPARED = { prompt: PROMPT, display: "On this day · Explain this event", tier: "light" as const, plugin: "on-this-day" };
+const PREPARED = { prompt: PROMPT, display: "On this day · Explain this event", tier: "light" as const, mod: "on-this-day" };
 
 /** A task manager over memory, with or without scopes, recording every `profileFor` call's arguments and every trailer. */
 function setup(opts: { scoped?: boolean; state?: TasksFile; script?: Event[][]; gate?: Promise<void> } = {}) {
@@ -63,8 +63,8 @@ function setup(opts: { scoped?: boolean; state?: TasksFile; script?: Event[][]; 
   return { manager, turns, trailers, profileCalls, state: () => state };
 }
 
-describe("TaskManager.startPrepared (plugins spec §5.3)", () => {
-  it("starts a free question with the prompt, shows `display`, runs at the action's tier and carries the plugin", async () => {
+describe("TaskManager.startPrepared ", () => {
+  it("starts a free question with the prompt, shows `display`, runs at the action's tier and carries the mod", async () => {
     const t = setup();
     await t.manager.startPrepared(PREPARED);
     const asked = setup();
@@ -73,24 +73,24 @@ describe("TaskManager.startPrepared (plugins spec §5.3)", () => {
     expect(t.turns[0].message).toBe(fillPrompt(QUESTION_PROMPT, { language: "en", notesIndex: "", question: PROMPT }));
     expect(t.turns[0].options.display).toBe(PREPARED.display);
     expect(t.profileCalls).toEqual([[undefined, undefined, "light"]]);
-    expect(t.state().current).toMatchObject({ id: "t1", question: PROMPT, plugin: "on-this-day", status: "waiting", profile: { tier: "light" } });
-    expect(await t.manager.trailerNow()).toEqual({ task: "t1", plugin: "on-this-day" });
+    expect(t.state().current).toMatchObject({ id: "t1", question: PROMPT, mod: "on-this-day", status: "waiting", profile: { tier: "light" } });
+    expect(await t.manager.trailerNow()).toEqual({ task: "t1", mod: "on-this-day" });
     // The turn's own commits (Before message, Turn) carry it too.
-    expect(t.turns[0].options.plugin).toBe("on-this-day");
+    expect(t.turns[0].options.mod).toBe("on-this-day");
   });
 
-  it("keeps the plugin through a follow-up and on every commit of the task", async () => {
+  it("keeps the mod through a follow-up and on every commit of the task", async () => {
     const t = setup({ script: [[ok], [ok], [saveNote, ok]] });
     await t.manager.startPrepared(PREPARED);
     await t.manager.ask("And then?");
     expect(t.turns[1].options.followUp).toBe(true);
-    expect(t.turns[1].options.plugin).toBe("on-this-day");
-    expect(t.state().current?.plugin).toBe("on-this-day");
-    expect(await t.manager.trailerNow()).toEqual({ task: "t1", plugin: "on-this-day" });
+    expect(t.turns[1].options.mod).toBe("on-this-day");
+    expect(t.state().current?.mod).toBe("on-this-day");
+    expect(await t.manager.trailerNow()).toEqual({ task: "t1", mod: "on-this-day" });
     await t.manager.start("study");
-    expect(t.trailers).toEqual([{ task: "t1", plugin: "on-this-day" }]);
-    // The next task is not the plugin's.
-    expect(t.state().current).not.toHaveProperty("plugin");
+    expect(t.trailers).toEqual([{ task: "t1", mod: "on-this-day" }]);
+    // The next task is not the mod's.
+    expect(t.state().current).not.toHaveProperty("mod");
     expect(await t.manager.trailerNow()).toEqual({ task: "t2", action: "study" });
   });
 
@@ -101,7 +101,7 @@ describe("TaskManager.startPrepared (plugins spec §5.3)", () => {
     expect(t.turns.map((x) => x.options.phase)).toEqual(["close", "run"]);
     expect(t.trailers).toEqual([{ task: "t0", action: "study" }]);
     expect(t.state().actions.study).toBe("done");
-    expect(t.state().current).toMatchObject({ id: "t1", plugin: "on-this-day" });
+    expect(t.state().current).toMatchObject({ id: "t1", mod: "on-this-day" });
   });
 
   it("ends a task that isn't waiting unfinished, as `ask` does", async () => {
@@ -110,17 +110,17 @@ describe("TaskManager.startPrepared (plugins spec §5.3)", () => {
     await t.manager.startPrepared(PREPARED);
     expect(t.turns).toHaveLength(1);
     expect(t.state().actions.study).toBe("unfinished");
-    expect(t.state().current).toMatchObject({ id: "t1", plugin: "on-this-day" });
+    expect(t.state().current).toMatchObject({ id: "t1", mod: "on-this-day" });
   });
 
-  it("D0: an ordinary question and an action call profileFor with the action alone, and carry no plugin", async () => {
+  it("D0: an ordinary question and an action call profileFor with the action alone, and carry no mod", async () => {
     const t = setup({ script: [[ok], [saveNote, ok]] });
     await t.manager.ask("What is a half?");
     await t.manager.start("study");
     expect(t.profileCalls).toEqual([[undefined], ["study"]]);
     expect(t.trailers).toEqual([{ task: "t1" }]);
-    expect(t.state().current).not.toHaveProperty("plugin");
-    expect(t.turns.every((x) => !("plugin" in x.options))).toBe(true);
+    expect(t.state().current).not.toHaveProperty("mod");
+    expect(t.turns.every((x) => !("mod" in x.options))).toBe(true);
   });
 
   it("is refused while a turn runs, like `ask` (same op queue)", async () => {
@@ -142,7 +142,7 @@ describe("TaskManager.startPrepared (plugins spec §5.3)", () => {
       await t.manager.startPrepared({ ...PREPARED, scope: "none" });
       expect(t.turns[0].options).toMatchObject({ scope: "_app", chat: "fracciones" });
       expect(t.state().open).toBe("fracciones");
-      expect(await t.manager.trailerNow()).toEqual({ task: "t1", scope: "_app", plugin: "on-this-day" });
+      expect(await t.manager.trailerNow()).toEqual({ task: "t1", scope: "_app", mod: "on-this-day" });
     });
 
     it('`scope: "required"` runs in the open scope', async () => {
@@ -150,7 +150,7 @@ describe("TaskManager.startPrepared (plugins spec §5.3)", () => {
       await t.manager.switchScope("fracciones");
       await t.manager.startPrepared({ ...PREPARED, scope: "required" });
       expect(t.turns[0].options).toMatchObject({ scope: "fracciones", chat: "fracciones" });
-      expect(await t.manager.trailerNow()).toEqual({ task: "t1", scope: "fracciones", plugin: "on-this-day" });
+      expect(await t.manager.trailerNow()).toEqual({ task: "t1", scope: "fracciones", mod: "on-this-day" });
     });
 
     it('`scope: "required"` with no scope open starts nothing and ends nothing', async () => {
@@ -178,16 +178,16 @@ describe("TaskManager.startPrepared (plugins spec §5.3)", () => {
   });
 });
 
-describe("tasks.json keeps a task's plugin", () => {
-  it("reads back a valid plugin id and drops an invalid one", async () => {
+describe("tasks.json keeps a task's mod", () => {
+  it("reads back a valid mod id and drops an invalid one", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hh-prepared-"));
     const store = new TaskStore(dir);
-    const current = (plugin: string) => ({ id: "t1", status: "waiting" as const, startedAt: "", turns: 1, question: "q", plugin });
+    const current = (mod: string) => ({ id: "t1", status: "waiting" as const, startedAt: "", turns: 1, question: "q", mod });
     try {
       await store.save({ ...emptyTasks(), current: current("on-this-day") });
-      expect((await store.load()).current?.plugin).toBe("on-this-day");
+      expect((await store.load()).current?.mod).toBe("on-this-day");
       await store.save({ ...emptyTasks(), current: current("Bad Id/..") });
-      expect((await store.load()).current).not.toHaveProperty("plugin");
+      expect((await store.load()).current).not.toHaveProperty("mod");
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

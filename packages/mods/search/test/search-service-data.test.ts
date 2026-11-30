@@ -20,7 +20,7 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 const PEOPLE: DataSource = { id: "harness:_app/people", owner: "harness", collection: "people", folder: "_app", stamp: "1" };
-const ISSUES: DataSource = { id: "plugin:jira/issues", owner: "plugin", plugin: "jira", pluginName: "Jira", panel: "main", collection: "issues", folder: "_app", stamp: "1:main" };
+const ISSUES: DataSource = { id: "harness:_app/issues", owner: "harness", collection: "issues", folder: "_app", stamp: "1:main" };
 
 function dataDeps() {
   const state = {
@@ -73,18 +73,6 @@ describe("SearchService data records (search spec D4)", () => {
     expect(group.hits[0].context.some((p) => p.mark && p.text === "Physics")).toBe(true);
     expect(a.counts.data).toBe(1);
     expect(ok(await svc.query("physics", { kind: "data" })).groups.map((g) => g.kind)).toEqual(["data"]);
-    await svc.flush();
-  });
-
-  it("a plugin record opens its panel and names its plugin; no panel opens nothing", async () => {
-    const { state, data } = dataDeps();
-    state.sources = [ISSUES];
-    const svc = service({ data });
-    const hit = ok(await svc.query("login", {})).groups.find((g) => g.kind === "data")!.hits[0];
-    expect(hit).toMatchObject({ plugin: "Jira", target: { kind: "panel", plugin: "jira", panel: "main", focus: "J-1" } });
-    state.sources = [{ ...ISSUES, panel: undefined, stamp: "1:" }];
-    await svc.query("", {});
-    expect(ok(await svc.query("login", {})).groups.find((g) => g.kind === "data")!.hits[0].target).toEqual({ kind: "none" });
     await svc.flush();
   });
 

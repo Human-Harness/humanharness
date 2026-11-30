@@ -192,7 +192,7 @@ export interface TaskDeps extends BriefDeps {
   /**
    * The model profile a new task runs on, resolved once when it starts (resources spec §5). `floor`: a mode's `minTier`
    * the new task must reach (task-modes spec §5.3), passed only when there is one. `tier`: a core review task's tier
-   * (review spec §11.3) or a plugin action's (plugins spec §5.3, a prepared task), passed only for one: it replaces the
+   * (review spec §11.3) or a mod's prepared task's, passed only for one: it replaces the
    * manifest tier. Absent: the engine's defaults. `policies`: the task's non-default policy ids (replaceable-parts §8),
    * passed only when it has some; absent: the defaults.
    */
@@ -269,7 +269,7 @@ export interface TaskDeps extends BriefDeps {
   enginePreset?: Pick<EngineHost, "presetFor" | "presetForTask" | "pinTag">;
   /**
    * Runs an action's pre-steps before its session opens (tools spec §6). Absent without tools or without `pre` (D0).
-   * Called only for an action that declares `pre`; never for a resumed task, a question, a review or a plugin's task.
+   * Called only for an action that declares `pre`; never for a resumed task, a question, a review or a mod's task.
    */
   prepare?(o: { action: string; scope: string; task: string; phase?: string }): Promise<PrepareAnswer>;
   /**
@@ -541,7 +541,7 @@ export class TaskManager {
   }
 
   /**
-   * A prepared task (a plugin's Start, or a mod's): a free question with this exact text, at its tier, whose commits
+   * A mod's prepared task: a free question with this exact text, at its tier, whose commits
    * carry its origin. `scope`: "none" runs in `_app`, "required" in the open scope (refused with none open, before
    * anything closes); absent, where a free question runs. The open task closes first, as for `start`.
    */
@@ -1838,7 +1838,6 @@ export class TaskManager {
       phase?: { id: string; startedAt: string };
       phases?: { id: string; at: string; by: PhaseBy }[];
       timeBox?: TimeBoxState;
-      plugin?: string;
       mod?: string;
       review?: string;
     },
@@ -1857,7 +1856,7 @@ export class TaskManager {
     const id = this.newId();
     // An action's pre-steps run before anything is written (tools spec §6); none without `prepare` or `pre` (D0).
     let prepared: PrepareAnswer | null = null;
-    if (task.action !== undefined && task.review === undefined && !task.plugin && !task.mod && this.d.prepare && (this.d.actions[task.action]?.pre?.length ?? 0) > 0) {
+    if (task.action !== undefined && task.review === undefined && !task.mod && this.d.prepare && (this.d.actions[task.action]?.pre?.length ?? 0) > 0) {
       try {
         prepared = await this.d.prepare({ action: task.action, scope, task: id, ...(task.phase ? { phase: task.phase.id } : {}) });
       } catch (err) {

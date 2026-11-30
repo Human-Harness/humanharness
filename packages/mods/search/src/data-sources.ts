@@ -51,12 +51,6 @@ export async function harnessRows(store: Pick<DataStore, "readAll" | "changedAt"
   return recordRows(records, declaration({ ...c, search }), changed);
 }
 
-/** A running plugin's searchable collections and rows, as the plugins controller answers them. */
-export interface PluginSearch {
-  searchSources(base: string): Promise<DataSource[] | null>;
-  searchRows(plugin: string, collection: string, base: string): Promise<DataRow[] | null>;
-}
-
 export interface SearchDataWiring {
   /** The active base; null before setup or while the config is invalid. */
   current(): Promise<string | null>;
@@ -66,14 +60,12 @@ export interface SearchDataWiring {
   scopes(base: string): Promise<string[]>;
   /** The base's one data store. */
   store(base: string): Pick<DataStore, "readAll" | "changedAt">;
-  /** Absent (no plugins controller): no plugin sources. */
-  plugins(): PluginSearch | null;
 }
 
 /**
- * Global search's collections (search spec D4): the harness's, then each running plugin's, of `base` only. A base that
- * isn't the active one (a profile switched under the live index), an invalid config or a plugin list that failed:
- * null, so the index keeps what it has and never takes another base's records.
+ * Global search's collections (search spec D4): the harness's, of `base` only. A base that isn't the active one (a
+ * profile switched under the live index) or an invalid config: null, so the index keeps what it has and never takes
+ * another base's records.
  */
 export function searchData(w: SearchDataWiring): SearchDataDeps {
   const isCurrent = async (base: string) => (await w.current().catch(() => null)) === base;
@@ -81,15 +73,11 @@ export function searchData(w: SearchDataWiring): SearchDataDeps {
     sources: async (base) => {
       if (!(await isCurrent(base))) return null;
       const own = await harnessSources({ base, collections: w.collections(), scoped: w.scoped(), scopes: () => w.scopes(base) });
-      const plugins = w.plugins();
-      const theirs = plugins ? await plugins.searchSources(base) : [];
       // Checked again: the base may have switched during the reads.
-      if (theirs === null || !(await isCurrent(base))) return null;
-      return [...own, ...theirs];
+      return (await isCurrent(base)) ? own : null;
     },
     rows: async (s, base) => {
       if (!(await isCurrent(base))) return null;
-      if (s.owner === "plugin") return s.plugin ? (w.plugins()?.searchRows(s.plugin, s.collection, base) ?? null) : [];
       return harnessRows(w.store(base), w.collections(), s);
     },
   };

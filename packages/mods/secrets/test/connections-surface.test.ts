@@ -39,17 +39,17 @@ describe("connections surface (tools spec §9, D0)", () => {
     }
   });
 
-  it("D0: the SecretStore is built only for plugins or secrets", async () => {
+  it("D0: the SecretStore is built only for secrets", async () => {
     // index.ts and app-lifecycle.ts, which holds its start-up blocks.
     const index = (await Promise.all(["index.ts", "app-lifecycle.ts"].map(read))).join("\n");
     expect(count(index, /new SecretStore\(/)).toBe(1);
     const store = group(index, index.indexOf("function secretStore(): SecretStore | null"), /\{/);
     expect(store).toMatch(
-      /^function secretStore\(\): SecretStore \| null \{\s*if \(!pluginsAccepted\(harness\) && \(hooks\.pluginDirs\?\.length \?\? 0\) === 0 && !hasSecrets\(harness\)\) return null;/,
+      /^function secretStore\(\): SecretStore \| null \{\s*if \(!hasSecrets\(harness\)\) return null;/,
     );
     expect(count(store, /new SecretStore\(/)).toBe(1);
-    // Reached only through secretStore(): the plugins' controller and the mods' `ctx.app.secrets` (handed over unbuilt).
-    expect(count(index, /\bsecretStore\(\)/)).toBe(2); // the definition and the plugins' call
+    // Reached only through the mods' `ctx.app.secrets` (handed over unbuilt).
+    expect(count(index, /\bsecretStore\(\)/)).toBe(1); // the definition
     expect(index).toContain("store: secretStore, testsFile:");
     // No other main file builds one.
     for (const f of (await fs.readdir(main, { recursive: true })).filter((f) => f.endsWith(".ts") && f !== "index.ts" && f !== "app-lifecycle.ts")) {

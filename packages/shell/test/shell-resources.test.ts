@@ -5,7 +5,7 @@ import { harnessDirFor, shellResourcesDir } from "../src/main/shell-resources";
 
 const shell = path.resolve(__dirname, "..");
 
-// The shell's resources (the plugin and tool hosts' pages, scripts and preloads, the Dock icon) were found at
+// The shell's resources (the tool host's page, script and preload, and the Dock icon) were found at
 // `<main>/../../resources`: right for out/main, wrong for a build into HH_OUT_DIR=<x> (`humanharness dev --build`, the
 // e2e builds), where it named `<x>/../resources`. The folder is now the one the build names, or the packaged app's.
 describe("the shell's resources folder", () => {
@@ -25,13 +25,12 @@ describe("the shell's resources folder", () => {
     expect(config).toContain('__SHELL_RESOURCES__: JSON.stringify(path.join(__dirname, "resources"))');
   });
 
-  it("main finds the plugin host, tool host and Dock icon files through it, never relative to the built main", async () => {
+  it("main finds the tool host and Dock icon files through it, never relative to the built main", async () => {
     // index.ts and app-lifecycle.ts, which holds its start-up blocks. The tool host's come to the tools mod through
     // `ctx.app.harnessCode().shellResources`.
     const index = (await Promise.all(["index.ts", "app-lifecycle.ts"].map((f) => fs.readFile(path.join(shell, "src/main", f), "utf8")))).join("\n");
     expect(index).not.toContain("../../resources");
     expect(index).toContain("shellResourcesDir({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, built: __SHELL_RESOURCES__ })");
-    expect([...index.matchAll(/resources: shellResources\b/g)]).toHaveLength(1);
     expect(index).toContain("codeParts({ harness, hooks, shellResources,");
     const tools = await fs.readFile(path.join(shell, "../mods/tools/src/main.ts"), "utf8");
     expect(tools).toContain("resources: code.shellResources");

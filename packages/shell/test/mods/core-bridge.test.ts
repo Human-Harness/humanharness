@@ -53,7 +53,6 @@ function parts() {
       collections: rec("collections", {}),
       scopes: rec("scopes", Promise.resolve([])),
       store: rec("store", {}),
-      plugins: rec("plugins", null),
     },
     context: {
       scoped: rec("scoped", false),

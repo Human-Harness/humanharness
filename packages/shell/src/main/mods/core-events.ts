@@ -5,7 +5,7 @@ type HostEvents = Partial<Pick<ModHost, "dataChanged" | "restored" | "baseGone" 
 
 /** What the app's call sites say happened; the core mods (via the host) and the core's own services hear it. */
 export interface CoreEvents {
-  /** The base's data changed: a write to the harness's collection `collection`, or a plugin's data or on/off (null). */
+  /** The base's data changed: a write to the harness's collection `collection` (null: not one collection). */
   dataChanged(collection: string | null): void;
   /** A history restore touched `paths` (base-relative); null: it reconciled the whole folder. */
   restored(paths: readonly string[] | null): void;

@@ -1,7 +1,7 @@
 import path from "node:path";
 
 /**
- * The shell's resources folder: the plugin and tool hosts' pages, scripts and preloads, and the Dock icon. Never
+ * The shell's resources folder: the tool host's page, script and preload, and the Dock icon. Never
  * relative to the built main: a build into HH_OUT_DIR (`humanharness dev --build <dir>`, the e2e builds) puts main at
  * `<dir>/main`, where `<main>/../../resources` names a folder that doesn't exist.
  *
@@ -15,7 +15,7 @@ export function shellResourcesDir(o: { packaged: boolean; resourcesPath: string;
 }
 
 /**
- * The harness folder: its manifest, instructions, references, backend and plugins.
+ * The harness folder: its manifest, instructions, references, backend and mods.
  *
  * - A development build: `built`, the absolute harness folder the build wrote in (electron.vite.config.ts).
  * - A packaged app: `<process.resourcesPath>/harness`, where the packager copies the harness; never a path of the

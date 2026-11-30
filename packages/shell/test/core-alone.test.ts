@@ -34,7 +34,6 @@ function deps(o: Partial<Deps> = {}): Deps {
     jobsHost: () => null,
     profilesCtl: () => null,
     settingsCtl: () => null,
-    pluginsCtl: () => null,
     engineIpc: () => null,
     validConfig: async () => ({ folder: base, engineId: "claude" }) as never,
     baseOf: (c) => c.folder,
@@ -159,5 +158,24 @@ describe("the core without the tools, secrets and backend features (mods step 6a
     expect(start).toContain("d.windowOpened = agent.windowOpened;");
     expect(start).toContain("await createWindow();");
     expect(start.indexOf("d.windowOpened()")).toBeGreaterThan(start.indexOf("await createWindow();"));
+  });
+});
+
+describe("the core alone: no plugin runtime (minimal-core 6b)", () => {
+  /** What the tools side and the CLI still use of the plugin files, next to broker/. */
+  const SHARED = ["plugin-exec", "plugin-fetch", "plugin-fixture-files", "plugin-protocol"];
+  /** Until `shell-delete`: the folder move's plugin state key (folder-tools.ts) goes with the carry. */
+  const UNTIL_SHELL_DELETE = ["folder-tools.ts:plugin-state"];
+
+  it("no core file outside the plugin files imports plugins.ts or a plugin runtime module", async () => {
+    const files = (await fs.readdir(main, { recursive: true })).filter((f) => f.endsWith(".ts") && !/^plugins?(-[a-z-]+)?\.ts$/.test(f));
+    const found: string[] = [];
+    for (const f of files) {
+      const text = await fs.readFile(path.join(main, f), "utf8");
+      for (const m of text.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)["']\.[^"']*\/(plugins?(?:-[a-z-]+)?)["']/g)) {
+        if (!SHARED.includes(m[1]!)) found.push(`${f}:${m[1]}`);
+      }
+    }
+    expect(found.sort()).toEqual(UNTIL_SHELL_DELETE);
   });
 });

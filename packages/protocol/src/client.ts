@@ -10,7 +10,7 @@ import type { Event, ToolCallView } from "@humanharness/engines";
 import type { DataQuery, DataQueryResult } from "@humanharness/workspace";
 import type { AnswerPick, ReviewSummary } from "@humanharness/harness-sdk/review";
 import type { GeneratedStrings } from "@humanharness/i18n";
-import type { AppConfig, AppState, ApproveOptions, ApprovedText, AttentionTarget, AttentionView, BackendState, ChatLoad, CommentInput, DataChangeView, DataDiffView, DataOptions, DocumentRead, EngineApproveResult, EngineConfigView, EngineStatus, FileDiffResult, FileRestoreResult, FileTimelineResult, FocusState, FolderPick, HistoryTaskView, JobSummary, LanguageChoose, LanguageStart, LanguageState, LinkRefusalView, LinkedHistoryView, LinkedView, MaterialAddResult, MaterialChoice, MaterialResult, MaterialView, ModeChoice, ModeResult, ModeSwitch, LayoutView, HomeChange, ModReloaded, ModReview, ModsView, PanelAnswer, PanelCall, PhaseResult, PluginDataChange, PluginDetail, PluginPick, PluginResult, PluginSurfaceView, PluginTestResult, PluginWorkHours, PluginsView, ProfileResult, ProfilesState, ReviewResult, ReviewSendResult, ReviewView, RunningSetup, ScopeView, ScopesView, SendOptions, SettingsResult, SettingsState, SetupOutput, SetupResult, SetupStep, SetupStepResult, SetupStepsState, TaskTurnNotice, TaskView, TasksState, TestResult, TextSize, ToolCallResult, ToolsInfo, UsageSummary } from "./views";
+import type { AppConfig, AppState, ApproveOptions, ApprovedText, AttentionTarget, AttentionView, BackendState, ChatLoad, CommentInput, DataChangeView, DataDiffView, DataOptions, DocumentRead, EngineApproveResult, EngineConfigView, EngineStatus, FileDiffResult, FileRestoreResult, FileTimelineResult, FocusState, FolderPick, HistoryTaskView, JobSummary, LanguageChoose, LanguageStart, LanguageState, LinkRefusalView, LinkedHistoryView, LinkedView, MaterialAddResult, MaterialChoice, MaterialResult, MaterialView, ModeChoice, ModeResult, ModeSwitch, LayoutView, HomeChange, ModReloaded, ModReview, ModsView, PanelAnswer, PanelCall, PhaseResult, PluginDetail, PluginPick, PluginResult, PluginSurfaceView, PluginTestResult, PluginWorkHours, PluginsView, ProfileResult, ProfilesState, ReviewResult, ReviewSendResult, ReviewView, RunningSetup, ScopeView, ScopesView, SendOptions, SettingsResult, SettingsState, SetupOutput, SetupResult, SetupStep, SetupStepResult, SetupStepsState, TaskTurnNotice, TaskView, TasksState, TestResult, TextSize, ToolCallResult, ToolsInfo, UsageSummary } from "./views";
 
 /** `client.jobs`: a harness's background jobs (spec §9.1). Only with `state.jobs`: otherwise main refuses every call (D0). */
 export interface JobsClient {
@@ -328,7 +328,6 @@ export interface HarnessClient {
     test(id: string): Promise<PluginTestResult[]>;
     /** Runs a source now; one at a time per source and a few per minute. */
     refresh(id: string, source: string): Promise<PluginResult>;
-    onChange(listener: (view: PluginsView) => void): () => void;
     /** What the window draws for the running plugins: panels, chips, the prepared task (plugins part 2). */
     surface(): Promise<PluginSurfaceView>;
     /**
@@ -339,9 +338,6 @@ export interface HarnessClient {
     /** The person's Start on the prepared card: only its token goes; main starts what the card showed. */
     startPrepared(token: string): Promise<PluginResult>;
     cancelPrepared(token: string): Promise<void>;
-    onSurface(listener: (view: PluginSurfaceView) => void): () => void;
-    /** A run wrote these collections: a signal only, panels query again (Decision 8). */
-    onPluginData(listener: (change: PluginDataChange) => void): () => void;
   };
   /** The Attention inbox (plugins spec §6). Only with `state.plugins` (D0). */
   attention: {
@@ -351,7 +347,6 @@ export interface HarnessClient {
     read(plugin?: string, key?: string): Promise<void>;
     /** A click on an item in the core's inbox: marks it read and answers what to open (Decision 12). */
     open(plugin: string, key: string): Promise<AttentionTarget>;
-    onChange(listener: (view: AttentionView) => void): () => void;
   };
   /** The harness's tools (tools spec §5). Only with `state.tools`; without, every call rejects (D0). */
   tools: ToolsClient;

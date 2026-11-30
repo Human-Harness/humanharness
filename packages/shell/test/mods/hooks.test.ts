@@ -215,7 +215,6 @@ describe("task deps with mods", () => {
       hooks: {},
       settingsCtl: () => null,
       sidekickCtl: () => null,
-      pluginsCtl: () => null,
       linked: () => null,
       jobsHost: () => null,
       tasks: () => ({ runningTask: async () => null }),

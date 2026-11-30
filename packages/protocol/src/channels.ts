@@ -8,7 +8,6 @@ import type { DataQueryResult, DataRequest } from "@humanharness/workspace";
 import type { EngineConfigClient, HarnessClient, JobsClient, MaterialClient, TasksClient } from "./client";
 import type {
   ApproveOptions,
-  AttentionView,
   DataChangeView,
   DataOptions,
   FileRestoreAnswer,
@@ -20,9 +19,6 @@ import type {
   LayoutView,
   ModReloaded,
   ModsView,
-  PluginDataChange,
-  PluginSurfaceView,
-  PluginsView,
   ProfileResult,
   ProfilesState,
   ReviewResult,
@@ -213,10 +209,6 @@ export interface Push {
   "hh:modPush": ModPush;
   "hh:homeHistoryChanged": HomeChange | null;
   "hh:safeModeEntered": true;
-  "hh:plugins": PluginsView;
-  "hh:pluginSurface": PluginSurfaceView;
-  "hh:pluginData": PluginDataChange;
-  "hh:attention": AttentionView;
   "hh:tasksChange": TasksState;
   "hh:jobsChange": JobSummary[];
   "hh:setupSteps": SetupStepsState;

@@ -78,8 +78,6 @@ export interface TurnOptions extends SendOptions {
   modeSwitch?: boolean;
   /** The task's phase while this turn runs: usage.jsonl and the history trailer record it (task-phases spec §6). */
   taskPhase?: string;
-  /** The plugin whose prepared task this is: the history trailer records it (plugins spec §5.3). */
-  plugin?: string;
   /** The mod that started this task: the history trailer records it (`Mod: <id>`). */
   mod?: string;
   /** The task's non-default policy ids: usage.jsonl records them (replaceable-parts §8). Absent: the defaults. */
@@ -218,7 +216,7 @@ export class TurnController {
   }
 
   private async run(message: string, options: TurnOptions): Promise<void> {
-    const { action, task, scope, chat, phase, turn, display, followUp, quiet, onEvent, profile, holdModelError, holdFailure, skipUserEntry, mode, modeSwitch, taskPhase, phaseChange, wrapUp, plugin, mod, onAttribution, engine, policies } = options;
+    const { action, task, scope, chat, phase, turn, display, followUp, quiet, onEvent, profile, holdModelError, holdFailure, skipUserEntry, mode, modeSwitch, taskPhase, phaseChange, wrapUp, mod, onAttribution, engine, policies } = options;
     const current: CurrentTurn = { cancelled: false, running: null, ...(task ? { task } : {}) };
     this.turn = current;
     try {
@@ -361,7 +359,7 @@ export class TurnController {
             this.emit(forWindow(e));
           }
         }
-      }, { ...(profile ? { profile } : {}), ...(task ? { trailer: { task, ...(action ? { action } : {}), ...(scope ? { scope } : {}), ...(taskPhase ? { phase: taskPhase } : {}), ...(plugin ? { plugin } : {}), ...(mod ? { mod } : {}) } } : {}), ...(onAttribution ? { onAttribution } : {}), ...(access ? { scope: access } : {}) });
+      }, { ...(profile ? { profile } : {}), ...(task ? { trailer: { task, ...(action ? { action } : {}), ...(scope ? { scope } : {}), ...(taskPhase ? { phase: taskPhase } : {}), ...(mod ? { mod } : {}) } } : {}), ...(onAttribution ? { onAttribution } : {}), ...(access ? { scope: access } : {}) });
       await current.running.done;
       await finished;
     } finally {

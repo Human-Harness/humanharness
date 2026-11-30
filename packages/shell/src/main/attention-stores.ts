@@ -12,7 +12,7 @@ export type AttentionStores = ReturnType<typeof attentionStores>;
 
 /**
  * One Attention store per base, shared by every source that raises items (parallel spec §9.2, Decision 10): the
- * plugins and, in board mode, the waiting tasks. One store means one write chain per attention.json. Each item is tagged
+ * jobs and, in board mode, the waiting tasks. One store means one write chain per attention.json. Each item is tagged
  * with an HMAC whose key stays outside the base (P5); a store lists only items whose origin a registered rule knows.
  */
 export function attentionStores(d: AttentionStoresDeps) {
@@ -71,7 +71,7 @@ export function attentionStores(d: AttentionStoresDeps) {
   return {
     /** Base `base`'s store, the same one every time; null while there is no key (and `create` is false) or it can't be read. */
     forBase,
-    /** The rule for one origin kind (the plugins: running or crashed ones; the tasks: open lanes). The last one wins. */
+    /** The rule for one origin kind (the jobs: declared ones; the tasks: open lanes). The last one wins. */
     registerKnown(kind: AttentionOrigin["kind"], fn: (id: string) => boolean): void {
       rules.set(kind, fn);
     },

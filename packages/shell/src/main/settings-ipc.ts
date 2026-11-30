@@ -16,15 +16,12 @@ export interface SettingsIpcDeps {
   config(): ConfigStore;
   /** The harness's Settings tab, or null without one. */
   settingsCtl(): SettingsController | null;
-  /** Whether there are plugins (only checked for being set). */
-  pluginsCtl(): unknown;
   setupCtl(): SetupSteps | null;
   /** Board mode's host, or null. */
   host(): { capsChanged(person: AppConfig["parallel"]): void } | null;
   /** Settings › Jobs as the scheduler reads them. */
   setJobSettings(jobs: AppConfig["jobs"]): void;
   validation(): ValidationContext;
-  currentBase(): Promise<string | null>;
   hasNotice: HasNotice;
   folderBusy(): boolean;
   guards: FolderChangeDeps["guards"];
@@ -35,7 +32,6 @@ export interface SettingsIpcDeps {
   dropDataStoresUnder(root: string): void;
   settleScopes(): Promise<void>;
   scopesChanged(): Promise<void>;
-  rebasePlugins(): Promise<void>;
   validConfig(): Promise<ConfiguredApp | null>;
   jobsReady(): Promise<void>;
   applyAppearance(appearance: AppConfig["appearance"]): void;
@@ -49,7 +45,6 @@ export interface SettingsIpcDeps {
 export function settingsIpc(d: SettingsIpcDeps) {
   const {
     validation,
-    currentBase,
     hasNotice,
     folderBusy,
     guards,
@@ -60,7 +55,6 @@ export function settingsIpc(d: SettingsIpcDeps) {
     dropDataStoresUnder,
     settleScopes,
     scopesChanged,
-    rebasePlugins,
     validConfig,
     jobsReady,
     applyAppearance,
@@ -89,26 +83,20 @@ export function settingsIpc(d: SettingsIpcDeps) {
       const keptJobs = jobChoices !== undefined && declared && hasJobs(d.harness()) ? cleanJobs(jobChoices, (id) => Object.hasOwn(declared, id)) : undefined;
       const patch: AppConfig = jobChoices === undefined ? capped : { ...noJobs, ...(keptJobs ? { jobs: keptJobs } : {}) };
       const before = await d.config().load();
-      const baseBefore = d.pluginsCtl() ? await currentBase() : null;
       // Spec §9: an engine is only used once its notice is accepted.
       await requireNoticeForChoice(patch.engineId, before.engineId, hasNotice);
       // A new folder: refused while a turn or a restore runs, and turns are refused until it is over; the old
       // folder's task ends and its runtime goes.
-      try {
-        await saveWithFolderChange(patch.folder, before.folder, { isBusy: folderBusy, guards, interrupt: interruptTasks, dropRuntime }, () =>
-          saveConfigPatch(patch, before),
-        );
-        if (patch.folder !== undefined && patch.folder !== before.folder) {
-          // What was checked against the old folder (the reader's watches) no longer holds.
-          events.folderChanged();
-          if (before.folder) dropDataStoresUnder(before.folder);
-          await settleScopes()
-            .then(scopesChanged)
-            .catch((err: unknown) => console.error("Could not prepare the scopes", err));
-        }
-      } finally {
-        // Set up now, or another folder: the plugins follow the base, even when something above threw after the save.
-        if (d.pluginsCtl() && (await currentBase().catch(() => null)) !== baseBefore) await rebasePlugins();
+      await saveWithFolderChange(patch.folder, before.folder, { isBusy: folderBusy, guards, interrupt: interruptTasks, dropRuntime }, () =>
+        saveConfigPatch(patch, before),
+      );
+      if (patch.folder !== undefined && patch.folder !== before.folder) {
+        // What was checked against the old folder (the reader's watches) no longer holds.
+        events.folderChanged();
+        if (before.folder) dropDataStoresUnder(before.folder);
+        await settleScopes()
+          .then(scopesChanged)
+          .catch((err: unknown) => console.error("Could not prepare the scopes", err));
       }
       // Set up now (or in a new folder): its setup.json is on file before the window can start a task (a setup step's).
       await recordSetup(d.setupCtl(), async () => (await validConfig()) !== null);

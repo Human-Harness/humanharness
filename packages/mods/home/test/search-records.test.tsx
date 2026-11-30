@@ -10,7 +10,6 @@ afterEach(cleanup);
 
 const ready = { language: "en" as const, folder: "/Users/me/Documents/Demo", engineId: "claude" };
 const ANA: SearchHitView = { id: "data:harness:_app/people#a", kind: "data", title: [{ text: "Ana" }], context: [], hint: null, target: { kind: "record", collection: "people", key: "a", scope: "_app" } };
-const ISSUE: SearchHitView = { id: "data:plugin:jira/issues#J-1", kind: "data", title: [{ text: "Login fails" }], context: [], plugin: "Jira", hint: null, target: { kind: "none" } };
 const answer = (query: string, hits: SearchHitView[]): SearchAnswer => ({
   ok: true,
   query,
@@ -46,17 +45,16 @@ describe("data records in the palette (search spec §3 Data)", () => {
     expect(screen.queryByRole("dialog", { name: "Search" })).toBeNull();
   });
 
-  it('without a listener the row says "Shown in <harness>"; a plugin record without a panel says where it is from and opens nothing', async () => {
+  it('without a listener the row says "Shown in <harness>", and a pick only closes search', async () => {
     const client = new FakeClient(ready);
-    client.searchAnswers.x = answer("x", [ANA, ISSUE]);
+    client.searchAnswers.x = answer("x", [ANA]);
     render(<HarnessApp client={client} />);
     await startWork();
     act(() => client.search.open("x"));
     const dialog = await screen.findByRole("dialog", { name: "Search" });
     expect(await within(dialog).findByText("Shown in Demo")).toBeTruthy();
-    expect(within(dialog).getByText("From Jira")).toBeTruthy();
-    fireEvent.click(within(dialog).getAllByRole("option")[1]);
+    fireEvent.click(within(dialog).getByRole("option"));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Search" })).toBeNull());
-    expect(client.searchOpened.map((h) => h.id)).toEqual([ISSUE.id]);
+    expect(client.searchOpened.map((h) => h.id)).toEqual([ANA.id]);
   });
 });

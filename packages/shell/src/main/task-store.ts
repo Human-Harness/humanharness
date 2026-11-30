@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { ModelProfile } from "@humanharness/engines";
-import { BLOCK_ID, MODE_ID, PHASE_ID, PLUGIN_ID, refusedShape } from "@humanharness/harness-sdk";
+import { BLOCK_ID, MODE_ID, PHASE_ID, refusedShape } from "@humanharness/harness-sdk";
 import type { Session } from "@humanharness/runtime";
 import type { ActionStatus, ContextItem, ContextItemKind, ContextRead, PolicyIds, TaskStatus } from "@humanharness/protocol";
 import { MAIN_SCOPE, MOD_ID, isCanonicalPath, isScopeDir, isScopeId, tasksFile } from "@humanharness/workspace";
@@ -90,8 +90,6 @@ export interface CurrentTask {
   timeBox?: TimeBoxState;
   /** A mode the current phase doesn't allow, kept to come back (modes spec §7). Never next to `mode`. */
   suspendedMode?: string;
-  /** The plugin whose prepared task this is (plugins spec §5.3): its commits carry `Plugin: <id>`. */
-  plugin?: string;
   /** The mod that started the task (`ctx.tasks.start`): its commits carry `Mod: <id>`. */
   mod?: string;
   /** Tokens the task's turns used so far (parallel spec §9.1 `TaskSummary.tokens`). Board mode only: kept in `lanes`. */
@@ -352,7 +350,6 @@ function cleanCurrent(c: unknown, known: Known = {}): CurrentTask | null {
     ...(proposal ? { phaseProposal: proposal } : {}),
     ...(timeBox ? { timeBox } : {}),
     ...(!mode && isMode(c.suspendedMode) ? { suspendedMode: c.suspendedMode } : {}),
-    ...(typeof c.plugin === "string" && PLUGIN_ID.test(c.plugin) ? { plugin: c.plugin } : {}),
     ...(typeof c.mod === "string" && MOD_ID.test(c.mod) ? { mod: c.mod } : {}),
     ...(typeof c.review === "string" && !refusedShape(c.review) ? { review: c.review } : {}),
     ...(notices.length > 0 ? { notices } : {}),

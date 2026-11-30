@@ -8,8 +8,6 @@ import type { ModHost } from "./mods/host";
 import { MOD_SCHEME, serveModUi } from "./mods/mod-scheme";
 import { isEscapeHatch } from "./mods/safe";
 import { modBuildRoot } from "./mods/user-layer";
-import type { PluginPanelsOnDemand } from "./plugin-ipc";
-import type { PluginsController } from "./plugins";
 import type { TestHooks } from "./test-hooks";
 import { textSizeShortcut } from "./text-size";
 
@@ -24,13 +22,10 @@ export interface WindowDeps {
   /** The app window; createWindow sets it, and clears it when that window closes. */
   window: BrowserWindow | null;
   readonly modHost: ModHost | null;
-  readonly pluginsCtl: PluginsController | null;
-  readonly pluginPanels: PluginPanelsOnDemand<BrowserWindow>;
   readonly devUrl: string | undefined;
   readonly rendererFile: string;
   appUrl(url: string): boolean;
   sendToWindow(channel: PushChannel, value: unknown): void;
-  pluginLog(message: string, err?: unknown): void;
   applyTextSize(size: TextSize | undefined): void;
   safeMode(running: boolean): Promise<void>;
 }
@@ -38,7 +33,7 @@ export interface WindowDeps {
 let textSizeSteps: Promise<void> = Promise.resolve();
 
 export async function createWindow(d: WindowDeps) {
-  const { harness, hooks, here, pluginPanels, sendToWindow, pluginLog, applyTextSize, safeMode } = d;
+  const { harness, hooks, here, sendToWindow, applyTextSize, safeMode } = d;
   const PAPER = d.paper;
   const win = new BrowserWindow({
     width: 1100,
@@ -76,19 +71,6 @@ export async function createWindow(d: WindowDeps) {
     if (d.window === win) d.window = null;
     dropPageWatches();
   });
-  // The agent may have edited attention.json (no listener fires for it): the inbox is read again when the window comes back.
-  const plugins = d.pluginsCtl;
-  if (plugins) {
-    // Every app window, once a plugin with panels has started: the panel-only handler, the request filter and the
-    // frame guard (D0: none without plugins, none while no plugin with panels has run).
-    pluginPanels.window(win);
-    win.on("focus", () => {
-      void plugins.attention.view().then(
-        (view) => sendToWindow("hh:attention", view),
-        (err: unknown) => pluginLog("Could not read the Attention inbox", err),
-      );
-    });
-  }
   // A reload starts a new page with no watches of its own: the old page's go.
   win.webContents.on("did-navigate", dropPageWatches);
   win.webContents.setWindowOpenHandler(({ url }) => {

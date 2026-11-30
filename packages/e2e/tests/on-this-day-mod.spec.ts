@@ -28,7 +28,7 @@ for (const theme of ["light", "dark"] as const) {
   test(`the demo's on-this-day mod ships off and shows its panel on the work screen once on, ${theme}`, async () => {
     test.setTimeout(120_000);
     const s = makeSandbox(`on-this-day-mod-${theme}`);
-    const { app, page } = await launch(s, { claude: claudeScript }, undefined, { HH_PLUGIN_FIXTURES: "1" });
+    const { app, page } = await launch(s, { claude: claudeScript }, undefined, { HH_TEST_FIXTURES: "1" });
     try {
       await guardFeed(app);
       await page.emulateMedia({ colorScheme: theme });

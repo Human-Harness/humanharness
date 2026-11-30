@@ -450,8 +450,6 @@ export interface CoreApp {
     scopes(base: string): Promise<string[]>;
     /** The base's one data store (`readAll`, `changedAt`). */
     store(base: string): unknown;
-    /** The plugins controller's search side; null without one. */
-    plugins(): unknown;
   };
   readonly sessions: {
     /** Whether the person accepted the engine's notice. */

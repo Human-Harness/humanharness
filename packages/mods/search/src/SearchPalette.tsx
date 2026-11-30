@@ -202,10 +202,10 @@ export function SearchPalette({ client, api, initialQuery = "", where, scopesPlu
           ? t("search.none", { query: query.trim() })
           : t("search.empty", { mod: MOD });
   const sectionLabel = (key: Section["key"]) => (key === "recent" ? t("search.recent") : t(`search.kind.${key}`));
-  /** A record no view opens says where it lives (§3 Data); a plugin's says which plugin. */
+  /** A record no view opens says where it lives (§3 Data). */
   const tagOf = (hit: SearchHitView): string | null => {
     if (hit.target.kind === "record" && harnessName !== undefined && !client.search.handlesRecord(hit.target.collection)) return t("search.shownIn", { name: harnessName });
-    return hit.plugin !== undefined ? t("search.fromPlugin", { plugin: hit.plugin }) : null;
+    return null;
   };
   let index = 0;
 

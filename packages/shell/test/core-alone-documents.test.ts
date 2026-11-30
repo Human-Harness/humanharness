@@ -39,7 +39,6 @@ function deps(): Deps {
     jobsHost: () => null,
     profilesCtl: () => null,
     settingsCtl: () => null,
-    pluginsCtl: () => null,
     engineIpc: () => null,
     validConfig: async () => ({ folder: base, engineId: "claude" }) as never,
     baseOf: (c) => c.folder,

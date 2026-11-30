@@ -1,6 +1,5 @@
 [
   "hh:acceptNotice",
-  "hh:attention",
   "hh:attentionDismiss",
   "hh:attentionGet",
   "hh:attentionRead",
@@ -36,9 +35,6 @@
   "hh:openTerminal",
   "hh:pauseTask",
   "hh:pickFolder",
-  "hh:pluginData",
-  "hh:pluginSurface",
-  "hh:plugins",
   "hh:pluginsAdd",
   "hh:pluginsApprove",
   "hh:pluginsDeleteSecret",

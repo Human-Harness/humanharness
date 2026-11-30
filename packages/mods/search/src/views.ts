@@ -13,7 +13,6 @@ export interface ViewContext {
 export function targetOf(hit: SearchHit, anchor?: string): SearchTarget {
   if (hit.data) {
     const d = hit.data;
-    if (d.owner === "plugin") return d.plugin && d.panel ? { kind: "panel", plugin: d.plugin, panel: d.panel, focus: d.key === null ? "" : String(d.key) } : { kind: "none" };
     return { kind: "record", collection: d.collection, key: d.key, scope: d.folder };
   }
   if (hit.id.startsWith("action:") && hit.action) return { kind: "action", action: hit.action };
@@ -42,7 +41,6 @@ export function hitView(hit: SearchHit, c: ViewContext): SearchHitView {
     title: markFirst(hit.title, hit.terms),
     context: c.snippet?.marked ?? (hit.kind === "task" || hit.kind === "data" ? [] : [{ text: hit.path }]),
     ...(hit.meta ? { meta: hit.meta } : {}),
-    ...(hit.data?.pluginName !== undefined ? { plugin: hit.data.pluginName } : {}),
     ...(folder !== undefined ? { folder } : {}),
     ...(scope !== undefined ? { scope } : {}),
     hint: hintOf(hit, folder !== undefined),

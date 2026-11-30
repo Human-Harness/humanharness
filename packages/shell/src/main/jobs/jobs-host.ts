@@ -387,7 +387,7 @@ export function createJobsHost(d: JobsHostDeps) {
     cancelRuns: () => scheduler.cancelRuns(),
     /**
      * Cancels the runs and resolves once each has ended and logged ("Cancelled"), before their workspace closes (a
-     * profile switch, a folder move, a plugin change): none is cut off by its slot closing, none writes after.
+     * profile switch, a folder move): none is cut off by its slot closing, none writes after.
      */
     async cancelAndSettle(): Promise<void> {
       scheduler.cancelRuns();

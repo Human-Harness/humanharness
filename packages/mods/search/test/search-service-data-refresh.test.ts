@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 const PEOPLE: DataSource = { id: "harness:_app/people", owner: "harness", collection: "people", folder: "_app", stamp: "1" };
-const ISSUES: DataSource = { id: "plugin:jira/issues", owner: "plugin", plugin: "jira", pluginName: "Jira", panel: "main", collection: "issues", folder: "_app", stamp: "1:main" };
+const ISSUES: DataSource = { id: "harness:_app/issues", owner: "harness", collection: "issues", folder: "_app", stamp: "1:main" };
 const row = (key: string, title: string): DataRow => ({ key, title, text: "", at: 0 });
 
 function dataDeps() {

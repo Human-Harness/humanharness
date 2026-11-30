@@ -8,7 +8,7 @@ import type { CoreMainCtx } from "@humanharness/mod-sdk/core";
 import { type SearchDoc, actionDocs, openTaskDoc, pastTaskDocs } from "@humanharness/search";
 import type { DataStore } from "@humanharness/workspace";
 import { SEARCH_CALLS, SEARCH_STATUS } from "./api";
-import { type PluginSearch, searchData, searchableCollection } from "./data-sources";
+import { searchData, searchableCollection } from "./data-sources";
 import { searchHandlers } from "./ipc";
 import { workerBuild } from "./runner";
 import { SearchService } from "./service";
@@ -52,9 +52,8 @@ export function searchService(ctx: CoreMainCtx): SearchService {
       scoped: () => app.context.scoped(),
       scopes: (base) => s.scopes(base),
       store: (base) => s.store(base) as Pick<DataStore, "readAll" | "changedAt">,
-      plugins: () => (s.plugins() as PluginSearch | null) ?? null,
     }),
-    // A burst of writes (an import, a plugin run) is one refresh.
+    // A burst of writes (an import, a long job) is one refresh.
     dataDelayMs: 500,
   });
 }
@@ -68,7 +67,7 @@ export default defineMod({
     // The palette's two calls as the mod's own ipc: its ui calls them by name, with its arguments as an array.
     const handlers = searchHandlers(svc);
     for (const name of SEARCH_CALLS) void ctx.ipc(name, (args) => handlers[name](...(Array.isArray(args) ? args : [])));
-    // The core's events: a write to a searchable collection (a plugin's data or on/off state always counts), a restore
+    // The core's events: a write to a searchable collection (no name: always counts), a restore
     // (null: the whole folder), a base that is gone, and the app closing.
     ctx.on.dataChanged(({ collection }) => {
       if (collection === null || searchableCollection(ctx.app.search.collections() as Record<string, Collection>, collection)) svc.dataChanged();

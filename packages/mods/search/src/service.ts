@@ -579,7 +579,7 @@ export class SearchService {
   }
 
   /**
-   * A searchable collection changed (a write, a plugin run, a plugin on or off). Nothing until search was opened (D0).
+   * A searchable collection changed (a write). Nothing until search was opened (D0).
    * With `dataDelayMs`, the changes until it passes are one refresh at its end (not pushed back by each new one).
    */
   dataChanged(): void {

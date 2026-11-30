@@ -164,7 +164,7 @@ export class TaskBoard {
     return this.begin((l) => l.start(action, display, scope, mode, opts));
   }
 
-  /** A plugin's prepared task: a new task in its own lane, as `start`. */
+  /** A prepared task: a new task in its own lane, as `start`. */
   startPrepared(p: Parameters<TaskManager["startPrepared"]>[0]): Promise<void> {
     return this.begin((l) => need(l, "startPrepared")(p));
   }

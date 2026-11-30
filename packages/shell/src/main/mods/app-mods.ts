@@ -169,7 +169,7 @@ export function createAppMods(d: AppModsDeps) {
         engineRun: modEngineRun,
         runningTask,
         startTask: modTaskStart({ tasks: d.tasks, blocked: d.taskStartBlocked, log: (id, err) => console.error(`Mod ${id}: the task it started failed`, err) }),
-        fixtures: hooks.mock === true || hooks.pluginFixtures === true,
+        fixtures: hooks.mock === true || hooks.fixtures === true,
         noteTitles: async (scope) => {
           const c = await validConfig();
           return c ? (await readNotes(baseOf(c), notesPrefix(d.scoped(), scope ?? MAIN_SCOPE)).catch(() => [])).map((n) => n.title) : [];

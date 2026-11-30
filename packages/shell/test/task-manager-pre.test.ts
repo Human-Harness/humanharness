@@ -233,10 +233,10 @@ describe("pre-steps at the start (tools spec §6)", () => {
     expect(p.calls).toEqual([]);
   });
 
-  it("a plugin's prepared task never calls prepare", async () => {
+  it("a mod's prepared task never calls prepare", async () => {
     const p = prepareOf();
     const t = setup({ extra: { actions: ACTIONS, prepare: p.prepare } });
-    await t.manager.startPrepared({ prompt: "Do this", display: "Do this", tier: "standard", plugin: "jira" });
+    await t.manager.startPrepared({ prompt: "Do this", display: "Do this", tier: "standard", mod: "jira" });
     expect(t.turns).toHaveLength(1);
     expect(p.calls).toEqual([]);
   });

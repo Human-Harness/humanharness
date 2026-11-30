@@ -26,7 +26,6 @@ function setup(over: Partial<ExclusiveDeps> = {}) {
     tools: (c) => ({ pluginStateKey, folder: c.folder }) as never,
     quitting: () => false,
     profilesCtl: () => null,
-    pluginsCtl: () => ({ stop: say("plugins stop") }),
     host: () => null,
     tasks: () => ({ resumeFromNotes: say("resume from notes") }),
     moving: () => running,
@@ -53,8 +52,6 @@ function setup(over: Partial<ExclusiveDeps> = {}) {
     flushTurns: say("flush turns"),
     flushFileIndexes: say("flush file indexes"),
     closeRuntime: say("close runtime"),
-    pluginLog: () => {},
-    rebasePlugins: say("rebase plugins"),
     appState: async () => {
       log.push("app state");
       return { name: "state" } as never;
@@ -77,7 +74,6 @@ const QUIESCE = [
   "flush turns",
   "flush file indexes",
   "close runtime",
-  "plugins stop",
   "resume from notes",
   "restores settled",
 ];
@@ -92,7 +88,6 @@ describe("folder.exclusive", () => {
       "history free",
       "turns free",
       "not moving",
-      "rebase plugins",
       "folderChanged",
       "app state",
       "drop stores /old",
@@ -158,7 +153,7 @@ describe("folder.exclusive", () => {
       throw new MoveFailed("mismatch");
     });
     expect(result).toEqual({ ok: false, error: "mismatch", state: { name: "state" } });
-    expect(t.log.slice(t.log.indexOf("history free"))).toEqual(["history free", "turns free", "not moving", "rebase plugins", "folderChanged", "app state"]);
+    expect(t.log.slice(t.log.indexOf("history free"))).toEqual(["history free", "turns free", "not moving", "folderChanged", "app state"]);
   });
 
   it.each([

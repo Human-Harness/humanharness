@@ -64,7 +64,7 @@ function setup(opts: { scoped?: boolean; state?: TasksFile; script?: Event[][]; 
 }
 
 describe("TaskManager.startPrepared ", () => {
-  it("starts a free question with the prompt, shows `display`, runs at the action's tier and carries the plugin", async () => {
+  it("starts a free question with the prompt, shows `display`, runs at the action's tier and carries the mod", async () => {
     const t = setup();
     await t.manager.startPrepared(PREPARED);
     const asked = setup();
@@ -79,7 +79,7 @@ describe("TaskManager.startPrepared ", () => {
     expect(t.turns[0].options.mod).toBe("on-this-day");
   });
 
-  it("keeps the plugin through a follow-up and on every commit of the task", async () => {
+  it("keeps the mod through a follow-up and on every commit of the task", async () => {
     const t = setup({ script: [[ok], [ok], [saveNote, ok]] });
     await t.manager.startPrepared(PREPARED);
     await t.manager.ask("And then?");
@@ -89,8 +89,8 @@ describe("TaskManager.startPrepared ", () => {
     expect(await t.manager.trailerNow()).toEqual({ task: "t1", mod: "on-this-day" });
     await t.manager.start("study");
     expect(t.trailers).toEqual([{ task: "t1", mod: "on-this-day" }]);
-    // The next task is not the plugin's.
-    expect(t.state().current).not.toHaveProperty("plugin");
+    // The next task is not the mod's.
+    expect(t.state().current).not.toHaveProperty("mod");
     expect(await t.manager.trailerNow()).toEqual({ task: "t2", action: "study" });
   });
 
@@ -113,14 +113,14 @@ describe("TaskManager.startPrepared ", () => {
     expect(t.state().current).toMatchObject({ id: "t1", mod: "on-this-day" });
   });
 
-  it("D0: an ordinary question and an action call profileFor with the action alone, and carry no plugin", async () => {
+  it("D0: an ordinary question and an action call profileFor with the action alone, and carry no mod", async () => {
     const t = setup({ script: [[ok], [saveNote, ok]] });
     await t.manager.ask("What is a half?");
     await t.manager.start("study");
     expect(t.profileCalls).toEqual([[undefined], ["study"]]);
     expect(t.trailers).toEqual([{ task: "t1" }]);
-    expect(t.state().current).not.toHaveProperty("plugin");
-    expect(t.turns.every((x) => !("plugin" in x.options))).toBe(true);
+    expect(t.state().current).not.toHaveProperty("mod");
+    expect(t.turns.every((x) => !("mod" in x.options))).toBe(true);
   });
 
   it("is refused while a turn runs, like `ask` (same op queue)", async () => {

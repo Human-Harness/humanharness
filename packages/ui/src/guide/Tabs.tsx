@@ -11,7 +11,7 @@ export interface TabItem {
 }
 
 /**
- * Open things of the same kind (style guide §3, 40 high): parallel tasks, the panels of one plugin.
+ * Open things of the same kind (style guide §3, 40 high): parallel tasks.
  * Roving focus: the selected tab is the only tab stop; arrows, Home and End select and focus the next one.
  * With `id`, each tab gets `${id}-tab-${i}` and the selected one `aria-controls="${id}-panel"`.
  */

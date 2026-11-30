@@ -50,7 +50,7 @@ export const GUIDE_CLASSES: ReadonlySet<string> = new Set<string>([
   "hh-tb-popover",
   "hh-rail-divider",
   "hh-rail-group",
-  // The folded overlays, the coach mod's button and the plugin chips row (task view one column)
+  // The folded overlays and the coach mod's button (task view one column)
   "hh-overlay",
   "hh-overlay-left",
   "hh-overlay-right",
@@ -58,7 +58,6 @@ export const GUIDE_CLASSES: ReadonlySet<string> = new Set<string>([
   "hh-overlay-title",
   "hh-overlay-section",
   "hh-sk-open",
-  "hh-chips-row",
   // The one-field composer, the turn's working line and the jump pill (task view one column)
   "hh-composer",
   "hh-composer-field",

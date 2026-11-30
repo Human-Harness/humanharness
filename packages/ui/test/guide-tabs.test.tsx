@@ -106,9 +106,4 @@ describe("Tabs size (answer T5)", () => {
     expect(rule(".hh-tab-item")["font-size"]).toBe("13px");
     expect(rule(".hh-tab-item")["max-width"]).toBe("220px");
   });
-  it("the plugin panels use Radix tabs at size 1 (stage 2e); the guide Tabs stays only for the task tabs", () => {
-    const src = (f: string) => readFileSync(join(import.meta.dirname, "../src", f), "utf8");
-    expect(src("plugins/PluginsSection.tsx")).toMatch(/<Rx\.Tabs\.List size="1"/);
-    expect(src("plugins/PluginsSection.tsx")).not.toMatch(/<Tabs\b/);
-  });
 });

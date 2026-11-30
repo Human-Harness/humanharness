@@ -635,7 +635,6 @@ button.hh-timeline-pick:focus-visible { outline: 2px solid var(--hh-ink); outlin
 .hh-overlay-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 12px 0 24px; }
 .hh-overlay-title { margin: 0; font-size: 14px; }
 .hh-overlay-section { padding: 12px 24px 24px; }
-.hh-chips-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 
 .hh-scope-picker {
   display: flex;
@@ -749,43 +748,8 @@ button.hh-timeline-pick:focus-visible { outline: 2px solid var(--hh-ink); outlin
 .hh-sk-flagged textarea { background: transparent; position: relative; scrollbar-gutter: stable; }
 .hh-sk-backdrop { position: absolute; inset: 0; pointer-events: none; color: transparent; white-space: pre-wrap; overflow-wrap: break-word; overflow: hidden; scrollbar-gutter: stable; box-sizing: border-box; padding: 8px; border: 1px solid transparent; border-radius: 8px; font: inherit; line-height: normal; }
 .hh-sk-backdrop mark { color: transparent; background: none; text-decoration: underline wavy var(--hh-t-orange-ink); text-underline-offset: 3px; }
-/* Plugins */
-.hh-pl-inbox { position: relative; display: flex; }
-.hh-pl-inbox > .hh-icon-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; }
-.hh-pl-badge { position: absolute; top: 1px; right: 0; min-width: 16px; height: 16px; box-sizing: border-box; padding: 0 4px; border-radius: 8px; background: var(--hh-ink); color: var(--hh-bg); font-size: 12px; line-height: 16px; text-align: center; }
+/* The top bar's popover (the avatar's profile switcher). */
 .hh-pl-popover { position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; width: var(--hh-popover-w); max-width: calc(100vw - 24px); max-height: 60vh; overflow-y: auto; box-sizing: border-box; padding: 6px; background: var(--hh-rail); border: 1px solid var(--hh-line); border-radius: 12px; color: var(--hh-ink); -webkit-app-region: no-drag; user-select: text; }
-.hh-pl-empty { margin: 10px; color: var(--hh-muted); }
-.hh-pl-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.hh-pl-item { display: flex; align-items: flex-start; gap: 4px; border-radius: 8px; }
-.hh-pl-item:hover { background: var(--hh-surface-2); }
-.hh-pl-item-main { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 8px; padding: 8px; border: none; background: transparent; color: inherit; font: inherit; text-align: left; }
-.hh-pl-dot { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--hh-muted); }
-.hh-pl-dot[data-severity="warn"] { background: var(--hh-t-orange-ink); }
-.hh-pl-dot[data-severity="action"] { background: var(--hh-ink); }
-.hh-pl-item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
-.hh-pl-item-meta { display: flex; flex-wrap: wrap; min-width: 0; gap: 8px; color: var(--hh-muted); font-size: 12px; }
-.hh-pl-item-title { white-space: pre-wrap; }
-.hh-pl-item[data-unread="true"] .hh-pl-item-title { font-weight: 600; }
-.hh-pl-item-body { color: var(--hh-muted); font-size: 12px; white-space: pre-wrap; }
-.hh-pl-dismiss { flex: none; margin: 6px 6px 0 0; font-size: 12px; }
-.hh-pl-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.hh-plugin-frame { display: block; width: 100%; box-sizing: border-box; border: none; background: transparent; }
-.hh-plugin-frame-error { margin: 0; padding: 8px; color: var(--hh-muted); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.hh-pl-slot, .hh-pl-slot-panel { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.hh-pl-slot { gap: 12px; }
-.hh-pl-panel-head { margin: 0; padding-left: 6px; color: var(--hh-muted); font-size: 12px; overflow-wrap: anywhere; }
-.hh-pl-chips { display: flex; align-items: center; gap: 4px; min-width: 0; flex-shrink: 1; overflow: hidden; }
-.hh-pl-chip { display: inline-block; max-width: 180px; height: 24px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--hh-line-strong); border-radius: 12px; background: var(--hh-surface); color: var(--hh-ink); font-size: 12px; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hh-pl-chip.warn { border-color: var(--hh-t-orange-ink); color: var(--hh-t-orange-ink); }
-.hh-pl-chip.action { background: var(--hh-ink); border-color: var(--hh-ink); color: var(--hh-bg); }
-.hh-pl-prepared { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0 0 8px; padding: 10px 12px; background: var(--hh-surface); border: 1px solid var(--hh-line-strong); border-radius: 12px; overflow-wrap: anywhere; }
-.hh-pl-prepared p { margin: 0; }
-.hh-pl-prepared-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--hh-muted); font-size: 12px; }
-.hh-pl-prepared-prompt { margin: 0; max-height: 200px; overflow: auto; padding: 8px; background: var(--hh-rail); border: 1px solid var(--hh-line); border-radius: 8px; font: inherit; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.hh-pl-prepared-note { color: var(--hh-muted); font-size: 12px; }
-.hh-pl-prepared-error { color: var(--hh-t-orange-ink); font-size: 12px; white-space: pre-wrap; }
-.hh-pl-item-open { align-self: flex-start; margin-top: 2px; font-size: 12px; text-decoration: underline; }
-.hh-pl-item-gone { color: var(--hh-muted); font-size: 12px; }
 /* Template 3, a secondary page (guide/page.tsx, stage 4a): one centered column at the reading width. */
 .hh-page { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; box-sizing: border-box; }
 .hh-page-col { box-sizing: border-box; max-width: calc(var(--hh-read-w) + 64px); margin: 0 auto; padding: 24px 32px 32px; }

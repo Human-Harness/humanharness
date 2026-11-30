@@ -58,14 +58,14 @@ describe("chrome", () => {
   });
 
   it("Rail draws each entry with a set icon at 18, hidden from screen readers", async () => {
-    const { container } = await renderIn("en", <Rail entries={["home", "tasks", "inbox", "jobs", "notes", "plugins"]} current="home" onPick={() => {}} />);
+    const { container } = await renderIn("en", <Rail entries={["home", "tasks", "inbox", "jobs", "notes"]} current="home" onPick={() => {}} />);
     const icons = container.querySelectorAll("svg.hh-icon");
-    expect(icons).toHaveLength(6);
+    expect(icons).toHaveLength(5);
     for (const icon of icons) {
       expect(icon.getAttribute("aria-hidden")).toBe("true");
       expect(icon.getAttribute("width")).toBe("18");
     }
-    expect([...icons].map((i) => i.getAttribute("class"))).toEqual(["hh-icon hh-icon-home", "hh-icon hh-icon-tasks", "hh-icon hh-icon-inbox", "hh-icon hh-icon-jobs", "hh-icon hh-icon-files", "hh-icon hh-icon-plugins"]);
+    expect([...icons].map((i) => i.getAttribute("class"))).toEqual(["hh-icon hh-icon-home", "hh-icon hh-icon-tasks", "hh-icon hh-icon-inbox", "hh-icon hh-icon-jobs", "hh-icon hh-icon-files"]);
   });
 
   it("Tag colours a state by its meaning", () => {

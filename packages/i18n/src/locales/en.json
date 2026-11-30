@@ -1,5 +1,5 @@
 {
-  "rail": { "label": "App", "home": "Home", "tasks": "Tasks", "inbox": "Inbox", "jobs": "Jobs", "notes": "Files", "plugins": "Plugins", "settings": "Settings" },
+  "rail": { "label": "App", "home": "Home", "tasks": "Tasks", "inbox": "Inbox", "jobs": "Jobs", "notes": "Files", "settings": "Settings" },
   "inbox": {
     "title": "Inbox",
     "railCount": "Inbox, {{count}} waiting",
@@ -70,7 +70,6 @@
       "engine": "{{name}} works with an AI plan you already have, using your own account.",
       "models": "Choose how much power each task uses. More power gives better answers but uses more of your plan. Changes apply from the next task.",
       "sidekick": "Reads your prompt before it goes out and suggests a clearer one.",
-      "plugins": "Plugins bring information from outside into this app. Each one shows what it may reach before it runs.",
       "connections": "Keys this app uses to reach your services. They are stored encrypted on this computer and never shown again.",
       "jobs": "Work the app does on its own, on a schedule or when you ask. A change applies from the next run.",
       "usage": "How much of your AI plan this app uses, and how far it goes for each topic."

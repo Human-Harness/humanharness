@@ -33,7 +33,9 @@ const shown = () => [...document.querySelectorAll<HTMLElement>("[data-setting]")
 describe("the Settings registry (search spec §6, plan deviation 13)", () => {
   it("every entry has a row in ui/src or a core mod, every row an entry, every label a string in en.json", () => {
     const written = new Set([...text.matchAll(/data-setting="([^"]+)"/g)].map((m) => m[1]));
-    const ids = new Set(SEARCHABLE_SETTINGS.map((s) => s.id));
+    // The window draws no Plugins tab, so search offers no row of it; the protocol's entry goes with the plugin views.
+    const drawn = SEARCHABLE_SETTINGS.filter((s) => s.tab !== "plugins");
+    const ids = new Set(drawn.map((s) => s.id));
     expect([...ids].filter((id) => !written.has(id))).toEqual([]);
     expect([...written].filter((id) => !ids.has(id))).toEqual([]);
     expect(SEARCHABLE_SETTINGS.filter((s) => typeof keyOf(s.label) !== "string").map((s) => s.id)).toEqual([]);
@@ -81,10 +83,6 @@ describe("the Settings registry (search spec §6, plan deviation 13)", () => {
 
   for (const [tab, setup] of [
     ["engine", () => {}],
-    ["plugins", (c: FakeClient, s: AppState) => {
-      s.plugins = { local: true };
-      c.pluginsView = { local: true, plugins: [] };
-    }],
     ["connections", (_: FakeClient, s: AppState) => {
       s.connections = { count: 0 };
     }],

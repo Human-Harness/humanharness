@@ -176,11 +176,11 @@ export function HarnessSettingsTab({
 }
 
 /**
- * One setting with the core's control (also drawn by a plugin's detail, whose labels are the plugin's: bidi-isolated).
+ * One setting with the core's control.
  * A settings row: the name (with a gray Pending badge while it waits for the next task) and help on the left, the
  * control on the right; a refusal is a red line under the row.
  */
-export function HarnessFieldRow({
+function HarnessFieldRow({
   setting,
   field,
   value,
@@ -189,7 +189,7 @@ export function HarnessFieldRow({
   onSave,
   onDrop,
 }: {
-  /** The row's `data-setting` (search, §6); a plugin's detail passes none. */
+  /** The row's `data-setting` (search, §6). */
   setting?: string;
   field: SettingFieldView;
   value: unknown;

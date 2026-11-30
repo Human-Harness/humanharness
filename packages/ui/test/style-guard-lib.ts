@@ -433,14 +433,12 @@ const filesUnder = (dir: string, ext: string): string[] =>
 const subdirs = (base: string): string[] =>
   existsSync(base) ? readdirSync(base, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => join(base, e.name)) : [];
 
-/** Harness and plugin stylesheet roots (§15). Absent directories are simply not in the list. */
+/** Harness stylesheet roots (§15). Absent directories are simply not in the list. */
 export function harnessRoots(root: string): string[] {
   const harnesses = subdirs(join(root, "harnesses"));
   return [
     ...harnesses.map((d) => join(d, "ui")),
-    ...harnesses.flatMap((d) => subdirs(join(d, "plugins"))).map((d) => join(d, "panels")),
     join(root, "packages/cli/template/ui"),
-    ...subdirs(join(root, "packages/e2e/fixtures/plugins")).map((d) => join(d, "panels")),
   ];
 }
 
@@ -458,7 +456,6 @@ export function scanRepo(): string[] {
   const css = (f: string, opts: CssOptions) => out.push(...scanCss(rel(f), readFileSync(f, "utf8"), opts));
 
   css(join(src, "styles.css"), { tokenFile: true, topBarSelectors: TOP_BAR_SELECTORS });
-  for (const f of filesUnder(join(src, "plugin-ui"), ".css")) css(f, { tokenFile: rel(f) === "packages/ui/src/plugin-ui/tokens.css" });
   for (const f of filesUnder(src, ".tsx")) out.push(...scanTsx(rel(f), readFileSync(f, "utf8"), GUIDE_CLASSES));
   // Mods' UI sources follow the same closed world as the core's.
   for (const mod of subdirs(join(REPO_ROOT, "packages/mods"))) {

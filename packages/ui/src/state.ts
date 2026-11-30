@@ -50,8 +50,6 @@ export type ChatAction =
   | { type: "answered"; answer: BlockAnswer }
   /** A local assistant message that the UI shows but never saves. */
   | { type: "notice"; text: string; at: string }
-  /** The person's line put on screen at `at` for a start main then refused (a prepared task): it goes, with its turn. */
-  | { type: "withdrawn"; at: string }
   /**
    * Board mode: the focused task's turn already runs and its user line is in the loaded entries: a live turn starts
    * without a new entry, and the replayed events fill it (parallel spec Decision 6).
@@ -77,10 +75,6 @@ export function reduceChat(state: ChatState, action: ChatAction): ChatState {
         entries: [...action.entries, ...state.entries.filter((e) => !action.entries.some((s) => s.id === e.id))],
         blockState: { ...restored, ...state.blockState },
       };
-    }
-    case "withdrawn": {
-      const i = state.entries.findLastIndex((e) => e.role === "user" && e.at === action.at);
-      return i < 0 ? state : { ...state, entries: state.entries.filter((_, n) => n !== i), live: null };
     }
     case "notice":
       return {

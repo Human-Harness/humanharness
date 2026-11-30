@@ -61,13 +61,12 @@ describe("Settings › Connections (tools spec §9)", () => {
     expect(get).not.toHaveBeenCalled();
   });
 
-  it("the tab sits right after Plugins when there is one, and before Jobs and Usage", async () => {
+  it("the tab sits right after Mods, and before Jobs and Usage", async () => {
     const c = client();
-    c.state.plugins = { local: false };
     c.state.jobs = { jobs: [] };
     await renderIn("en", <Sheet c={c} tab="general" />, { theme: true });
     const tabs = screen.getAllByRole("tab").map((t) => t.textContent);
-    expect(tabs.indexOf("Connections")).toBe(tabs.indexOf("Plugins") + 1);
+    expect(tabs.indexOf("Connections")).toBe(tabs.indexOf("Mods") + 1);
     expect(tabs.indexOf("Connections")).toBe(tabs.indexOf("Jobs") - 1);
   });
 

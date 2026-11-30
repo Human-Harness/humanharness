@@ -186,8 +186,6 @@ describe("Settings › Mods", () => {
     const c = new FakeClient({ language: "en" });
     const tabs = visibleTabs(c.state);
     expect(tabs).toContain("mods");
-    const at = tabs.indexOf("mods");
-    if (tabs.includes("plugins")) expect(tabs.indexOf("plugins")).toBe(at + 1);
   });
 });
 

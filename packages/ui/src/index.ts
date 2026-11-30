@@ -19,7 +19,6 @@ export { type BlockComponent, type BlockProps as ModBlockProps, type BlockRegist
 // A harness's own legal blocks (keys under `legal.`, Decision 13) use these: lang="en" and the "shown in English" line.
 export { LegalInEnglish, useLegalLang } from "./EngineOnboarding";
 export { MaterialPanel, type MaterialPanelProps, useMaterial } from "./MaterialPanel";
-export { PluginSlot } from "./plugins/PluginSlot";
 export type { BlockActions, BlockProps, InputContext, InputProps } from "./Message";
 export { AnswerView, InputForm, type InputFormProps } from "./InputForm";
 export type { StartViewCopy } from "./StartView";
@@ -50,7 +49,7 @@ export type { SetupStepKind, SetupStepKindProps } from "./layout/registry";
 export { ChatView };
 // The language mod's Settings row and dialogs (mods step 5): imported, then exported, so they stay core-only.
 export { Quiet, StatusLine, useDialogKeys };
-// A key's field, which the secrets mod's tab and step draw as Plugins does (core-only, as above).
+// A key's field, which the secrets mod's tab and step draw (core-only, as above).
 export { SecretField };
 // The History panel's page shell: imported, then exported, so it stays out of hh.d.ts like Settings' pieces below.
 export { IconButton, SecondaryPage };

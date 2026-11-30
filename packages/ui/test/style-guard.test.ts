@@ -247,7 +247,7 @@ describe("scanner robustness (review of the answers)", () => {
 });
 
 describe("the app stays inside the guide (style guide §15 Control, §16.2)", () => {
-  const found = scanRepo(); // styles.css, plugin-ui/*.css and packages/ui/src/**/*.tsx; harness and plugin CSS included
+  const found = scanRepo(); // styles.css and packages/ui/src/**/*.tsx; harness CSS included
   const { added, fixed } = compareCounts(offenders as string[], found);
   it("no new offender: fix it, don't add it to the list", () => {
     const how =

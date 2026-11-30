@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { HarnessClient, LayoutView, ModReview, ModRow } from "../client";
 import { Group, Icon, Row, Rx, SectionHead } from "../guide";
 import { shownLanguage } from "../language";
-import type { SettingsSub } from "../plugins/PluginsTab";
+import type { SettingsSub } from "../settings-tabs";
 import { useHomeHistory, useLayoutPick, useMods } from "./useMods";
 
 /** A review's token is spent by Turn on, once. */
@@ -18,7 +18,7 @@ function Plain({ children }: { children: string }) {
  * Settings › Mods (minimal-core spec §4, §6): every mod, on or off; Add from folder (main shows the dialog and answers
  * a review and a one-time token, never a path from here) and the warning before a local mod turns on.
  *
- * Laid out as Settings › Plugins (Radix stage 2e): one loose row per mod (its name, a gray "Local" badge for a folder
+ * Laid out as Radix stage 2e says: one loose row per mod (its name, a gray "Local" badge for a folder
  * the person added, what it uses as the hint, its switch on the right); a failure is a red line under the row. Add
  * from folder is an outline button under the list. The review takes the list's place and hands `onSub` the way back,
  * so the top bar reads "← Mods" and Escape goes back to the list.

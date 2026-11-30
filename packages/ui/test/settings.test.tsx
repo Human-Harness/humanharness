@@ -456,7 +456,7 @@ describe("Settings › General › Language (spec §3, §5, §6)", () => {
 });
 
 describe("SettingsPage (UI refresh spec §5.5)", () => {
-  const renderSettings = (opts: { tab: SettingsTab; onClose?: () => void; pluginsNeedingReview?: number }) => {
+  const renderSettings = (opts: { tab: SettingsTab; onClose?: () => void; declaresPlugins?: boolean }) => {
     const client = new FakeClient(ready);
     client.state.models = {
       recommended: { questions: "standard" },
@@ -464,11 +464,7 @@ describe("SettingsPage (UI refresh spec §5.5)", () => {
       offered: { claude: { models: [{ id: "haiku" }, { id: "sonnet" }, { id: "opus" }], efforts: ["low", "medium", "high", "xhigh", "max"] } },
       pinnedTokens: 3000,
     };
-    if (opts.pluginsNeedingReview !== undefined) {
-      client.state.plugins = { local: true };
-      const row = (id: string, status: "on" | "review" | "crashed") => ({ id, name: id, version: "1.0.0", origin: "local" as const, status });
-      client.pluginsView = { local: true, plugins: [row("on-one", "on"), ...Array.from({ length: opts.pluginsNeedingReview }, (_, i) => row(`p${i}`, i % 2 ? "crashed" : "review"))] };
-    }
+    if (opts.declaresPlugins) client.state.plugins = { local: true };
     return renderIn("en", <Sheet client={client} initialTab={opts.tab} onClose={opts.onClose} />, { theme: true });
   };
 
@@ -495,15 +491,10 @@ describe("SettingsPage (UI refresh spec §5.5)", () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
-  it("a section that needs attention carries an orange count", async () => {
-    await renderSettings({ tab: "general", pluginsNeedingReview: 2 });
-    const plugins = await screen.findByRole("tab", { name: /Plugins/ });
-    expect((await within(plugins).findByText("2")).getAttribute("data-accent-color")).toBe("orange");
-    // No count when nothing needs the person.
-    cleanup();
-    await renderSettings({ tab: "general", pluginsNeedingReview: 0 });
-    await new Promise((r) => setTimeout(r, 20));
-    expect(screen.getByRole("tab", { name: "Plugins" }).querySelector(".rt-Badge")).toBeNull();
+  it("has no Plugins tab, even for a harness that still declares `plugins` (the key is still parsed)", async () => {
+    await renderSettings({ tab: "general", declaresPlugins: true });
+    expect(screen.getByRole("tab", { name: "General" })).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: /Plugins/ })).toBeNull();
   });
 
   it("ArrowDown and ArrowUp move along the section list", async () => {

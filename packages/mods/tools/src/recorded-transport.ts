@@ -1,7 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { TOOL_ID } from "@humanharness/harness-sdk";
-import { type FixtureExchange, fixtureTransport, parseFixture } from "@humanharness/harness-sdk/plugin-fixtures";
+import { type FixtureExchange, fixtureTransport, parseFixture } from "@humanharness/harness-sdk/fixtures";
 import type { runFile } from "./broker/broker-exec";
 import { readFixtureFiles } from "./fixture-files";
 

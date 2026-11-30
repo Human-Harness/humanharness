@@ -101,7 +101,7 @@ export interface AgentTool {
   /** What the agent calls: letters, digits, `_` and `-`; never a block's, the app's or an earlier mod's tool name. */
   name: string;
   description: string;
-  /** The arguments' JSON Schema, of `type: "object"`, in the subset a plugin's schemas take. Undeclared keys are dropped. */
+  /** The arguments' JSON Schema, of `type: "object"`, in the app's JSON Schema subset. Undeclared keys are dropped. */
   inputSchema: Record<string, unknown>;
   /** Only in a task's session: a background job can't ask the person. */
   tasksOnly?: boolean;

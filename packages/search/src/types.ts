@@ -80,22 +80,17 @@ export interface ChatMeta {
 }
 
 /**
- * A searchable collection's records in one place (D4): a harness collection in one scope folder, or a running
- * plugin's collection. Built by main; the service reads it again only when `stamp` changes.
+ * A searchable collection's records in one place (D4): a harness collection in one scope folder. Built by main; the
+ * service reads it again only when `stamp` changes.
  */
 export interface DataSource {
-  /** `harness:<folder>/<collection>` or `plugin:<plugin>/<collection>`. */
+  /** `harness:<folder>/<collection>`. */
   id: string;
-  owner: "harness" | "plugin";
-  plugin?: string;
-  /** The plugin's name, for the row's tag. */
-  pluginName?: string;
-  /** The panel a plugin record opens in; absent: none opens. */
-  panel?: string;
+  owner: "harness";
   collection: string;
   /** The scope folder the store reads (`_app`, a scope id, or `main`). */
   folder: string;
-  /** The collection file's size and mtime (and the panel): unchanged, its records aren't read again. */
+  /** The collection file's size and mtime: unchanged, its records aren't read again. */
   stamp: string;
 }
 

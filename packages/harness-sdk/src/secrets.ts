@@ -1,14 +1,15 @@
 import { z } from "zod";
-import { HIDDEN_CHARS, PLUGIN_LOCAL_ID } from "./plugin";
+import { LOCAL_ID } from "./patterns";
+import { HIDDEN_CHARS } from "./text-safety";
 
-/** The most keys a harness declares (as a plugin's `permissions.secrets`). */
+/** The most keys a harness declares. */
 export const SECRETS_MAX = 10;
 /** One English line the person reads in Settings › Connections: no line break, no hidden character. */
 const shown = (max: number) =>
   z.string().min(1).max(max).refine((t) => !/[\r\n]/.test(t) && !HIDDEN_CHARS.test(t), { message: "One line, without hidden characters" });
 
 /** A key the person pastes for the harness's tools (tools spec §9, D9). Its value never reaches a renderer or a tool. */
-export const harnessSecretSchema = z.strictObject({ id: z.string().regex(PLUGIN_LOCAL_ID), label: shown(80), help: shown(200).optional() });
+export const harnessSecretSchema = z.strictObject({ id: z.string().regex(LOCAL_ID), label: shown(80), help: shown(200).optional() });
 export type HarnessSecret = z.output<typeof harnessSecretSchema>;
 
 export const secretsSchema = z

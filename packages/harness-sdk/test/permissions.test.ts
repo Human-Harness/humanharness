@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { execAllowed, fillSecrets, hostAllowed, type PluginPermissions, permissionLines, permissionsAdded, REDACTED, redact, secretRefs } from "../src/index";
+import { execAllowed, fillSecrets, hostAllowed, REDACTED, redact, secretRefs } from "../src/index";
 
 describe("hostAllowed (§4.2, Decision 8)", () => {
   const hosts = ["*.atlassian.net", "api.firehydrant.io", "internal.example.com:8443"];
@@ -196,76 +196,5 @@ describe("secrets (§4.2, D5)", () => {
 
   it("never redacts empty values", () => {
     expect(redact("abc", [""])).toBe("abc");
-  });
-});
-
-describe("permissionsAdded and permissionLines (§7, Decision 6)", () => {
-  const p = (o: Partial<PluginPermissions> = {}): PluginPermissions => ({
-    hosts: ["*.atlassian.net"],
-    exec: [{ cmd: "gh", args: ["api", "--method", "GET", "*"] }],
-    secrets: [{ id: "jira", label: "Jira" }],
-    tasks: false,
-    ...o,
-  });
-  it("nothing added: same, fewer, or a host already covered", () => {
-    expect(permissionsAdded(p(), p())).toEqual([]);
-    expect(permissionsAdded(p(), p({ hosts: [], exec: [], secrets: [] }))).toEqual([]);
-    expect(permissionsAdded(p(), p({ hosts: ["acme.atlassian.net"] }))).toEqual([]);
-    expect(permissionsAdded(p(), p({ hosts: ["*.eu.atlassian.net"] }))).toEqual([]);
-    expect(permissionsAdded(p({ tasks: true }), p())).toEqual([]);
-    expect(permissionsAdded(p(), p({ secrets: [{ id: "jira", label: "Jira, renamed" }] }))).toEqual([]);
-  });
-  it("lists each addition", () => {
-    expect(permissionsAdded(p(), p({ hosts: ["*.atlassian.net", "evil.com"] }))).toEqual([{ kind: "host", value: "evil.com" }]);
-    expect(permissionsAdded(p(), p({ exec: [{ cmd: "gh", args: ["*"] }] }))).toEqual([{ kind: "exec", value: "gh *" }]);
-    expect(permissionsAdded(p(), p({ secrets: [{ id: "x", label: "X" }] }))).toEqual([{ kind: "secret", value: "x" }]);
-    expect(permissionsAdded(p(), p({ tasks: true }))).toEqual([{ kind: "tasks", value: "true" }]);
-  });
-  it("a wider or different host is an addition", () => {
-    const added = (hosts: string[]) => permissionsAdded(p(), p({ hosts }));
-    expect(added(["atlassian.net"])).toEqual([{ kind: "host", value: "atlassian.net" }]);
-    expect(added(["*.net"])).toEqual([{ kind: "host", value: "*.net" }]);
-    expect(added(["acme.atlassian.net:8443"])).toEqual([{ kind: "host", value: "acme.atlassian.net:8443" }]);
-    expect(added(["*.eu.atlassian.net:8443"])).toEqual([{ kind: "host", value: "*.eu.atlassian.net:8443" }]);
-    expect(added(["evilatlassian.net"])).toEqual([{ kind: "host", value: "evilatlassian.net" }]);
-    expect(permissionsAdded(p({ hosts: ["localhost"] }), p({ hosts: ["localhost"] }))).toEqual([]);
-  });
-  it("an exec pattern that differs at all is an addition, even a narrower one", () => {
-    expect(permissionsAdded(p(), p({ exec: [{ cmd: "gh", args: ["api", "--method", "GET", "/x"] }] }))).toEqual([{ kind: "exec", value: "gh api --method GET /x" }]);
-    // Token boundaries count: ["a b"] is not ["a", "b"].
-    expect(permissionsAdded(p({ exec: [{ cmd: "gh", args: ["a", "b"] }] }), p({ exec: [{ cmd: "gh", args: ["a b"] }] }))).toHaveLength(1);
-  });
-  it("review lines as data, with read-only only when GET is pinned", () => {
-    expect(permissionLines(p({ tasks: true }))).toEqual([
-      { kind: "hosts", hosts: ["*.atlassian.net"] },
-      { kind: "exec", command: "gh api", readOnly: true, wide: false },
-      { kind: "secrets", labels: ["Jira"] },
-      { kind: "tasks" },
-    ]);
-    expect(permissionLines(p({ exec: [{ cmd: "gh", args: ["*"] }] }))[1]).toEqual({ kind: "exec", command: "gh", readOnly: false, wide: true });
-    expect(permissionLines(p({ exec: [{ cmd: "gh", args: ["api", "-X", "GET", "*"] }] }))[1]).toMatchObject({ readOnly: true });
-    expect(permissionLines(p({ exec: [{ cmd: "gh", args: ["api", "--method=GET", "*"] }] }))[1]).toMatchObject({ command: "gh api", readOnly: true });
-    expect(permissionLines(p({ exec: [{ cmd: "gh", args: ["api", "*"] }] }))[1]).toMatchObject({ command: "gh api *", readOnly: false, wide: false });
-    expect(permissionLines(p({ exec: [{ cmd: "gh", args: ["api", "--method", "POST", "*"] }] }))[1]).toMatchObject({ readOnly: false });
-    expect(permissionLines({ hosts: [], exec: [], secrets: [], tasks: false })).toEqual([]);
-  });
-  it("read-only only for gh api with GET pinned and nothing else before *: never curl", () => {
-    const ro = (cmd: string, args: string[]) => permissionLines(p({ exec: [{ cmd, args }] }))[1];
-    expect(ro("gh", ["api", "-XGET", "*"])).toMatchObject({ readOnly: true });
-    expect(ro("curl", ["-X", "GET", "*"])).toEqual({ kind: "exec", command: "curl -X GET *", readOnly: false, wide: false });
-    expect(ro("curl", ["--request", "GET", "*"])).toMatchObject({ readOnly: false });
-    expect(ro("gh", ["api", "--method", "GET", "--input", "f", "*"])).toMatchObject({ readOnly: false });
-    expect(ro("gh", ["api", "--method", "GET", "/x"])).toMatchObject({ readOnly: false });
-    expect(ro("gh", ["repo", "--method", "GET", "*"])).toMatchObject({ readOnly: false });
-    expect(ro("ghx", ["api", "--method", "GET", "*"])).toMatchObject({ readOnly: false });
-  });
-  it("curl -X GET * keeps the plain exec rule (no read-only claim, so no extra refusals)", () => {
-    const curl = [{ cmd: "curl", args: ["-X", "GET", "*"] }];
-    expect(execAllowed("curl", ["-X", "GET", "https://example.com/x"], curl)).toBe(true);
-    expect(execAllowed("curl", ["-X", "GET", "https://example.com/x", "-XPOST"], curl)).toBe(false);
-  });
-  it("an exact host with and without :443 is the same host", () => {
-    expect(permissionsAdded(p({ hosts: ["x.com"] }), p({ hosts: ["x.com:443"] }))).toEqual([]);
-    expect(permissionsAdded(p({ hosts: ["X.com:443"] }), p({ hosts: ["x.com"] }))).toEqual([]);
   });
 });

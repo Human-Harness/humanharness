@@ -30,17 +30,11 @@ describe("data records (search spec D4)", () => {
     expect(r.text).not.toContain("ghp_");
   });
 
-  it("scopes: a scoped collection's folder, else the app; main without scopes; plugin data is app-wide", () => {
+  it("scopes: a scoped collection's folder, else the app; main without scopes", () => {
     const rows = recordRows([{ id: "a", name: "Ana" }], people);
     expect(dataDocs(src(), rows, true)[0].scope).toBe("_app");
     expect(dataDocs(src({ id: "harness:physics/people", folder: "physics" }), rows, true)[0].scope).toBe("physics");
     expect(dataDocs(src({ id: "harness:physics/people", folder: "physics" }), rows, false)[0].scope).toBe("main");
-    expect(dataDocs(src({ id: "plugin:jira/issues", owner: "plugin", plugin: "jira", pluginName: "Jira", panel: "main", collection: "issues" }), rows, true)[0]).toMatchObject({
-      id: "data:plugin:jira/issues#a",
-      kind: "data",
-      scope: "_app",
-      data: { source: "plugin:jira/issues", owner: "plugin", plugin: "jira", pluginName: "Jira", panel: "main", collection: "issues", key: "a" },
-    });
   });
 
   it("is found by title and text; a hit carries where it opens; the text is never stored (§4.1)", () => {

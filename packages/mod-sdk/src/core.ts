@@ -325,11 +325,11 @@ export interface CoreHarnessCode {
 export interface CoreAttention {
   /** `shown`: visible after the call; `notify`: new or newly unread. Neither without an inbox (a plain app). */
   raise(
-    origin: { kind: "plugin" | "task" | "job" | "tool"; id: string },
+    origin: { kind: "task" | "job" | "tool"; id: string },
     item: { key: string; severity: "info" | "warn" | "action"; title: string; body?: string },
   ): Promise<{ shown: boolean; notify: boolean }>;
   /** The condition is over: the item goes. */
-  resolve(origin: { kind: "plugin" | "task" | "job" | "tool"; id: string }, key: string): Promise<void>;
+  resolve(origin: { kind: "task" | "job" | "tool"; id: string }, key: string): Promise<void>;
 }
 
 /** A tool call's data context: its scope (null: none), the tool, and the calling task's history trailer. */
@@ -598,7 +598,7 @@ export interface CoreApp {
     /**
      * Runs `work` on the app's folder with nothing else working in it, and answers `busy` while another one, a turn or
      * a restore runs, or the app quits. `precheck` refuses before the open task's checkpoint turn. The app then holds
-     * turns, restores and history writes and closes the runtime, plugins and backend; `work` answers where the folder
+     * turns, restores and history writes and closes the runtime; `work` answers where the folder
      * went (`to`) once the config names it. Moved or not, the app opens again on whichever folder is its own; after a
      * success it drops what was keyed by the old bases (`on.baseGone`). Quit waits for it.
      */
@@ -646,8 +646,8 @@ export type CoreMainCtx<C = undefined> = MainCtx<C> & {
      */
     afterBrief(fn: (info: CoreAfterBriefInfo) => string | null | Promise<string | null>): Disposer;
     /**
-     * The base's data changed: a write to one of the harness's collections (`collection` is its name), or a plugin's
-     * data or on/off state (`collection` null). A burst of writes is a burst of calls; the mod debounces.
+     * The base's data changed: a write to one of the harness's collections (`collection` is its name), or a change
+     * with no one collection (`collection` null). A burst of writes is a burst of calls; the mod debounces.
      */
     dataChanged(fn: (change: { collection: string | null }) => void | Promise<void>): Disposer;
     /**

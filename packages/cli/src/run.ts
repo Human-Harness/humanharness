@@ -6,7 +6,7 @@ import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
 import { type EngineDef, type ModelProfile, availableEngines } from "@humanharness/engines";
 import type { MockNote } from "@humanharness/fake-agent";
-import { hideSecrets } from "@humanharness/harness-sdk/plugin-fixtures";
+import { hideSecrets } from "@humanharness/harness-sdk/fixtures";
 import {
   type BlockAnswer,
   DEFAULT_LANGUAGE,

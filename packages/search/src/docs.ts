@@ -223,7 +223,7 @@ export function recordRows(records: readonly Record<string, unknown>[], c: Recor
 
 /** One `data` document per row. Its scope (§7): `main` without scopes; else a scoped harness folder, or `_app`. */
 export function dataDocs(s: DataSource, rows: readonly DataRow[], scoped: boolean): SearchDoc[] {
-  const scope = !scoped ? MAIN_SCOPE : s.owner === "harness" && s.folder !== APP_SCOPE ? s.folder : APP_SCOPE;
+  const scope = !scoped ? MAIN_SCOPE : s.folder;
   return rows.map((r) => ({
     id: dataDocId(s.id, r.key),
     kind: "data",
@@ -235,9 +235,6 @@ export function dataDocs(s: DataSource, rows: readonly DataRow[], scoped: boolea
     data: {
       source: s.id,
       owner: s.owner,
-      ...(s.plugin ? { plugin: s.plugin } : {}),
-      ...(s.pluginName ? { pluginName: s.pluginName } : {}),
-      ...(s.panel ? { panel: s.panel } : {}),
       collection: s.collection,
       folder: s.folder,
       key: r.key,

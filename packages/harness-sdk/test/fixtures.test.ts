@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
 import { describe, expect, it } from "vitest";
-import { type FixtureExchange, SECRET_LINE, fixtureTransport, hideSecrets, matchFixture, parseFixture, stripSecrets } from "../src/plugin-fixtures";
+import { type FixtureExchange, SECRET_LINE, fixtureTransport, hideSecrets, matchFixture, parseFixture, stripSecrets } from "../src/fixtures";
 
 const fx = (url: string, text = "{}", method = "GET"): FixtureExchange => ({ kind: "fetch", request: { method, url }, response: { status: 200, headers: { "content-type": "application/json" }, text } });
 const runOpts = { cwd: "/x", env: {}, timeoutMs: 1000, maxBytes: 1000 };

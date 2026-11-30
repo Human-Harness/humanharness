@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { type Collection, type DataKey, type LoadedHarness, hasTools, loadHarness } from "@humanharness/harness-sdk";
-import { fixtureTransport } from "@humanharness/harness-sdk/plugin-fixtures";
+import { fixtureTransport } from "@humanharness/harness-sdk/fixtures";
 import type { ToolFixture } from "@humanharness/harness-sdk/tool-fixtures";
 import { type BrokerDataOp, type TraceEntry, readToolFixtures, type runFile } from "@humanharness/mod-tools/cli";
 import { CliError, UsageError } from "./cli";

@@ -525,8 +525,6 @@ export interface AppState {
   profiles?: ProfilesInfo;
   /** The harness takes the person's material (manifest `material`). Absent: none (D0). */
   material?: MaterialInfo;
-  /** The harness takes plugins (manifest `plugins`). Absent: no Plugins tab, no inbox (plugins D0). */
-  plugins?: PluginsInfo;
   /** Parallel tasks (parallel spec). Absent: one task at a time, no task inbox (D7). */
   parallel?: ParallelInfo;
   /** Background jobs (parallel spec §3, part 3). Absent: none (D0). */
@@ -1192,11 +1190,6 @@ export type ConfiguredApp = AppConfig & Required<Pick<AppConfig, "language" | "f
 
 export type { BlockAnswer, ChoiceOption, InputField, InputIssue, InputSpec, RespondResult, SettingFieldView, SettingsView };
 
-/** Plugins (plugins spec §7): the harness takes them; `local`: the person may add their own from a folder. */
-export interface PluginsInfo {
-  local: boolean;
-}
-
 /** A harness secret as Settings › Connections shows it (tools spec §9): never its value. */
 export interface ConnectionView {
   id: string;
@@ -1327,13 +1320,11 @@ export type SearchTarget =
   | { kind: "reveal" }
   /** A harness record: the view listening with `client.search.onOpenRecord` opens it; `key` null for a `single` collection. */
   | { kind: "record"; collection: string; key: string | number | null; scope: string }
-  /** A plugin record: the plugin's panel, with the record's key as `focus`. */
-  | { kind: "panel"; plugin: string; panel: string; focus: string }
   /** Settings at that tab, the field focused (§6). */
   | { kind: "setting"; tab: SearchSettingsTab; field: string }
   /** One of the app's commands; `arg`: the tab, the scope or the part. */
   | { kind: "command"; command: SearchCommandId; arg?: string }
-  /** Nothing opens it (a plugin record whose plugin has no panel). */
+  /** Nothing opens it. */
   | { kind: "none" };
 
 /** What a task row says besides its title (the window words it in the person's language). */
@@ -1354,8 +1345,6 @@ export interface SearchHitView {
   folder?: string;
   /** Another scope's title (with "All scopes" on). */
   scope?: string;
-  /** A plugin record: the plugin's name (the row says "From <plugin>"). */
-  plugin?: string;
   /** What ⌘Enter may name (§5.4): a path, a reference file's name, a note's or a task's title. Null: never named. */
   hint: { kind: "path" | "name" | "note" | "task"; text: string } | null;
   target: SearchTarget;

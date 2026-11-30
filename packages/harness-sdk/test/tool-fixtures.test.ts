@@ -85,7 +85,7 @@ describe("toolFixtureSchema (tools spec §11, Decision 1)", () => {
     expect(ok({ inputs: { "Bad Name": 1 }, expect: { result: 1 } })).toBe(false);
   });
 
-  it("exchanges use the plugin fixture exchange schema", () => {
+  it("exchanges use the fixture exchange schema", () => {
     expect(ok({ exchanges: [FETCH, { kind: "exec", request: { cmd: "git", args: ["log"] }, response: { code: 0, stdout: "", stderr: "" } }], expect: { result: 1 } })).toBe(true);
     expect(ok({ exchanges: [{ ...FETCH, request: { method: "get", url: "https://x" } }], expect: { result: 1 } })).toBe(false);
     expect(ok({ exchanges: [{ ...FETCH, extra: 1 }], expect: { result: 1 } })).toBe(false);
@@ -93,8 +93,8 @@ describe("toolFixtureSchema (tools spec §11, Decision 1)", () => {
 
   it("is Node-free (screens and bundles may import it)", () => {
     const src = readFileSync(new URL("../src/tool-fixtures.ts", import.meta.url), "utf8");
-    expect(src).not.toMatch(/from "node:|from "\.\/plugin-fixtures"|from "\.\/index"/);
-    const schema = readFileSync(new URL("../src/plugin-fixture-schema.ts", import.meta.url), "utf8");
+    expect(src).not.toMatch(/from "node:|from "\.\/fixtures"|from "\.\/index"/);
+    const schema = readFileSync(new URL("../src/fixture-schema.ts", import.meta.url), "utf8");
     expect(schema).not.toMatch(/from "node:/);
   });
 });

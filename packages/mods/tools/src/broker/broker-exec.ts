@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import path from "node:path";
-import { type PluginPermissions, execAllowed } from "@humanharness/harness-sdk";
+import { type ExecPattern, execAllowed } from "@humanharness/harness-sdk";
 
 /**
  * The broker's `ctx.exec` (plugins spec §4.2, Decision 9; threat model B7): only a command and args an approved
@@ -94,9 +94,9 @@ export function runFile(file: string, args: string[], o: RunOptions): Promise<Ru
   });
 }
 
-export interface PluginExecOptions {
+export interface BrokerExecOptions {
   /** The approved `permissions.exec`. */
-  patterns: PluginPermissions["exec"];
+  patterns: ExecPattern[];
   /** The command's absolute path on the login shell's PATH, or null. */
   resolve(cmd: string): Promise<string | null>;
   run: typeof runFile;
@@ -105,7 +105,7 @@ export interface PluginExecOptions {
   signal?: AbortSignal;
 }
 
-export async function pluginExec(cmd: string, args: string[], o: PluginExecOptions): Promise<ExecOutcome> {
+export async function brokerExec(cmd: string, args: string[], o: BrokerExecOptions): Promise<ExecOutcome> {
   if (typeof cmd !== "string" || !Array.isArray(args) || !args.every((a) => typeof a === "string") || !execAllowed(cmd, args, o.patterns)) {
     const shown = typeof cmd === "string" && Array.isArray(args) ? [cmd, ...args.map(String)].join(" ") : "This command";
     return { ok: false, reason: `${shown.slice(0, 200)} is not declared in permissions.exec` };

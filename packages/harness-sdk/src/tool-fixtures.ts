@@ -1,7 +1,7 @@
 // Node-free, like the SDK's other tool entries: `@humanharness/harness-sdk/tool-fixtures`.
 import { z } from "zod";
 import { COLLECTION_NAME } from "./data";
-import { fixtureSchema } from "./plugin-fixture-schema";
+import { fixtureSchema } from "./fixture-schema";
 import { TOOL_ID } from "./tools";
 
 /** A scope a tool call can run in: a scope name, or `_app` for app-wide work. */

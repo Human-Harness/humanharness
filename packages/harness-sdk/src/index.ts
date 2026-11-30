@@ -11,7 +11,6 @@ import { JOB_RESULT_TOOL, jobProblems, jobsSchema } from "./jobs";
 import { DEFAULT_MODE_WORDS, MODE_ID } from "./modes";
 import { parallelSchema } from "./parallel";
 import { PHASE_ID, TIME_BOX_MAX } from "./phases";
-import { harnessPluginsSchema, harnessSlotsSchema } from "./plugin";
 import { REVIEW_TOOLS, validApproveGlob } from "./review";
 import { PROFILE_COLLECTION, profileFormSpec, profilesSchema } from "./profiles";
 import { SETTING_NAME, checkSettingFields, settingFieldSchema, settingsSchema } from "./settings";
@@ -42,9 +41,10 @@ export * from "./profiles";
 export * from "./material";
 export * from "./sidekick";
 export * from "./context-panel";
-export * from "./plugin";
-export * from "./plugin-permissions";
-export * from "./plugin-actions";
+export * from "./patterns";
+export * from "./permissions";
+export * from "./schema-subset";
+export * from "./text-safety";
 export * from "./parallel";
 export * from "./jobs";
 export * from "./recipes";
@@ -235,10 +235,6 @@ const manifestFields = z.object({
   material: materialSchema.optional(),
   /** Mods this harness turns on, each with its config for the mod's own schema (minimal-core spec §4.1). Absent: none (D0). */
   mods: z.record(z.string().regex(MANIFEST_MOD_ID, "A mod id is lowercase letters, digits and -"), z.record(z.string(), z.unknown())).optional(),
-  /** Plugins the harness ships and whether the person may add their own (plugins spec §3.4). Absent: none (D0). */
-  plugins: harnessPluginsSchema.optional(),
-  /** The harness's own plugin slots (plugins spec §3.4). Absent: only the core's (D0). */
-  slots: harnessSlotsSchema.optional(),
   /** Suggested caps on turns running at once (parallel spec §3). Absent: one task at a time, as before (D7). */
   parallel: parallelSchema.optional(),
   /** Background jobs, by id (parallel spec §3): no chat, no person in the loop. Absent: none, and nothing changes (D0). */
@@ -548,9 +544,12 @@ const manifestFields = z.object({
   for (const p of hatchProblems(m)) ctx.addIssue({ code: "custom", path: p.path, message: p.message });
 });
 
+/** Keys with no successor key: what replaced them lives in the harness's folder. */
+const REMOVED_KEYS = ["plugins", "slots"] as const;
+
 /**
- * Refuses the old top-level keys by name (`sidekick`, `context`, `documents`, `tools`, `secrets`, `backend`): `z.object`
- * would drop them and the config would silently be gone.
+ * Refuses the old top-level keys by name (`sidekick`, `context`, `documents`, `tools`, `secrets`, `backend`, `plugins`, `slots`):
+ * `z.object` would drop them and the config would silently be gone.
  */
 const manifestSchema = z.preprocess((value, ctx) => {
   if (typeof value === "object" && value !== null) {
@@ -564,6 +563,11 @@ const manifestSchema = z.preprocess((value, ctx) => {
       ctx.addIssue({ code: "custom", path: ["documents"], message: "Documents' config is a mod's: move the top-level `documents` key to `mods.documents`" });
     }
     for (const p of oldKeyProblems(value)) ctx.addIssue({ code: "custom", path: [p.key], message: p.message });
+    for (const key of REMOVED_KEYS) {
+      if ((value as Record<string, unknown>)[key] === undefined) continue;
+      const message = `\`${key}\` is no longer a manifest key: plugins were replaced by mods. Ship a mod under mods/ and turn it on in \`mods\``;
+      ctx.addIssue({ code: "custom", path: [key], message });
+    }
   }
   return value;
 }, manifestFields.transform((m): z.output<typeof manifestFields> & FeatureFields => markParsed({ ...m, ...featureFields(m.mods) })));

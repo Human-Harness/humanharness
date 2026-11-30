@@ -1039,9 +1039,6 @@ export function ChatView({
       case "setting":
         // HarnessApp opens Settings itself; never reaches here.
         return false;
-      case "panel":
-        // A plugin record's row: the window draws no plugin panels.
-        return false;
       case "command":
         return runCommand(intent.command, intent.arg);
     }

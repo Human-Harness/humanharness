@@ -1,9 +1,9 @@
-// Node only (Buffer): the shell's main and the CLI import this as `@humanharness/harness-sdk/plugin-fixtures`; the
-// SDK's main entry stays free of it, since screens and plugin bundles import that one.
+// Node only (Buffer): the shell's main, the mods and the CLI import this as `@humanharness/harness-sdk/fixtures`; the
+// SDK's main entry stays free of it, since screens and bundles import that one.
 import { Buffer } from "node:buffer";
 import type { z } from "zod";
-import { fixtureSchema } from "./plugin-fixture-schema";
-import { REDACTED, redact } from "./plugin-permissions";
+import { fixtureSchema } from "./fixture-schema";
+import { REDACTED, redact } from "./permissions";
 
 export { fixtureSchema };
 export type FixtureExchange = z.infer<typeof fixtureSchema>;
@@ -162,7 +162,7 @@ export const SECRET_LINE = "(a line held a key; not shown)";
 const hexOf = (s: string) => bytesOf(s).toString("hex");
 
 /**
- * A line of plugin output (a log line, an error, a URL) safe to show or keep: each key's forms that `stripSecrets`
+ * A line of a tool's output (a log line, an error, a URL) safe to show or keep: each key's forms that `stripSecrets`
  * knows, the broker's `redact` forms and hex (either case) replaced by `[redacted]`. A line that still holds a key in a
  * form `holdsSecret` decodes (base64 at any offset, a Basic credential, mixed escapes) or as hex in any case is
  * `SECRET_LINE` as a whole. A key split across lines, cut off, or with its case changed is not seen.

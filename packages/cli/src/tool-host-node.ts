@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
 import { type LoadedHarness, TOOL_ID, loadHarness } from "@humanharness/harness-sdk";
-import { hideSecrets } from "@humanharness/harness-sdk/plugin-fixtures";
+import { hideSecrets } from "@humanharness/harness-sdk/fixtures";
 import { type BrokerAnswer, ToolBroker, type ToolBrokerDeps, ToolRegistry, type ToolRegistryDeps, type ToolsState, type TraceEntry, bindShellCode, readToolsJson, type runFile, toolFiles } from "@humanharness/mod-tools/cli";
 import { toolsShellCode } from "@humanharness/shell/tool-code";
 import { MANIFEST } from "./paths";

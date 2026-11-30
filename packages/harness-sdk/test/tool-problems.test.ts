@@ -65,7 +65,7 @@ describe("toolProblems (tools spec §3.3)", () => {
     const none = toolProblems(manifest({}, { mods: { tools: base.mods.tools } }), { version: 1, tools: { "due-today": meta({ uses: { secrets: ["github"] } }) } });
     expect(none.map((p) => p.message)).toEqual(['due-today: uses.secrets: "github" is not declared in secrets']);
   });
-  it("hosts and exec use the plugin patterns (HOST_PATTERN, bare cmd, * last)", () => {
+  it("hosts and exec use the broker's patterns (HOST_PATTERN, bare cmd, * last)", () => {
     expect(msgs({ web: true }, { hosts: ["https://x.com"] })).toContain('due-today: uses.hosts: "https://x.com" is not a host pattern');
     expect(msgs({}, { hosts: ["API.x.com"] })).toContain('due-today: uses.hosts: "API.x.com" is not a host pattern');
     expect(msgs({}, { exec: [{ cmd: "/usr/bin/gh", args: [] }] })).toContain('due-today: uses.exec: "/usr/bin/gh" is not a bare command name');

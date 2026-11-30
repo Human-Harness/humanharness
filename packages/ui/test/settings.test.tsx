@@ -456,7 +456,7 @@ describe("Settings › General › Language (spec §3, §5, §6)", () => {
 });
 
 describe("SettingsPage (UI refresh spec §5.5)", () => {
-  const renderSettings = (opts: { tab: SettingsTab; onClose?: () => void; declaresPlugins?: boolean }) => {
+  const renderSettings = (opts: { tab: SettingsTab; onClose?: () => void }) => {
     const client = new FakeClient(ready);
     client.state.models = {
       recommended: { questions: "standard" },
@@ -464,7 +464,6 @@ describe("SettingsPage (UI refresh spec §5.5)", () => {
       offered: { claude: { models: [{ id: "haiku" }, { id: "sonnet" }, { id: "opus" }], efforts: ["low", "medium", "high", "xhigh", "max"] } },
       pinnedTokens: 3000,
     };
-    if (opts.declaresPlugins) client.state.plugins = { local: true };
     return renderIn("en", <Sheet client={client} initialTab={opts.tab} onClose={opts.onClose} />, { theme: true });
   };
 
@@ -491,8 +490,8 @@ describe("SettingsPage (UI refresh spec §5.5)", () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
-  it("has no Plugins tab, even for a harness that still declares `plugins` (the key is still parsed)", async () => {
-    await renderSettings({ tab: "general", declaresPlugins: true });
+  it("has no Plugins tab", async () => {
+    await renderSettings({ tab: "general" });
     expect(screen.getByRole("tab", { name: "General" })).toBeTruthy();
     expect(screen.queryByRole("tab", { name: /Plugins/ })).toBeNull();
   });

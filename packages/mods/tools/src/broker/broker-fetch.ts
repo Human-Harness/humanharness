@@ -20,7 +20,7 @@ export interface FetchedResponse {
 }
 export type FetchOutcome = { ok: true; response: FetchedResponse } | { ok: false; reason: string };
 
-export interface PluginFetchOptions {
+export interface BrokerFetchOptions {
   /** The approved `permissions.hosts`. */
   hosts: readonly string[];
   /** The values of the keys the request names, approved and stored; nothing else. */
@@ -120,7 +120,7 @@ async function readCapped(res: Response, max: number): Promise<Uint8Array | null
   return out;
 }
 
-export async function pluginFetch(req: FetchRequest, o: PluginFetchOptions): Promise<FetchOutcome> {
+export async function brokerFetch(req: FetchRequest, o: BrokerFetchOptions): Promise<FetchOutcome> {
   const timeoutMs = o.timeoutMs ?? FETCH_LIMITS.timeoutMs;
   const maxBytes = o.maxBytes ?? FETCH_LIMITS.maxBytes;
   const checked = check(req, o.hosts);

@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import type { Writable } from "node:stream";
 import type { LoadedHarness } from "@humanharness/harness-sdk";
-import { type FixtureExchange, hideSecrets } from "@humanharness/harness-sdk/plugin-fixtures";
+import { type FixtureExchange, hideSecrets } from "@humanharness/harness-sdk/fixtures";
 import { PREPARE_FAILED, type TaskDeps, type UsageLog, dataWriteQueue, preRecord, toolDataRequests } from "@humanharness/shell/tasks";
 import { type BrokerDataOp, ToolTrace, type TraceEntry, prepareTask, readToolsJson, type runFile } from "@humanharness/mod-tools/cli";
 import { APP_SCOPE, type DataStore, MAIN_SCOPE, type ScopeStore } from "@humanharness/workspace";

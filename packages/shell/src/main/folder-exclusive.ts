@@ -35,8 +35,6 @@ export interface ExclusiveDeps {
 
 /** What the work needs from the shell, besides the folder (folder-tools.ts). */
 export interface FolderTools {
-  /** A base's key under `<appDir>/plugin-state`, from its real path. */
-  pluginStateKey(realBase: string): string;
   /** Why `folder` can't be the app's folder; null when it can. */
   check(folder: string): Promise<FolderProblem | null>;
   /** The files the folder's histories track, relative to it. Read only once the runtime is closed. */
@@ -47,8 +45,6 @@ export interface FolderTools {
   saveFolder(folder: string): Promise<void>;
   /** Where the history of `folder` is kept. */
   historyDir(folder: string): string;
-  /** `<appDir>/plugin-state`; absent without plugins. */
-  pluginStateRoot?: string;
   /** Puts `path` in the Trash. */
   trash(path: string): Promise<void>;
 }

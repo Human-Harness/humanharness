@@ -1246,6 +1246,7 @@
   },
   "mods": {
     "tab": "Mods",
+    "version": "Version {{version}}",
     "line": "Mods add parts to this app: a panel, a check before sending, a helper.",
     "listTitle": "Mods",
     "empty": "No mods yet. A mod adds a part to this app: a panel, a check before sending, a helper.",
@@ -1282,102 +1283,6 @@
       "folder": "From {{folder}}",
       "on": "Turn on",
       "cancel": "Cancel"
-    }
-  },
-  "plugins": {
-    "attention": {
-      "title": "Attention",
-      "unread_one": "{{count}} unread",
-      "unread_other": "{{count}} unread",
-      "empty": "Nothing needs you now.",
-      "dismiss": "Dismiss",
-      "unreadItem": "Unread",
-      "severity": { "info": "Info", "warn": "Warning", "action": "Needs you" },
-      "open": "Open",
-      "gone": "This item can't be opened any more"
-    },
-    "tab": "Plugins",
-    "empty": "No plugins yet.",
-    "add": "Add from folder…",
-    "failed": "Something went wrong",
-    "version": "Version {{version}}",
-    "origin": { "bundled": "Bundled", "local": "Local:", "dev": "Development:" },
-    "status": { "on": "On", "off": "Off", "review": "Needs review", "crashed": "Turned off after crashes · turn it on to try again", "error": "Error:" },
-    "updated": "Updated",
-    "lastSync": "Last sync {{time}}",
-    "lastError": "Last sync failed:",
-    "review": {
-      "intro": "Turning it on lets it:",
-      "from": "From:",
-      "more": "This version asks for more:",
-      "hosts": "Connects to:",
-      "exec": "Runs:",
-      "readOnly": "(read only)",
-      "wide": "(any arguments)",
-      "secrets_one": "Stores {{count}} key:",
-      "secrets_other": "Stores {{count}} keys:",
-      "tasks": "Can propose agent tasks",
-      "searchable": "Searchable:",
-      "none": "It asks for nothing beyond its own data.",
-      "added": { "host": "Connects to:", "exec": "Runs:", "secret": "Stores the key:", "tasks": "Can propose agent tasks" },
-      "turnOn": "Turn on",
-      "cancel": "Cancel"
-    },
-    "detail": {
-      "permissions": "What it may do",
-      "settings": "Settings",
-      "reset": "Reset settings"
-    },
-    "keys": {
-      "title": "Keys",
-      "note": "A key is kept encrypted on this computer and is never shown again."
-    },
-    "test": {
-      "button": "Test connection",
-      "running": "Testing…",
-      "ok": "OK",
-      "records_one": "OK, {{count}} record",
-      "records_other": "OK, {{count}} records",
-      "none": "It has no sources to test."
-    },
-    "errors": { "title": "Last errors", "empty": "No errors." },
-    "notify": "Notify me",
-    "notifyHelp": "A system notification when something needs you.",
-    "remove": {
-      "button": "Remove…",
-      "title": "Remove this plugin?",
-      "text": "This deletes its settings, keys and data; its folder stays.",
-      "yes": "Remove",
-      "no": "Cancel"
-    },
-    "workHours": {
-      "title": "Work hours",
-      "help": "Sources that only sync in work hours run on these days, between these times.",
-      "days": "Days",
-      "from": "From",
-      "to": "To",
-      "timezone": "Time zone"
-    },
-    "frame": {
-      "stopped": "This panel kept reloading itself, so it was stopped."
-    },
-    "panels": {
-      "section": "Plugins",
-      "tabs": "Plugin panels"
-    },
-    "chips": {
-      "open": "Open {{name}}"
-    },
-    "prepared": {
-      "region": "Prepared task",
-      "by": "Proposed by {{name}}",
-      "prompt": "What the agent will be asked",
-      "start": "Start",
-      "cancel": "Cancel",
-      "needScope": "Open a {{scope}} first",
-      "closes": "Starting it closes the open task.",
-      "tier": "Model tier: {{tier}}",
-      "announce": "Prepared task from {{name}}"
     }
   },
   "parallel": {
@@ -1606,7 +1511,6 @@
     "notNow": "That can't be done right now.",
     "readOnly": "{{folder}} · read only",
     "shownIn": "Shown in {{name}}",
-    "fromPlugin": "From {{plugin}}",
     "command": {
       "newQuestion": "New question",
       "openHistory": "Open History",

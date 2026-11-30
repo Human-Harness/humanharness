@@ -13,7 +13,7 @@ async function sources(): Promise<[string, string][]> {
   return out;
 }
 
-/** The shell's main, and the tools mod: its host registers the one channel besides handle() and the plugins'. */
+/** The shell's main, and the tools mod: its host registers the one channel besides handle(). */
 async function ipcSources(): Promise<[string, string][]> {
   const toolsMod = path.resolve(__dirname, "../../mods/tools/src");
   const out = await sources();
@@ -25,22 +25,22 @@ async function ipcSources(): Promise<[string, string][]> {
 
 /** B5: every app channel is registered through index.ts's handle(), which answers only the app's page. */
 describe("the IPC surface (plugins spec B5)", () => {
-  it("no ipcMain or webContents.ipc use outside handle() and the plugin channel", async () => {
+  it("no ipcMain or webContents.ipc use outside handle() and the tool host's channel", async () => {
     const uses: string[] = [];
     for (const [f, text] of await ipcSources()) {
       for (const m of text.matchAll(/\b(ipcMain|\.ipc)\s*\.\s*(handle|handleOnce|on|once|addListener|prependListener|prependOnceListener)\(\s*("[^"]*"|[A-Za-z_.]+)/g)) {
         uses.push(`${f}:${m[3]}`);
       }
     }
-    expect(uses.sort()).toEqual(["index.ts:channel", 'mods/tools/src/tool-host.ts:"hh-tools:rpc"', 'plugin-host.ts:"hh-plugin:rpc"']);
+    expect(uses.sort()).toEqual(["index.ts:channel", 'mods/tools/src/tool-host.ts:"hh-tools:rpc"']);
   });
 
   it("ipcMain is named only where those channels are registered", async () => {
     const named = (await ipcSources()).filter(([, text]) => /\bipcMain\b/.test(text)).map(([f]) => f);
-    // app-lifecycle.ts only hands ipcMain to the plugin and tool hosts it builds.
-    expect(named.sort()).toEqual(["app-lifecycle.ts", "index.ts", "mods/tools/src/tool-host.ts", "plugin-host.ts"]);
+    // app-lifecycle.ts only hands ipcMain to the tool host it builds.
+    expect(named.sort()).toEqual(["app-lifecycle.ts", "index.ts", "mods/tools/src/tool-host.ts"]);
     // An alias (`const x = wc.ipc; x.on(…)`) would pass the test above: name `.ipc` only where it is allowed too.
-    // plugin-host.ts registers on ipcMain, not on a webContents' own `.ipc`: nothing names `.ipc`.
+    // Nothing names `.ipc`.
     // The one exception is not Electron's: the tools mod's call of `ctx.ipc`, its own channels on the mod host.
     const own = (f: string, text: string) => (f === "mods/tools/src/main.ts" ? text.replaceAll("ctx.ipc(", "") : text);
     const ipc = (await ipcSources()).filter(([f, text]) => /\.ipc\b/.test(own(f, text))).map(([f]) => f);
@@ -63,26 +63,19 @@ function group(text: string, start: number, opener = /[({]/): string {
 
 /**
  * B9/P6: a prepared task starts only from a mod's `ctx.tasks.start`, in its main: no channel of the app carries a
- * prompt. plugin-ipc.ts stays in the tree until `shell-delete`, and nothing installs it.
+ * prompt.
  */
 describe("the prepared task's one way in (plugins spec P6)", () => {
-  it("startPrepared is called only by a mod's tasks.start and the uninstalled plugin channels", async () => {
+  it("startPrepared is called only by a mod's tasks.start", async () => {
     const all = await sources();
     // A call by name, optional (`?.(`) or by bracket (`["startPrepared"](`) all count.
     const CALL = /(?:\bstartPrepared|\[\s*(["'`])startPrepared\1\s*\])\s*(?:\?\.\s*)?\(/g;
     const calling = all.filter(([, text]) => new RegExp(CALL.source).test(text)).map(([f]) => f);
     const modStart = path.join("mods", "task-start.ts");
-    expect(calling.sort()).toEqual([modStart, "plugin-ipc.ts", "task-board.ts", "task-manager.ts"]);
+    expect(calling.sort()).toEqual([modStart, "task-board.ts", "task-manager.ts"]);
     const text = (f: string) => all.find(([n]) => n === f)![1];
     const count = (t: string) => [...t.matchAll(CALL)].length;
 
-    const ipc = text("plugin-ipc.ts");
-    const handler = group(ipc, ipc.indexOf('handle("hh:pluginsStartPrepared"'));
-    expect(count(handler)).toBeGreaterThan(0);
-    expect(count(ipc)).toBe(count(handler));
-
-    // No file installs the plugin channels: only plugin-ipc.ts names its register function.
-    expect(all.filter(([, t]) => /\bregisterPluginsIpc\b/.test(t)).map(([n]) => n)).toEqual(["plugin-ipc.ts"]);
     // A mod's way in: one call, made only through the `startTask` app-mods.ts gives the mods' services. It registers no
     // channel, and nothing else builds it, so no channel of the app reaches it.
     expect(count(text(modStart))).toBe(1);
@@ -110,6 +103,15 @@ describe("the prepared task's one way in (plugins spec P6)", () => {
     const deps = (await sources()).find(([n]) => n === "task-deps.ts")![1];
     const profileFor = group(deps, deps.indexOf("profileFor: async (action, floor, tier, policies)"), /\{/);
     expect(profileFor).toMatch(/manifestTier: manifestTier\(d\.harness\(\), action, tier\)/);
+  });
+});
+
+/** The plugin runtime is gone (minimal-core 6b): no channel of its panels, its settings or its Attention inbox is left. */
+describe("no plugin channel", () => {
+  it("no plugin or attention-inbox channel is declared, sent by the preload or handled in main", async () => {
+    const files = [...(await sources()).map(([, text]) => text)];
+    for (const f of ["../../protocol/src/channels.ts", "../src/preload/index.ts"]) files.push(await fs.readFile(path.resolve(__dirname, f), "utf8"));
+    for (const text of files) expect(text).not.toMatch(/["']hh(-plugin)?:(plugins?|attention|rpc)/);
   });
 });
 

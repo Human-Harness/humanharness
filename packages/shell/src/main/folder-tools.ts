@@ -6,7 +6,6 @@ import type { ConfiguredApp } from "@humanharness/protocol";
 import { type History, profileDir } from "@humanharness/workspace";
 import { type ConfigStore, historyDir } from "./config";
 import type { FolderTools } from "./folder-exclusive";
-import { pluginStateKey } from "./plugin-state";
 import type { Profiles } from "./profiles";
 import { checkFolder } from "./validate";
 
@@ -14,7 +13,6 @@ export interface FolderToolsDeps {
   config(): ConfigStore;
   userData(): string;
   profilesCtl(): Profiles | null;
-  pluginStateRoot(): string | null;
   trash(path: string): Promise<void>;
   baseOf(c: { folder: string; profile?: string }): string;
   standaloneHistory(key: string): Promise<History>;
@@ -29,9 +27,7 @@ export function folderTools(d: FolderToolsDeps, c: ConfiguredApp): FolderTools {
   // With profiles every profile has its own history (spec §4); without them, the folder has one (D0).
   const people = d.profilesCtl();
   const profileIds = async () => (people ? (await people.state()).list.map((p) => p.id) : []);
-  const pluginStateRoot = d.pluginStateRoot();
   return {
-    pluginStateKey,
     check: (folder) => checkFolder(folder, os.homedir()),
     tracked: people
       ? async () => {
@@ -52,7 +48,6 @@ export function folderTools(d: FolderToolsDeps, c: ConfiguredApp): FolderTools {
     ...(people ? { subfolders: profileIds } : {}),
     saveFolder: async (folder) => void (await d.config().replaceFolder(folder)),
     historyDir: (folder) => historyDir(userData, folder),
-    ...(pluginStateRoot ? { pluginStateRoot } : {}),
     trash: (p) => d.trash(p),
   };
 }

@@ -6,7 +6,6 @@ import { EngineGuards } from "../src/main/engine-guards";
 import { type ExclusiveDeps, folderExclusive } from "../src/main/folder-exclusive";
 import { MoveFailed } from "../../mods/move-folder/src/main/move-folder";
 import { type CoreAppParts, coreAppFor } from "../src/main/mods/core-app";
-import { pluginStateKey } from "../src/main/plugin-state";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -23,7 +22,7 @@ function setup(over: Partial<ExclusiveDeps> = {}) {
   const guards = new EngineGuards();
   const deps: ExclusiveDeps = {
     validConfig: async () => ({ folder: "/old", engineId: "claude" }) as never,
-    tools: (c) => ({ pluginStateKey, folder: c.folder }) as never,
+    tools: (c) => ({ folder: c.folder }) as never,
     quitting: () => false,
     profilesCtl: () => null,
     host: () => null,
@@ -194,14 +193,14 @@ describe("folder.exclusive", () => {
     expect(t.log).toContain("drop stores /old");
   });
 
-  it("hands the work what it needs from the shell: the plugin state key", async () => {
+  it("hands the work what it needs from the shell: the tools of the folder it runs on", async () => {
     const t = setup();
-    let key = "";
+    let got: unknown;
     await t.exclusive(async (_, tools) => {
-      key = tools.pluginStateKey("/real/base");
+      got = tools;
       return DONE;
     });
-    expect(key).toBe(pluginStateKey("/real/base"));
+    expect(got).toEqual({ folder: "/old" });
   });
 
   it("throws before touching anything when the app is not set up", async () => {

@@ -1228,131 +1228,6 @@ export interface ToolsInfo {
   ids: string[];
   off?: string;
 }
-export type PluginStatus = "on" | "off" | "review" | "crashed" | "error";
-export interface PluginRow {
-  id: string;
-  name: string;
-  version: string;
-  origin: "bundled" | "local" | "dev";
-  folder?: string;
-  status: PluginStatus;
-  /** Its code changed since the person last opened its detail (no new permissions). */
-  updated?: true;
-  lastSync?: string;
-  lastError?: string;
-  /** Why it can't load or start. */
-  error?: string;
-}
-export interface PluginsView {
-  local: boolean;
-  plugins: PluginRow[];
-}
-/** One line of the permission review, as plain data the UI words (never markup, B12). */
-export type PluginLine = { kind: "hosts"; hosts: string[] } | { kind: "exec"; command: string; readOnly: boolean; wide: boolean } | { kind: "secrets"; labels: string[] } | { kind: "tasks" }
-  /** Global search (search spec §7): what the core indexes of this plugin's data; shown with the permissions. */
-  | { kind: "searchable"; collections: { name: string; fields: string[] }[] };
-export interface PluginReview {
-  id: string;
-  name: string;
-  version: string;
-  folder: string;
-  /** The dist this review shows; Approve sends it back, and a plugin that changed since is refused. */
-  distHash: string;
-  lines: PluginLine[];
-  /** What this version adds to the approved permissions. */
-  added?: { kind: string; value: string }[];
-}
-export type PluginPick = { ok: true; token: string; review: PluginReview } | { ok: false; message: string } | { ok: false; cancelled: true };
-/** With both `message` and `review`: refused because the plugin changed since the review; `review` is the current one. */
-/** `started`: only from Start of a prepared task, failing after the task manager took it (a turn may have run). */
-export type PluginResult = { ok: true } | { ok: false; message: string; started?: true } | { ok: false; review: PluginReview; message?: string };
-export interface PluginWorkHours {
-  days: number[];
-  from: string;
-  to: string;
-  timezone: string;
-}
-export interface PluginDetail {
-  row: PluginRow;
-  review: PluginReview;
-  settings?: SettingsView;
-  values: Record<string, unknown>;
-  workHours?: PluginWorkHours;
-  /** Which keys are stored: never their values (B6). */
-  secrets: { id: string; label: string; help?: string; stored: boolean }[];
-  sources: { id: string; ttl: number; running: boolean; lastOk?: string; lastError?: string }[];
-  errors: { at: string; source?: string; message: string }[];
-  notify: boolean;
-}
-export interface PluginTestResult {
-  source: string;
-  ok: boolean;
-  writes?: number;
-  error?: string;
-}
-export interface AttentionItemView {
-  plugin: string;
-  pluginName: string;
-  key: string;
-  severity: "info" | "warn" | "action";
-  title: string;
-  body?: string;
-  at: string;
-  read: boolean;
-  hasTarget: boolean;
-}
-export interface AttentionView {
-  items: AttentionItemView[];
-  badge: number;
-  show: boolean;
-}
-/** A running plugin's panel in a slot (plugins part 2): served from `url` into a sandboxed frame. */
-export interface PluginPanelView {
-  plugin: string;
-  pluginName: string;
-  id: string;
-  title: string;
-  slot: string;
-  url: string;
-}
-/** A chip the core draws as text; a click opens `panel` (the plugin's first) when there is one. */
-export interface PluginChipView {
-  plugin: string;
-  pluginName: string;
-  id: string;
-  slot: string;
-  text: string;
-  severity: "info" | "warn" | "action";
-  panel?: string;
-}
-/** The one prepared task waiting for the person's Start (P6, P13): `prompt` is exactly the task's question. */
-export interface PreparedTaskView {
-  token: string;
-  plugin: string;
-  pluginName: string;
-  title: string;
-  prompt: string;
-  tier: "light" | "standard" | "deep";
-  /** "app": runs app-wide (`scope: "none"`); "open": needs the open scope. */
-  scope: "open" | "app";
-  expiresAt: string;
-}
-export interface PluginSurfaceView {
-  panels: PluginPanelView[];
-  chips: PluginChipView[];
-  prepared?: PreparedTaskView;
-  /** Per plugin, bumped when its dist changed in dev: the renderer remounts its frames. */
-  reloads: Record<string, number>;
-}
-export type PanelCall = "data.query" | "settings.get" | "refresh" | "requestAction";
-export type PanelAnswer = { ok: true; value: unknown } | { ok: false; error: string };
-export type AttentionTarget = { kind: "panel"; plugin: string; panel: string; focus?: string } | { kind: "prepared" } | { kind: "none" };
-/** A run of `plugin` wrote `collections` (plugins part 2, Decision 8). */
-export interface PluginDataChange {
-  plugin: string;
-  collections: string[];
-}
-
 /** Why a review action did nothing (review spec; errors over IPC are data). */
 export type ReviewRefusal =
   | "outside"
@@ -1431,7 +1306,7 @@ export type SearchIndexKind = SearchKind | "data";
 /** Every kind a result row can be: the index's, and Settings and Actions, which the window builds (§4.2). */
 export type SearchRowKind = SearchIndexKind | "setting" | "command";
 /** The Settings tabs a setting row opens. */
-export type SearchSettingsTab = "general" | "harness" | "engine" | "models" | "sidekick" | "plugins" | "connections" | "jobs" | "usage";
+export type SearchSettingsTab = "general" | "harness" | "engine" | "models" | "sidekick" | "connections" | "jobs" | "usage";
 /** The app's commands (§6 "Actions"). */
 export type SearchCommandId = "new-question" | "open-history" | "open-notes" | "open-context" | "open-settings" | "switch-scope" | "next-part" | "stop-turn";
 

@@ -4,7 +4,6 @@ import os from "node:os";
 import path from "node:path";
 import type { CoreFolderTools } from "@humanharness/mod-sdk/core";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { pluginStateKey } from "../../../shell/src/main/plugin-state";
 import { moveApi } from "../src/api";
 import mod from "../src/main";
 
@@ -24,7 +23,6 @@ function start(o: { quitting?: boolean; keepOld?: boolean } = {}) {
   fs.writeFileSync(path.join(from, "a.md"), "1");
   const saveFolder = vi.fn(async () => {});
   const tools: CoreFolderTools = {
-    pluginStateKey,
     check: async () => null,
     tracked: async () => ["a.md"],
     saveFolder,

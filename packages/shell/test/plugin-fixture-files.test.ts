@@ -1,8 +1,10 @@
 import { promises as fs } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { FIXTURE_BYTES, FIXTURE_FILES, readPluginFixtures } from "../src/main/plugin-fixture-files";
-import { tmp } from "./plugins-fixtures";
+
+const tmp = (p = "hh-pl-ctl-") => fs.mkdtemp(path.join(os.tmpdir(), p));
 
 const FIXTURE = {
   kind: "fetch",

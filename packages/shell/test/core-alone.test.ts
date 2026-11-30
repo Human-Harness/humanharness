@@ -164,8 +164,11 @@ describe("the core without the tools, secrets and backend features (mods step 6a
 describe("the core alone: no plugin runtime (minimal-core 6b)", () => {
   /** What the tools side and the CLI still use of the plugin files, next to broker/. */
   const SHARED = ["plugin-exec", "plugin-fetch", "plugin-fixture-files", "plugin-protocol"];
-  /** Until `shell-delete`: the folder move's plugin state key (folder-tools.ts) goes with the carry. */
-  const UNTIL_SHELL_DELETE = ["folder-tools.ts:plugin-state"];
+
+  it("the only plugin-named files left in main are the tools side's and the CLI's", async () => {
+    const named = (await fs.readdir(main, { recursive: true })).filter((f) => /(^|\/)plugins?(-[a-z-]+)?\.ts$/.test(f));
+    expect(named.sort()).toEqual([...SHARED, "plugin-cli"].map((n) => `${n}.ts`).sort());
+  });
 
   it("no core file outside the plugin files imports plugins.ts or a plugin runtime module", async () => {
     const files = (await fs.readdir(main, { recursive: true })).filter((f) => f.endsWith(".ts") && !/^plugins?(-[a-z-]+)?\.ts$/.test(f));
@@ -176,6 +179,6 @@ describe("the core alone: no plugin runtime (minimal-core 6b)", () => {
         if (!SHARED.includes(m[1]!)) found.push(`${f}:${m[1]}`);
       }
     }
-    expect(found.sort()).toEqual(UNTIL_SHELL_DELETE);
+    expect(found.sort()).toEqual([]);
   });
 });

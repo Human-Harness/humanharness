@@ -3,7 +3,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { loadHarness } from "@humanharness/harness-sdk";
 import { CliError } from "../src/cli";
-import { guideSection, skillFile } from "../src/guide";
+import { guideSection, modAgentsSection, modSkillFile, skillFile } from "../src/guide";
 import { idFromFolder, initHarness } from "../src/init";
 import { main } from "../src/main";
 import { TEMPLATE_ID } from "../src/template";
@@ -12,6 +12,7 @@ import { CORE, memoryIo, read, tempRoot } from "./helpers";
 const { root, cleanup } = tempRoot("hh-init-");
 afterAll(cleanup);
 const guide = read(path.join(CORE, "packages", "cli", "guide"), "new-harness.md");
+const modGuide = read(path.join(CORE, "packages", "cli", "guide"), "new-mod.md");
 /** The harness's own files. It never goes into `node_modules`: a recursive read follows the core's link into the whole repo. */
 const files = (dir: string): string[] =>
   fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -37,6 +38,9 @@ describe("initHarness", () => {
     expect(read(dir, "HARNESS.md").trimEnd()).toMatch(/\n- 2026-10-12 — Created from the Human Harness template with `humanharness init`\..+$/);
     expect(read(dir, ".claude/skills/new-harness/SKILL.md")).toBe(skillFile(guide));
     expect(guideSection(read(dir, "AGENTS.md"))).toBe(guide);
+    expect(read(dir, ".claude/skills/new-mod/SKILL.md")).toBe(modSkillFile(modGuide));
+    expect(read(dir, ".claude/skills/new-mod/SKILL.md").endsWith(`\n---\n\n${modGuide}`)).toBe(true);
+    expect(read(dir, "AGENTS.md").endsWith(`\n\n${modAgentsSection()}`)).toBe(true);
     expect(read(dir, ".gitignore")).toBe("node_modules/\n");
     expect(fs.realpathSync(path.join(dir, "node_modules", "@humanharness", "cli"))).toBe(fs.realpathSync(path.join(CORE, "packages", "cli")));
 

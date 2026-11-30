@@ -67,7 +67,7 @@ You are helping a developer make or change one mod of this Human Harness harness
 
 - Where should the person see it? Pick the smallest place that works.
 - A block: `ctx.block(name, component)` in `ui(ctx)`. It is drawn only where a layout places it with `{ "mod": "<id>", "block": "<name>" }`. `layouts/main.json` replaces the core's whole default layout, so edit the harness's file: its root is a `stack` with children `home` and `work`, with exactly one `{ "core": "task" }` inside `work`.
-- Other places need no layout: `taskOverlay` (a button in the task bar that opens a panel), `taskBar`, `panel`, `settingsTab`, `row`, `taskPage`, `openFile` and `composer`. Their types are optional, so call them with `?.`, as in `ctx.taskOverlay?.(…)`.
+- Other places need no layout: `taskOverlay` (a button in the task bar that opens a panel), `taskBar`, `panel`, `settingsTab`, `row`, `openFile` and `composer`. Their types are optional, so call them with `?.`, as in `ctx.taskOverlay?.(…)`.
 - The screen reaches its own main part with `ctx.call?.(name, payload)` and hears it with `ctx.on?.(name, fn)`.
 - Show every state: loading, empty, failed (with a way to retry) and done.
 - Then declare the mod: add `<id>: {}` (or its config) to `harness.config.ts` → `mods`. A declared mod is on. A folder the manifest doesn't declare is shipped off: the person can turn it on in Settings › Mods, and the check warns about it. Ask which one the developer wants.
@@ -82,7 +82,7 @@ You are helping a developer make or change one mod of this Human Harness harness
 
 ## Phase 7 — Check and look
 
-- Check the mod with `mod_check` (or `corepack pnpm exec humanharness mod check mods/<id>`): its `mod.json`, the bundle of each part, `main` against a fake ctx and each block rendered once. The fake ctx runs no engine and has `fixtures` false; its UI ctx has only `id` and `block`. It doesn't have `on.betweenTasks`, `on.phaseMoved` or `on.close` yet, so a mod that registers one fails this check although the app runs it: tell the developer, and don't drop a hook the mod needs.
+- Check the mod with `mod_check` (or `corepack pnpm exec humanharness mod check mods/<id>`): its `mod.json`, the bundle of each part, `main` against a fake ctx and each block rendered once. The fake ctx runs no engine and has `fixtures` false; its UI ctx has only `id` and `block`.
 - Check the whole harness with `harness_check` (or `corepack pnpm check`), and fix every error.
 - Look at it in the app. `corepack pnpm dev` builds the harness's mods before it opens the app, so run it again after each change to a mod. `corepack pnpm dev --mock` runs on sample data and needs a recording in `mock/`. Without it, a task the app starts uses the developer's engine plan: ask the developer before you start one.
 - With the app open, `corepack pnpm exec humanharness shot shot.png --home <home>` saves a picture of its window: look at it, in light and dark. `humanharness status --home <home>` says which mods run and why one failed. `<home>` is the app's folder that holds `.layers.json`, `<the app's data folder>/<harness id>/app`; ask the developer for it when you don't know it.

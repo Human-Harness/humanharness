@@ -9,6 +9,15 @@ const items = { items: collectionSchema.parse({ scoped: false, key: "id", agent:
 const tmp = () => fs.mkdtemp(path.join(os.tmpdir(), "hh-data-dir-"));
 const app = { who: "app" as const, scope: APP_SCOPE };
 
+describe("DataStore default location", () => {
+  it("files go to .harness/data/ and the stamps to .harness/data-meta/", async () => {
+    const base = await tmp();
+    await new DataStore(base, items).put("items", { id: "a", n: 1 }, app);
+    await expect(fs.access(path.join(base, ".harness", "data", "_app", "items.json"))).resolves.toBeUndefined();
+    await expect(fs.access(path.join(base, ".harness", "data-meta", "_app", "items.json"))).resolves.toBeUndefined();
+  });
+});
+
 describe("replaceAll (§4.2)", () => {
   it("replaces every record in one write, checked like put", async () => {
     const s = new DataStore(await tmp(), items);

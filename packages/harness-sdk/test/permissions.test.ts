@@ -104,6 +104,12 @@ describe("execAllowed (§4.2, Decision 9)", () => {
     expect(execAllowed("gh", ["api", "-X", "GET", "/x", "-q", ".x"], curlish)).toBe(false);
   });
 
+  it("curl -X GET * keeps the plain exec rule (no read-only claim, so no extra refusals)", () => {
+    const curl = [{ cmd: "curl", args: ["-X", "GET", "*"] }];
+    expect(execAllowed("curl", ["-X", "GET", "https://example.com/x"], curl)).toBe(true);
+    expect(execAllowed("curl", ["-X", "GET", "https://example.com/x", "-XPOST"], curl)).toBe(false);
+  });
+
   it("a secret reference in any spelling is refused in an arg", () => {
     expect(execAllowed("gh", ["api", "--method", "GET", "{{ Secret:jira}}"], gh)).toBe(false);
     expect(execAllowed("gh", ["api", "--method", "GET", "{{SECRET:jira}}"], gh)).toBe(false);

@@ -17,9 +17,9 @@ A spec that adds a feature to the core answers three questions first (adapted fr
 
 1. Does the app itself act on it: does it change how a turn, a task or the folder's history runs?
 2. Does it need what only the core has: main's state, the engine sessions, the history, the secrets?
-3. Could a plugin or a harness not do it well with what the plugin and harness APIs offer today?
+3. Could a mod or a harness not do it well with what the mod and harness APIs offer today?
 
-If all three answers are no, it is a plugin or a harness, not core. If an API is missing, the spec adds the API (one general primitive), not the feature. The spec states its three answers in a short section near the top.
+If all three answers are no, it is a mod or a harness, not core. If an API is missing, the spec adds the API (one general primitive), not the feature. The spec states its three answers in a short section near the top.
 
 ## Decided, not now
 
@@ -42,7 +42,7 @@ Deviations from the spec:
 3. `ui` may import `@humanharness/i18n` (`HarnessApp` builds its i18next instance with it).
 4. The shared helpers are whatever main and preload import, which includes `timeAgo`, `addText` and `laterTasks`.
 5. Main checks channel names, not argument and result types: its handlers take `unknown` on purpose because renderer input is untrusted. The `Invoke` result types are the preload's declaration and are not checked against what main returns; a follow-up could check each handler's return against `InvokeResult`.
-6. The plugin and tool realms' channels (`hh-plugin:rpc`, `hh-tools:rpc`) stay out of the table; they have their own preloads and validation.
+6. The tool realm's channel (`hh-tools:rpc`) stays out of the table; it has its own preload and validation.
 7. §12 is decided: `runtime` keeps re-exporting `Transport`, `Event` and the rest of the contract. 55 files import them through `runtime`; moving them is churn with no behaviour change. Revisit if a later plan touches those files anyway.
 8. The `ui` tests stay in `ui/test`; they import `../src/client`, which re-exports the protocol.
 

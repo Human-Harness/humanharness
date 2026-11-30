@@ -205,9 +205,7 @@ See the plan's "Deviations from the spec" (`docs/superpowers/plans/2026-10-30-gl
   switch main refuses says what the scope picker says. None sends what the person typed; the next part does what the
   stepper's button does: the task moves on and the part's own turn starts.
 - **Data records.** A collection opts in with `search: { title, text? }` (`text`: one field or up to five; a strict
-  object, so an unknown setting is refused). Harness: zod field names (`collectionSchema`); plugin: JSON schema property
-  names and an optional `panel`, which must be a declared panel (`pluginManifestSchema`; `pluginCollections` drops
-  `panel` before the data model's check). Main lists the sources (`searchData` in
+  object, so an unknown setting is refused). They are zod field names (`collectionSchema`). Main lists the sources (`searchData` in
   `packages/mods/search/src/data-sources.ts`): `harness:<folder>/<collection>` (an app-wide collection in `_app`,
   a scoped one in each scope that isn't archived, `main` without scopes). Each source's stamp (`sourceStamp`, `stamp.ts`) is the size and
   mtime of its records file and of its meta file (a store writes the records, then when each changed) plus a hash of
@@ -216,28 +214,23 @@ See the plan's "Deviations from the spec" (`docs/superpowers/plans/2026-10-30-gl
   ones (a wrapped base64 PEM is left out with its continuation lines) and capped at a file's 1 MB; a record whose key is
   token-shaped is skipped, and so is a key whose text an earlier record already has (`1` and `"1"`: the first wins).
   Documents `data:<source>#<key>` keep no text; a snippet reads the collection again, once per answer, and finds the row
-  by the same key text. Their scope: `main` without scopes, else the harness folder, `_app` for app-wide and plugin
+  by the same key text. Their scope: `main` without scopes, else the harness folder, `_app` for app-wide
   ones. `files.json` keeps `data: { <source>: { stamp, ids } }`; a loaded snapshot keeps only the data documents it
   lists. At most 20,000 data documents (`MAX_DATA_DOCS`): a source cut short stores `cut:<room>:<stamp>` and is read
   again only once its room or its stamp changes.
 - **One base only.** `sources(base)` and `rows(source, base)` take the live index's base. When it isn't the active base
-  any more (a profile switched during the reads; checked before and after them), the config is invalid, or the plugin
-  list failed, they answer null and the index keeps what it has: no index ever takes another base's records. The
-  plugin side peeks at the context its plugins run in and never asks for the base (which would detach them). A source
+  any more (a profile switched during the reads; checked before and after them) or the config is invalid, they answer
+  null and the index keeps what it has: no index ever takes another base's records. A source
   whose read fails keeps its documents while they fit, is logged once per stamp, and is tried again after 10 s, then
   twice as long each time up to 30 minutes; a failing source list is logged once until it works again.
 - **What opens a record.** A harness record goes to the view listening with
   `client.search.onOpenRecord(collection, (key, scope) => …)`: one stack per collection in the preload, the newest
   listener answers and when it unsubscribes the one under it answers again. None listening: the row's tag says "Shown
-  in <harness>" and Enter only closes search. A plugin record opens the plugin's panel (the declared `panel`, else the
-  first) with its key as the panel's focus, only while the plugin still shows that panel (picked away from the work
-  screen, the chat holds it until its first plugin surface read is back, then opens it or drops it); every plugin row
-  is tagged "From <plugin>", and a plugin without panels has target `none` (Enter only closes search). A pick still
-  records the recent. Titles and contexts are each wrapped in `<bdi>`.
+  in <harness>" and Enter only closes search. A pick still records the recent. Titles and contexts are each wrapped in
+  `<bdi>`.
 - **Reindex triggers.** The palette opening and at most every 5 s while typing (a query waits only for the pass in
-  progress, not for the ones a burst keeps asking for), a `DataStore` write to a searchable collection, a plugin run's
-  writes, a plugin turned on, off, added, removed or updated (the running set with versions changed;
-  `runningPlugins`), a commit with a path under `.harness/data/` and a restore. `SearchService.dataChanged()` collects
+  progress, not for the ones a burst keeps asking for), a `DataStore` write to a searchable collection, a commit with a
+  path under `.harness/data/` and a restore. `SearchService.dataChanged()` collects
   the changes of 500 ms (`dataDelayMs`, from the first one, not pushed back) into one refresh; one refresh runs at a
   time and one asked for meanwhile runs once after it. All are no-ops until search was opened (D0); a quit drops a
   waiting burst.
@@ -245,9 +238,7 @@ See the plan's "Deviations from the spec" (`docs/superpowers/plans/2026-10-30-gl
   `.tsx`, `.mts`, `.js`, `.jsx`, `.mjs`; no links, no `node_modules`; comments and `t("…")` keys don't count) quotes
   the collection's name, or none calls `onOpenRecord("<collection>", …)` (a call whose first argument isn't a literal
   counts for every collection). A heuristic: the manifest can't say what a view shows. Skipped when the `ui` path is
-  already a schema error. `plugin check` warns `search-panel` per searchable collection of a plugin with no panel. The
-  permission review shows "Searchable: <collection> (<fields>); …", each name isolated; it isn't a permission, so a
-  plugin that asks for nothing still says "It asks for nothing beyond its own data." above it.
+  already a schema error.
 
 ### Plan 2 deviations
 

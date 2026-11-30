@@ -1,6 +1,5 @@
 {
   "docs/architecture/hatches.md": 72704,
-  "docs/architecture/plugins.md": 82944,
   "packages/cli/test/run.test.ts": 53248,
   "packages/engines/src/acp/client.ts": 50176,
   "packages/engines/test/acp.test.ts": 93184,

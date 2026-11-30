@@ -9,7 +9,7 @@ import type { BrokerDataOp, runFile } from "@humanharness/shell/plugins";
 import { type TraceEntry, readToolFixtures } from "@humanharness/mod-tools/cli";
 import { CliError, UsageError } from "./cli";
 import { MANIFEST } from "./paths";
-import { fixtureSecrets } from "./plugin-test";
+import { fixtureSecrets } from "./tool-keys";
 import { buildTools } from "./tool-build";
 import { TOOL_P12_NOTE, cliTools, plain } from "./tool-host-node";
 

@@ -7,7 +7,7 @@ import type * as ToolBuild from "../src/tool-build";
 /**
  * For tests about something other than the build (check rules, dev, run): the tools build once per distinct set of
  * tool sources in a test file, not once per test. A tool build is ~2 s of esbuild (the zod bundle goes through the
- * plugin's resolver, thousands of async calls) and `check` runs it, so a file that makes a harness per test spent
+ * bundler's resolver, thousands of async calls) and `check` runs it, so a file that makes a harness per test spent
  * most of its time repeating the same build, and under a parallel run that crossed the 30 s test timeout.
  *
  * Use it as `vi.mock("../src/tool-build", async (real) => (await import("./cached-tool-build")).withCache(await real()))`.

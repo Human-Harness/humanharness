@@ -8,7 +8,7 @@ import { type CliToolsOptions, TOOL_P12_NOTE, cliTools, nodeToolHost, toolContex
 import { buildTools } from "../src/tool-build";
 
 // The terminal's tool host (tools spec §11; slice 5 threat row A1): the built tools of test/fixtures/tools-mini run
-// through the app's own registry and broker, in a vm context with plugin-run.ts's globals and nothing more. Every
+// through the app's own registry and broker, in a vm context with the host's few globals and nothing more. Every
 // fetch goes to a fake transport: api.example.test is never asked.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MINI = path.resolve(HERE, "fixtures/tools-mini");

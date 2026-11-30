@@ -27,8 +27,6 @@ export interface DevOptions {
   tmpRoot?: string;
   /** Open the app in safe mode (HH_SAFE=1): local mods off, the layout pick cleared (minimal-core 0b2). */
   safe?: boolean;
-  /** Added to the app's environment, replacing any inherited HH_PLUGIN_* (`plugin dev`). Default: none, as before (D0). */
-  env?: Record<string, string>;
   out: Writable;
   spawn?: DevSpawn;
 }
@@ -79,10 +77,6 @@ export async function devCommand(o: DevOptions): Promise<number> {
       o.out.write(`${err.message}\n`);
       return 1;
     }
-  }
-  if (o.env) {
-    for (const k of Object.keys(env)) if (k.startsWith("HH_PLUGIN_")) delete env[k];
-    Object.assign(env, o.env);
   }
   if (o.engine) env.HH_DEV_ENGINE = o.engine;
   if (o.safe) env.HH_SAFE = "1";

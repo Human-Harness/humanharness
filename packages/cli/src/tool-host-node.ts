@@ -15,8 +15,8 @@ bindShellCode(toolsShellCode);
 /**
  * The terminal's way to run a harness's built tools (tools spec §11; slice 5 threat row A1): `tool test`, `tool run`
  * and `run` call them through the app's own registry and broker, so a tool is checked here as the app checks it. The
- * host is not the app's sandbox (P12): each tool runs in a `vm` context of its own that holds only plugin-run.ts's
- * globals (no `fetch`, `process`, `require` or `Buffer`), so a well-behaved tool goes through `ctx` as in the app, but
+ * host is not the app's sandbox (P12): each tool runs in a `vm` context of its own that holds only console, timers and a few
+ * web globals (no `fetch`, `process`, `require` or `Buffer`), so a well-behaved tool goes through `ctx` as in the app, but
  * those globals and `ctx` are this realm's values and any of them hands the tool this realm's `Function`. Run only
  * tools you trust.
  */
@@ -150,7 +150,7 @@ interface Esbuild {
   transform(code: string, options: Record<string, unknown>): Promise<{ code: string }>;
 }
 const req = createRequire(import.meta.url);
-/** esbuild as tsx carries it, as `build` and plugin-run.ts load it. */
+/** esbuild as tsx carries it, as `build` loads it. */
 const esbuild = () => createRequire(req.resolve("tsx/package.json"))("esbuild") as Esbuild;
 
 interface Loaded {
@@ -197,8 +197,8 @@ const timedOut = (e: unknown) => (e as { code?: unknown } | null)?.code === "ERR
 
 /**
  * The registry's host in the terminal: each built tool (`dist/tools/<id>.js`, the bytes the app runs) evaluated once
- * in a fresh `vm` context holding only plugin-run.ts's globals, its `ctx` forwarding every call to the broker with the
- * call id. The ES module becomes an IIFE in memory (esbuild), as plugin-run.ts loads a backend. Not a sandbox (P12).
+ * in a fresh `vm` context holding only `globalsOf`'s, its `ctx` forwarding every call to the broker with the
+ * call id. The ES module becomes an IIFE in memory (esbuild). Not a sandbox (P12).
  */
 export function nodeToolHost(root: string, o: NodeToolHostOptions): Host & { close(): void } {
   const loaded = new Map<string, Promise<Loaded>>();

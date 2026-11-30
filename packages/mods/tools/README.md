@@ -567,7 +567,7 @@ Slice 5's Decisions 1–15 hold as written, with these notes:
 - **`run` doesn't wire `expects`**: no `expects-miss` row or line in the terminal; try `expects` in the app.
 - **Terminal tool runs are not sandboxed** (`tool test`, `tool run`, `check`'s fixtures, `run`): `vm` is not a boundary and `process` is reachable. The person is told before tool code runs, by every command that builds or runs tools. A loop after an `await` can't be stopped in the terminal.
 - **DNS rebinding**: the public-host check is on the name, before the request; the address the request then uses is not pinned. A shared gap with `material-fetch` and the app's tools broker; not a regression.
-- **Recording key-stripping** (`hideSecrets`): hex, case-changed, split or compressed keys aren't caught. Review `mock/tools/` before committing it.
+- **Recording key-stripping** (`stripExchange`, `stripSecrets`): hex, case-changed, split or compressed keys aren't caught. Review `mock/tools/` before committing it.
 - **`uses.files: "write"`** or an `agent: "call"` tool's description under 20 characters turns every tool off (`toolProblems`), in the app, `tool run` and `run` alike; the build passes and only a run says "Tools are off".
 - **Mock recordings are read once per host**: a change to `mock/tools/` counts from the next start.
 - **The `### request` heuristic** of mock mode's AI step (`docs/architecture/mock-mode.md`).

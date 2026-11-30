@@ -161,8 +161,6 @@ export interface CoreAfterBriefInfo {
 
 /** What the shell hands the work running inside `folder.exclusive`, besides the folder. */
 export interface CoreFolderTools {
-  /** A base's key under `<appDir>/plugin-state`, from its real path. */
-  pluginStateKey(realBase: string): string;
   /** Why `folder` can't be the app's folder (a `FolderProblem`); null when it can. */
   check(folder: string): Promise<string | null>;
   /** The files the folder's histories track, relative to it. Read only inside the work: the runtime is closed then. */
@@ -173,8 +171,6 @@ export interface CoreFolderTools {
   saveFolder(folder: string): Promise<void>;
   /** Where the history of `folder` is kept. */
   historyDir(folder: string): string;
-  /** `<appDir>/plugin-state`; absent without plugins. */
-  pluginStateRoot?: string;
   /** Puts `path` in the Trash. */
   trash(path: string): Promise<void>;
 }

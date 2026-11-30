@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Broker, type BrokerGrant, CORE_CALLS, type CoreBrokerDeps } from "../../src/main/broker/broker";
 
 const grant: BrokerGrant = {
@@ -129,5 +129,78 @@ describe("Broker (tools spec §4.2: the core service)", () => {
     expect(keys).toEqual(["t"]);
     expect(await b.call(run.id, "fetch", ["https://evil.example.org/x"])).toMatchObject({ ok: false });
     expect(fixtureCalls).toBe(1);
+  });
+});
+
+/** Checks of the core broker that only the deleted plugin broker's tests held: they stay on the surviving core. */
+describe("Broker: limits and shapes (tools spec §4.2, B6, B11)", () => {
+  it("a malformed or unknown call is refused and logged with its name and reason, never its arguments", async () => {
+    const { b, seen } = core();
+    const run = b.startRun("k");
+    const bad: [unknown, unknown][] = [
+      ["constructor", []], ["__proto__", []], ["toString", []], [7, []],
+      ["data.query", "tickets"], ["data.query", { length: 0 }], ["data.query", ["tickets", { evil: "s3cr3t" }]],
+      ["data.put", ["tickets", [1]]], ["data.put", ["tickets", JSON.parse('{"key":"s3cr3t","__proto__":{"admin":true}}')]],
+      ["exec", [["gh"], []]], ["log", ["debug", "s3cr3t"]],
+    ];
+    for (const [name, args] of bad) expect(await b.call(run.id, name, args), String(name)).toMatchObject({ ok: false });
+    expect(seen.data).toEqual([]);
+    expect(seen.logs.length).toBe(bad.length);
+    expect(JSON.stringify(seen.logs)).not.toContain("s3cr3t");
+  });
+
+  it("at most 4 fetches at once; ending the run aborts them", async () => {
+    let started = 0;
+    const hung = ((_u: string, init: RequestInit) => {
+      started += 1;
+      return new Promise((_, reject) => init.signal!.addEventListener("abort", () => reject(new Error("aborted"))));
+    }) as unknown as typeof fetch;
+    const { b } = core({ fetch: hung });
+    const run = b.startRun("k");
+    const calls = Array.from({ length: 6 }, () => b.call(run.id, "fetch", ["https://api.example.com/"]));
+    await vi.waitFor(() => expect(started).toBe(4));
+    await new Promise((r) => setTimeout(r, 5));
+    expect(started).toBe(4);
+    b.killAll();
+    expect((await Promise.all(calls)).every((a) => !a.ok)).toBe(true);
+    expect(started).toBe(4);
+  });
+
+  it("at most 16 calls in flight", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const { b } = core({ data: { run: () => gate.then(() => null) } });
+    const run = b.startRun("k");
+    const calls = Array.from({ length: 17 }, () => b.call(run.id, "data.get", ["tickets"]));
+    expect(await calls[16]).toMatchObject({ ok: false, refused: expect.stringMatching(/too many/i) });
+    release();
+    await Promise.all(calls);
+    expect(await b.call(run.id, "data.get", ["tickets"])).toMatchObject({ ok: true });
+  });
+
+  it("only done writes are counted, and a store error becomes a refusal", async () => {
+    let broken = false;
+    const { b } = core({
+      grant: { ...grant, collection: (name) => name === "tickets" },
+      data: { run: async () => { if (broken) throw new Error("The record is too large"); return null; } },
+    });
+    const run = b.startRun("k");
+    expect(await b.call(run.id, "data.put", ["tickets", { key: "x" }])).toMatchObject({ ok: true });
+    broken = true;
+    expect(await b.call(run.id, "data.put", ["tickets", { key: "x" }])).toEqual({ ok: false, refused: "The record is too large" });
+    expect(b.endRun(run.id)).toEqual({ writes: 1 });
+  });
+
+  it("log lines are one line, uncut, and a failing log never fails the call", async () => {
+    const { b, seen } = core();
+    const run = b.startRun("k");
+    await b.call(run.id, "log", ["info", "x".repeat(5000)]);
+    expect((seen.logs[0] as [string, string])[1]).toHaveLength(5000);
+    await b.call(run.id, "log", ["warn", "a\nb\u0000c"]);
+    expect(seen.logs[1]).toEqual(["warn", "a b c"]);
+    const failing = core({ log: async () => { throw new Error("refused"); } }).b;
+    const other = failing.startRun("k");
+    expect(await failing.call(other.id, "log", ["info", "x"])).toMatchObject({ ok: true });
+    expect(await failing.call(other.id, "nope", [])).toMatchObject({ ok: false });
   });
 });

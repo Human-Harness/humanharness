@@ -209,11 +209,9 @@ See the plan's "Deviations from the spec" (`docs/superpowers/plans/2026-10-30-gl
   names and an optional `panel`, which must be a declared panel (`pluginManifestSchema`; `pluginCollections` drops
   `panel` before the data model's check). Main lists the sources (`searchData` in
   `packages/mods/search/src/data-sources.ts`): `harness:<folder>/<collection>` (an app-wide collection in `_app`,
-  a scoped one in each scope that isn't archived, `main` without scopes) and `plugin:<plugin>/<collection>` for each
-  running plugin (`PluginsController.searchSources`). Each source's stamp (`sourceStamp`, `stamp.ts`) is the size and
+  a scoped one in each scope that isn't archived, `main` without scopes). Each source's stamp (`sourceStamp`, `stamp.ts`) is the size and
   mtime of its records file and of its meta file (a store writes the records, then when each changed) plus a hash of
-  its declaration (key, `single`, `search`; `declarationStamp`), and for a plugin a hash of its name (each row says
-  "From <plugin>") and the panel a record opens in; a source is read again only when its stamp changed. `recordRows` (`packages/search/src/docs.ts`) turns records into rows: the
+  its declaration (key, `single`, `search`; `declarationStamp`); a source is read again only when its stamp changed. `recordRows` (`packages/search/src/docs.ts`) turns records into rows: the
   title field (else the key, also when the title is token-shaped), the text fields joined by lines without token-shaped
   ones (a wrapped base64 PEM is left out with its continuation lines) and capped at a file's 1 MB; a record whose key is
   token-shaped is skipped, and so is a key whose text an earlier record already has (`1` and `"1"`: the first wins).

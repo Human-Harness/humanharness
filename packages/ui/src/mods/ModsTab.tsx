@@ -363,7 +363,7 @@ function ModReviewScreen({ review, busy, error, onTurnOn, onCancel }: { review: 
         {t("mods.review.title", { name: review.name })}
       </Rx.Heading>
       <Rx.Text as="p" size="1" color="gray" mb="5">
-        {t("plugins.version", { version: review.version })}
+        {t("mods.version", { version: review.version })}
         {" · "}
         <span className="hh-gd-path">{t("mods.review.folder", { folder: review.folder })}</span>
       </Rx.Text>

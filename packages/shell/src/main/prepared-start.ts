@@ -11,15 +11,6 @@ export interface Origin {
 /** `t`'s origin alone, with no empty key. */
 export const originOf = (t: Origin): Origin => (t.mod ? { mod: t.mod } : {});
 
-/** A plugin's prepared task: only plugin-ipc.ts and plugins.ts name it, until `shell-delete`. */
-export interface PreparedStart {
-  prompt: string;
-  display: string;
-  tier: Tier;
-  plugin: string;
-  scope: "none" | "required";
-}
-
 /** A task the app starts with a text a mod gave it. */
 export interface TaskStart {
   mod: string;

@@ -96,8 +96,6 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
             config: () => d.config,
             userData: () => app.getPath("userData"),
             profilesCtl: () => d.profilesCtl,
-            // Nothing keeps plugin state any more; the move's carry of it goes with plugin-state.ts.
-            pluginStateRoot: () => null,
             trash: (p) => shell.trashItem(p),
             baseOf,
             standaloneHistory: d.standaloneHistory,

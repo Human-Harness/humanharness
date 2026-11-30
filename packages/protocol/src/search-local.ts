@@ -72,7 +72,6 @@ export const SEARCHABLE_SETTINGS: readonly SearchableSetting[] = [
   { id: "sidekick.wait", tab: "sidekick", label: "sidekick.settings.wait", keywords: ["sidekick", "seconds"], needs: ["configured"] },
   { id: "sidekick.tier", tab: "sidekick", label: "sidekick.settings.tier", keywords: ["sidekick", "tier"], needs: ["configured"] },
   { id: "sidekick.cap", tab: "sidekick", label: "sidekick.settings.cap", keywords: ["sidekick", "tokens", "limit"], needs: ["configured"] },
-  { id: "plugins.plugins", tab: "plugins", label: "plugins.tab", keywords: ["extensions", "turn on"], needs: ["configured"] },
   { id: "connections.connections", tab: "connections", label: "connections.tab", keywords: ["keys", "tokens", "secrets"], needs: ["configured"] },
   { id: "jobs.jobs", tab: "jobs", label: "parallel.jobsTab", keywords: ["schedule", "background"], needs: ["configured"] },
   { id: "usage.plan", tab: "usage", label: "usage.planTitle", keywords: ["usage", "limits", "plan"], needs: ["configured"] },

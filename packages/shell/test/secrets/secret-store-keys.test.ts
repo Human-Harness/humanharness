@@ -2,7 +2,7 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { SecretStore } from "../src/main/plugin-secrets";
+import { SecretStore } from "../../src/main/secrets/secret-store";
 
 /** A reversible fake of safeStorage (never the real Keychain): never the plaintext on disk. */
 const crypto = {

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { constants, promises as fs } from "node:fs";
 import path from "node:path";
 import type { HarnessSecret, HarnessSetupStep } from "@humanharness/harness-sdk";
-import { hideSecrets } from "@humanharness/harness-sdk/plugin-fixtures";
+import { hideSecrets } from "@humanharness/harness-sdk/fixtures";
 import { missingSecretMessage } from "@humanharness/mod-sdk/core";
 import type { ConnectionLastTest, ConnectionResult, ConnectionView, ConnectionsView } from "@humanharness/protocol";
 // The store's shape only (a type import, erased from the bundle): the store itself is the app's, behind ctx.app.secrets.

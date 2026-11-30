@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { HOST_PATTERN, checkSchemaSubset, execPattern, tidyJsonSchema } from "./plugin";
+import { HOST_PATTERN, execPattern } from "./patterns";
+import { checkSchemaSubset, tidyJsonSchema } from "./schema-subset";
 import type { ActionLike } from "./steps";
 import type { ToolDefinition } from "./tool";
 
@@ -19,8 +20,8 @@ export const toolsSchema = z
 export const hasTools = (h: { tools?: Record<string, string> }): boolean => !!h.tools && Object.keys(h.tools).length > 0;
 
 /**
- * The size caps on `uses` in tools.json, matching the manifest's and the plugins' limits: a host name (253) and its port,
- * a secret id (40, as PLUGIN_LOCAL_ID), a command (64, as EXEC_CMD) and its tokens (20 × 200), a collection name (40, as
+ * The size caps on `uses` in tools.json, matching the manifest's limits: a host name (253) and its port,
+ * a secret id (40, as LOCAL_ID), a command (64, as EXEC_CMD) and its tokens (20 × 200), a collection name (40, as
  * COLLECTION_NAME). The patterns themselves are toolProblems' (each with its own message); the caps keep a huge value from
  * reaching those messages.
  */
@@ -72,7 +73,7 @@ function schemaProblem(schema: unknown, at: string): string | null {
   return `${at}: ${why}`;
 }
 
-/** A zod schema as the plugins' allowlisted JSON Schema (Decision 4), or an error naming the tool and the path. */
+/** A zod schema as allowlisted JSON Schema (Decision 4), or an error naming the tool and the path. */
 function toolSchema(id: string, at: "params" | "returns", s: z.ZodType): Record<string, unknown> {
   let json: unknown;
   try {

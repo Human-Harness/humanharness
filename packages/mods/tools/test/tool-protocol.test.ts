@@ -3,7 +3,7 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { PLUGIN_CSP } from "../src/sandbox-protocol";
+import { SANDBOX_CSP } from "../src/sandbox-protocol";
 import {
   TOOL_CSP,
   TOOL_FILE_MAX_BYTES,
@@ -155,8 +155,8 @@ describe("the scheme and its headers", () => {
     expect(TOOL_SCHEME).toEqual({ scheme: "hh-tools", privileges: { standard: true, secure: true } });
   });
 
-  it("every response carries the plugins' CSP text: no network, no frames, no workers, no eval", () => {
-    expect(TOOL_CSP).toBe(PLUGIN_CSP);
+  it("every response carries the sandbox's CSP text: no network, no frames, no workers, no eval", () => {
+    expect(TOOL_CSP).toBe(SANDBOX_CSP);
     expect(TOOL_CSP).toBe("default-src 'none'; script-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
   });
 });

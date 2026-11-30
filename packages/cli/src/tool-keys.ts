@@ -2,7 +2,7 @@ import { Buffer } from "node:buffer";
 import { constants as fsConstants, promises as fs } from "node:fs";
 import path from "node:path";
 import type { Readable, Writable } from "node:stream";
-import { type FixtureExchange, stripSecrets } from "@humanharness/harness-sdk/plugin-fixtures";
+import { type FixtureExchange, stripSecrets } from "@humanharness/harness-sdk/fixtures";
 import { CliError } from "./cli";
 
 /** Asks for a key with the typed characters hidden. */

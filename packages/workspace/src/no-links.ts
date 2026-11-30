@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { constants, promises as fs } from "node:fs";
 import path from "node:path";
 
-// File access under a base the agent can write to (plugins spec §3.3: plugin data, the Attention inbox). The agent
+// File access under a base the agent can write to (the Attention inbox, the tools' files). The agent
 // can put a symlink anywhere in the base, so every path below `root` is walked with lstat and refused when any part
 // of it is a link or not a folder; the file itself is opened with O_NOFOLLOW (where the OS has it) and must be a
 // regular file. `root` itself (the base) is trusted: it may be a link the person chose (macOS's /tmp is one).

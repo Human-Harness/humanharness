@@ -1,5 +1,5 @@
 import { HIDDEN_CHARS, TOOL_ID, type ToolMeta, jsonSchemaToZod } from "@humanharness/harness-sdk";
-import { hideSecrets } from "@humanharness/harness-sdk/plugin-fixtures";
+import { hideSecrets } from "@humanharness/harness-sdk/fixtures";
 import { type JobLimits, SUMMARY_LOOK, TOOL_BROKER_LIMITS, type ToolBroker, type TraceAccess, type TraceLog } from "./tool-broker";
 import type { ToolHostAnswer, ToolHostCall } from "./tool-host";
 import { TOOL_RPC_LIMITS } from "./tool-protocol";

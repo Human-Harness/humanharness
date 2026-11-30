@@ -9,11 +9,11 @@ export interface ToolRefusedError extends Error {
 
 /** What a tool may reach (tools spec D7, §3.1). Anything not declared here answers `ToolRefused`. */
 export interface ToolUses {
-  /** Host patterns (as a plugin's `permissions.hosts`): needs the harness's `web`. */
+  /** Host patterns (`host`, `*.host`, optional port): needs the harness's `web`. */
   hosts?: string[];
   /** Ids of the harness's `secrets`, named as `{{secret:<id>}}` in a fetch's headers or body. */
   secrets?: string[];
-  /** Command patterns (as a plugin's `permissions.exec`): needs the harness's `exec`. */
+  /** Command patterns (a bare command and its tokens, `*` only last): needs the harness's `exec`. */
   exec?: { cmd: string; args: string[] }[];
   /** The harness's collections this tool reads and writes. */
   data?: { read?: string[]; write?: string[] };

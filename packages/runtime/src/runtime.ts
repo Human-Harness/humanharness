@@ -18,11 +18,6 @@ export interface RuntimeOptions {
    */
   data?: (request: unknown) => Promise<unknown>;
   /**
-   * Plugin collections the agent reads (plugins spec §3.2): the catalogue file the `data` server reads, which starts
-   * it even when the harness has no collection for the agent (with `data`). Absent: no change (D0).
-   */
-  extraData?: { catalogue: string };
-  /**
    * Answers the `material` server's tools (material spec §9) for the running task; `entry` is the built server (app),
    * defaulting to the TS source (dev). Only with `material` in the manifest; absent: no `material` server, no Material
    * part in AGENTS.md, the same history keep list (D0).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pluginExec, runFile } from "../src/broker/broker-exec";
+import { brokerExec, runFile } from "../src/broker/broker-exec";
 
 const gh = [{ cmd: "gh", args: ["api", "--method", "GET", "*"] }];
 const fakeRun = () => {
@@ -7,10 +7,10 @@ const fakeRun = () => {
   return { calls, run: async (file: string, args: string[], o: { env: Record<string, string>; cwd: string }) => (calls.push({ file, args, ...o }), { code: 0, stdout: "[]", stderr: "" }) };
 };
 
-describe("pluginExec (plugins spec §4.2, Decision 9, B7)", () => {
+describe("brokerExec (plugins spec §4.2, Decision 9, B7)", () => {
   it("runs a declared command with matching args, without a shell, with a minimal env", async () => {
     const r = fakeRun();
-    const out = await pluginExec("gh", ["api", "--method", "GET", "/repos/x; rm -rf ~"], { patterns: gh, resolve: async () => "/opt/homebrew/bin/gh", run: r.run, cwd: "/ud/plugin-exec/oncall", env: { PATH: "/opt/homebrew/bin:/usr/bin", HOME: "/Users/x", LANG: "en_US.UTF-8", TERM: "dumb" } });
+    const out = await brokerExec("gh", ["api", "--method", "GET", "/repos/x; rm -rf ~"], { patterns: gh, resolve: async () => "/opt/homebrew/bin/gh", run: r.run, cwd: "/ud/plugin-exec/oncall", env: { PATH: "/opt/homebrew/bin:/usr/bin", HOME: "/Users/x", LANG: "en_US.UTF-8", TERM: "dumb" } });
     expect(out).toEqual({ ok: true, result: { code: 0, stdout: "[]", stderr: "" } });
     expect(r.calls[0]).toEqual({ file: "/opt/homebrew/bin/gh", args: ["api", "--method", "GET", "/repos/x; rm -rf ~"], cwd: "/ud/plugin-exec/oncall", env: { PATH: "/opt/homebrew/bin:/usr/bin", HOME: "/Users/x", LANG: "en_US.UTF-8", TERM: "dumb" } });
   });
@@ -19,33 +19,33 @@ describe("pluginExec (plugins spec §4.2, Decision 9, B7)", () => {
     const r = fakeRun();
     let resolved = false;
     const o = { patterns: gh, resolve: async () => ((resolved = true), "/x"), run: r.run, cwd: "/c", env: {} };
-    expect(await pluginExec("sh", ["-c", "id"], o)).toMatchObject({ ok: false });
-    expect(await pluginExec("gh", ["api", "--method", "POST", "/x"], o)).toMatchObject({ ok: false });
-    expect(await pluginExec("gh", ["api", "--method", "GET", "/x", "--method", "POST"], o)).toMatchObject({ ok: false });
-    expect(await pluginExec("/usr/bin/gh", ["api", "--method", "GET", "/x"], o)).toMatchObject({ ok: false });
-    expect(await pluginExec("gh", ["api", "--method", "GET", "{{secret:jira}}"], o)).toMatchObject({ ok: false });
-    expect(await pluginExec("gh", "api" as never, o)).toMatchObject({ ok: false });
-    expect(await pluginExec("gh", ["api", "--method", "GET", 7] as never, o)).toMatchObject({ ok: false });
+    expect(await brokerExec("sh", ["-c", "id"], o)).toMatchObject({ ok: false });
+    expect(await brokerExec("gh", ["api", "--method", "POST", "/x"], o)).toMatchObject({ ok: false });
+    expect(await brokerExec("gh", ["api", "--method", "GET", "/x", "--method", "POST"], o)).toMatchObject({ ok: false });
+    expect(await brokerExec("/usr/bin/gh", ["api", "--method", "GET", "/x"], o)).toMatchObject({ ok: false });
+    expect(await brokerExec("gh", ["api", "--method", "GET", "{{secret:jira}}"], o)).toMatchObject({ ok: false });
+    expect(await brokerExec("gh", "api" as never, o)).toMatchObject({ ok: false });
+    expect(await brokerExec("gh", ["api", "--method", "GET", 7] as never, o)).toMatchObject({ ok: false });
     expect(resolved).toBe(false);
     expect(r.calls).toEqual([]);
   });
 
   it("a command that isn't installed says so", async () => {
-    expect(await pluginExec("gh", ["api", "--method", "GET", "/x"], { patterns: gh, resolve: async () => null, run: fakeRun().run, cwd: "/c", env: {} })).toEqual({ ok: false, reason: "gh was not found on this computer" });
+    expect(await brokerExec("gh", ["api", "--method", "GET", "/x"], { patterns: gh, resolve: async () => null, run: fakeRun().run, cwd: "/c", env: {} })).toEqual({ ok: false, reason: "gh was not found on this computer" });
   });
 
   it("a resolved path that isn't absolute is refused", async () => {
     const r = fakeRun();
-    expect(await pluginExec("gh", ["api", "--method", "GET", "/x"], { patterns: gh, resolve: async () => "gh", run: r.run, cwd: "/c", env: {} })).toMatchObject({ ok: false });
+    expect(await brokerExec("gh", ["api", "--method", "GET", "/x"], { patterns: gh, resolve: async () => "gh", run: r.run, cwd: "/c", env: {} })).toMatchObject({ ok: false });
     expect(r.calls).toEqual([]);
   });
 
   it("time and size overruns become refusals", async () => {
     const o = (out: object) => ({ patterns: gh, resolve: async () => "/x/gh", run: async () => ({ code: -1, stdout: "", stderr: "", ...out }), cwd: "/c", env: {} });
     const args = ["api", "--method", "GET", "/x"];
-    expect(await pluginExec("gh", args, o({ timedOut: true }))).toEqual({ ok: false, reason: "The command took more than 30 s" });
-    expect(await pluginExec("gh", args, o({ tooLarge: true }))).toEqual({ ok: false, reason: "The command's output is larger than 10 MB" });
-    expect(await pluginExec("gh", args, o({ spawnError: true }))).toMatchObject({ ok: false, reason: expect.stringMatching(/start/) });
+    expect(await brokerExec("gh", args, o({ timedOut: true }))).toEqual({ ok: false, reason: "The command took more than 30 s" });
+    expect(await brokerExec("gh", args, o({ tooLarge: true }))).toEqual({ ok: false, reason: "The command's output is larger than 10 MB" });
+    expect(await brokerExec("gh", args, o({ spawnError: true }))).toMatchObject({ ok: false, reason: expect.stringMatching(/start/) });
   });
 });
 

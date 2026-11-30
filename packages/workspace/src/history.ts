@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import git from "isomorphic-git";
-import { PLUGIN_ID, TOOL_ID } from "@humanharness/harness-sdk";
+import { SLUG_ID, TOOL_ID } from "@humanharness/harness-sdk";
 import { CONTEXT_PREFIX, DATA_PREFIX, ENGINE_PREFIX, MATERIAL_KEEP, MOD_ID, NOTES_PREFIX, REVIEWS_PREFIX, isScopeDir } from "./layout";
 import { FileIndex, type FileIndexData, addCommit, emptyIndex } from "./file-index";
 import { type TimelineCommit, type TimelineEntry, groupTimeline, namedPath } from "./file-timeline";
@@ -77,7 +77,7 @@ export interface HistoryEntry {
   scope?: string;
   /** The task's phase (its `Phase:` trailer), only for an action with phases. */
   phase?: string;
-  /** The plugin whose prepared task this is (its `Plugin:` trailer), only for such tasks. */
+  /** An old commit's `Plugin:` trailer (history written while the app had plugins); nothing writes it now. */
   plugin?: string;
   /** The mod that started the task (`Mod:`). */
   mod?: string;
@@ -97,8 +97,6 @@ export interface HistoryTrailer {
   scope?: string;
   /** The task's phase now (task-phases spec §6); only for an action with phases. */
   phase?: string;
-  /** The plugin whose prepared task this is, plugins spec §5.3; only for such tasks. */
-  plugin?: string;
   /** The mod that started the task. */
   mod?: string;
   /** The job this run is (parallel spec §8); only for job runs. */
@@ -243,7 +241,6 @@ export function withTrailer(message: string, trailer?: CommitTrailer): string {
   // Checked on its own: `_app` is a scope folder, but not a valid TRAILER_ID.
   if (trailer.scope !== undefined && isScopeDir(trailer.scope)) lines.push(`Scope: ${trailer.scope}`);
   if (trailer.phase !== undefined && TRAILER_ID.test(trailer.phase)) lines.push(`Phase: ${trailer.phase}`);
-  if (trailer.plugin !== undefined && PLUGIN_ID.test(trailer.plugin)) lines.push(`Plugin: ${trailer.plugin}`);
   if (trailer.mod !== undefined && MOD_ID.test(trailer.mod)) lines.push(`Mod: ${trailer.mod}`);
   if (trailer.job !== undefined && TRAILER_ID.test(trailer.job)) lines.push(`Job: ${trailer.job}`);
   const shared = new Set((trailer.shared ?? []).filter((t) => t !== trailer.task && TRAILER_ID.test(t)));
@@ -252,7 +249,7 @@ export function withTrailer(message: string, trailer?: CommitTrailer): string {
   return `${subject}\n\n${lines.join("\n")}`;
 }
 
-/** A trailer line as `withTrailer` writes it. */
+/** A trailer line as `withTrailer` writes it, or as old history has it (`Plugin:`). */
 const TRAILER_LINE = /^(Task|Action|Scope|Phase|Plugin|Mod|Job|Shared|Tool): \S+$/;
 
 /**
@@ -292,7 +289,7 @@ export function parseCommitMessage(raw: string): {
     action: value("Action"),
     ...(isScopeDir(scope) ? { scope } : {}),
     ...(phase ? { phase } : {}),
-    ...(plugin !== undefined && PLUGIN_ID.test(plugin) ? { plugin } : {}),
+    ...(plugin !== undefined && SLUG_ID.test(plugin) ? { plugin } : {}),
     ...(mod !== undefined && MOD_ID.test(mod) ? { mod } : {}),
     ...(job ? { job } : {}),
     ...(shared.length > 0 ? { shared } : {}),

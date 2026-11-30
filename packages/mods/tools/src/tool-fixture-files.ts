@@ -7,8 +7,8 @@ import { readFixtureFiles } from "./fixture-files";
 const isDir = async (p: string) => (await fs.lstat(p).catch(() => null))?.isDirectory() === true;
 
 /**
- * `<root>/tools/<tool>/fixtures/*.json` in file-name order, each with its file name (tools spec §11, A4): the plugin
- * fixture files' rules (count and size caps, no links: `tools/`, `tools/<tool>/` and `fixtures/` must be real folders),
+ * `<root>/tools/<tool>/fixtures/*.json` in file-name order, each with its file name (tools spec §11, A4): `readFixtureFiles`'
+ * rules (count and size caps, no links: `tools/`, `tools/<tool>/` and `fixtures/` must be real folders),
  * and a file that isn't a valid case is logged (`tools/<tool>/fixtures/<name> skipped`, the reason as the error) and
  * skipped. A missing folder is no fixtures. `humanharness tool test` and `check` read fixtures with this one function.
  */

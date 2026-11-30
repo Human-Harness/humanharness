@@ -1,9 +1,9 @@
-// Node-free: the exchange schema alone, so `tool-fixtures.ts` can use it without plugin-fixtures.ts's Buffer.
+// Node-free: the exchange schema alone, so `tool-fixtures.ts` can use it without fixtures.ts's Buffer.
 import { z } from "zod";
 
 const MAX_TEXT = 10 * 1024 * 1024;
 const headers = z.record(z.string().max(200), z.string().max(8192));
-/** One recorded exchange: `fixtures/<source>/<NNN>.json` (Decision 14). Hostile input, like all of a plugin's files. */
+/** One recorded exchange: `fixtures/<source>/<NNN>.json` (Decision 14). Hostile input. */
 export const fixtureSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("fetch"),

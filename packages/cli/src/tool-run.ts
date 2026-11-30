@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { type LoadedHarness, dataCollections, hasTools, loadHarness } from "@humanharness/harness-sdk";
-import { hideSecrets } from "@humanharness/harness-sdk/plugin-fixtures";
+import { hideSecrets } from "@humanharness/harness-sdk/fixtures";
 import { isPublicHost } from "@humanharness/shell/tool-code";
 import { dataWriteQueue, toolDataRequests } from "@humanharness/shell/tasks";
 import { type BrokerDataOp, type TraceEntry, runFile } from "@humanharness/mod-tools/cli";

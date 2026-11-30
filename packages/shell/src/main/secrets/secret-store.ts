@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { constants, promises as fs } from "node:fs";
 import path from "node:path";
-import { PLUGIN_ID, PLUGIN_LOCAL_ID } from "@humanharness/harness-sdk";
+import { LOCAL_ID, SLUG_ID } from "@humanharness/harness-sdk";
 
 /** Electron safeStorage, injected so tests never touch the real Keychain. */
 export interface SecretCrypto {
@@ -75,7 +75,7 @@ export class SecretStore {
     const entries = await fs.readdir(folder).catch(() => [] as string[]);
     for (const name of entries) {
       const m = LEFTOVER.exec(name);
-      if (m !== null && PLUGIN_LOCAL_ID.test(m[1])) await removePlain(path.join(folder, name), fileTag(plugin));
+      if (m !== null && LOCAL_ID.test(m[1])) await removePlain(path.join(folder, name), fileTag(plugin));
     }
     await fs.rmdir(folder).catch((err: NodeJS.ErrnoException) => {
       if (err.code !== "ENOENT") console.warn(`${tag(plugin)}: key folder not removed (${err.code ?? err.message})`);
@@ -116,7 +116,7 @@ export class SecretStore {
     if (folder === null) return [];
     const entries = await fs.readdir(folder, { withFileTypes: true }).catch(() => []);
     return entries
-      .filter((e) => e.isFile() && e.name.endsWith(".bin") && PLUGIN_LOCAL_ID.test(e.name.slice(0, -4)))
+      .filter((e) => e.isFile() && e.name.endsWith(".bin") && LOCAL_ID.test(e.name.slice(0, -4)))
       .map((e) => e.name.slice(0, -4))
       .sort();
   }
@@ -182,7 +182,7 @@ export class SecretStore {
    * `create` those last cases throw.
    */
   private async folderOf(owner: string, create: boolean): Promise<string | null> {
-    if (typeof owner !== "string" || !(owner === HARNESS_SECRETS_OWNER || PLUGIN_ID.test(owner))) return null;
+    if (typeof owner !== "string" || !(owner === HARNESS_SECRETS_OWNER || SLUG_ID.test(owner))) return null;
     const folder = path.join(this.dir, owner);
     for (const at of [this.dir, folder]) {
       let st = await fs.lstat(at).catch((err: NodeJS.ErrnoException) => {
@@ -221,11 +221,11 @@ function fileTag(owner: string): string {
 }
 
 function validPlugin(plugin: unknown): plugin is string {
-  return typeof plugin === "string" && PLUGIN_ID.test(plugin);
+  return typeof plugin === "string" && SLUG_ID.test(plugin);
 }
 
 function validLocalId(id: unknown): id is string {
-  return typeof id === "string" && PLUGIN_LOCAL_ID.test(id);
+  return typeof id === "string" && LOCAL_ID.test(id);
 }
 
 function validHarnessId(id: unknown): id is string {

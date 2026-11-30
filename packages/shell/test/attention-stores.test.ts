@@ -17,24 +17,24 @@ describe("one AttentionStore per base, shared (Decision 10, P5)", () => {
   it("the same base gives the same store; known origins come from every registered kind", async () => {
     const stores = attentionStores({ tagKey: async () => Buffer.alloc(32, 1) });
     stores.registerKnown("task", (id) => id === "t1");
-    stores.registerKnown("plugin", (id) => id === "p");
+    stores.registerKnown("tool", (id) => id === "p");
     const a = await stores.forBase("/b", true);
     expect(a).not.toBeNull();
     expect(a).toBe(await stores.forBase("/b", true));
     expect(a).not.toBe(await stores.forBase("/c", true));
     expect(stores.known({ kind: "task", id: "t1" })).toBe(true);
     expect(stores.known({ kind: "task", id: "t2" })).toBe(false);
-    expect(stores.known({ kind: "plugin", id: "p" })).toBe(true);
-    expect(stores.known({ kind: "plugin", id: "q" })).toBe(false);
+    expect(stores.known({ kind: "tool", id: "p" })).toBe(true);
+    expect(stores.known({ kind: "tool", id: "q" })).toBe(false);
   });
 
   it("a kind without a rule is never known, and a rule that throws knows nothing", async () => {
     const stores = attentionStores({ tagKey: async () => Buffer.alloc(32, 1) });
     expect(stores.known({ kind: "task", id: "t1" })).toBe(false);
-    stores.registerKnown("plugin", () => {
+    stores.registerKnown("tool", () => {
       throw new Error("boom");
     });
-    expect(stores.known({ kind: "plugin", id: "p" })).toBe(false);
+    expect(stores.known({ kind: "tool", id: "p" })).toBe(false);
   });
 
   it("no key yet: null without create, and the next call with create makes the store", async () => {

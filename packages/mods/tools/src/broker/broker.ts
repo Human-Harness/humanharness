@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { type PluginPermissions, execAllowed, hostAllowed, secretRefs } from "@humanharness/harness-sdk";
-import { pluginExec, type runFile } from "./broker-exec";
-import { pluginFetch } from "./broker-fetch";
+import { type ExecPattern, execAllowed, hostAllowed, secretRefs } from "@humanharness/harness-sdk";
+import { brokerExec, type runFile } from "./broker-exec";
+import { brokerFetch } from "./broker-fetch";
 import { BROKER_LIMITS, Malformed, Slots, checkBudget, dataKey, fail, fetchRequest, oneLine, query, record, records, str, withKey } from "./broker-checks";
 
 /**
@@ -13,7 +13,6 @@ import { BROKER_LIMITS, Malformed, Slots, checkBudget, dataKey, fail, fetchReque
  * never a throw.
  */
 
-type ExecPattern = PluginPermissions["exec"][number];
 
 /** The generic calls. An owner passes the subset its callers get, plus its own handlers (`extra`). */
 export const CORE_CALLS: ReadonlySet<string> = new Set(["fetch", "exec", "data.get", "data.query", "data.put", "data.patch", "data.delete", "data.replaceAll", "log"]);
@@ -205,7 +204,7 @@ export class Broker {
       const stored = ids.length > 0 ? await this.d.secrets(ids) : {};
       // Only the asked ids, whatever the store gave back.
       const secrets = Object.fromEntries(ids.filter((id) => Object.hasOwn(stored, id) && typeof stored[id] === "string").map((id) => [id, stored[id]]));
-      const out = await pluginFetch(req, {
+      const out = await brokerFetch(req, {
         hosts: this.d.grant.hosts,
         secrets,
         fetch: this.transportOf(run).fetch,
@@ -229,7 +228,7 @@ export class Broker {
     // Checked before the folder and the env are made, so a refused command costs nothing.
     if (!execAllowed(c, list, patterns)) return { ok: false, refused: this.d.grant.refusals.exec([c, ...list].join(" ").slice(0, 200)) };
     return this.limited(run, async () => {
-      const out = await pluginExec(c, list, {
+      const out = await brokerExec(c, list, {
         patterns,
         resolve: this.d.exec.resolve,
         run: this.transportOf(run).run,

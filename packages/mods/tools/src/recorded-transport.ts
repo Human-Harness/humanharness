@@ -1,7 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { TOOL_ID } from "@humanharness/harness-sdk";
-import { type FixtureExchange, fixtureTransport, parseFixture } from "@humanharness/harness-sdk/plugin-fixtures";
+import { type FixtureExchange, fixtureTransport, parseFixture } from "@humanharness/harness-sdk/fixtures";
 import type { runFile } from "./broker/broker-exec";
 import { readFixtureFiles } from "./fixture-files";
 
@@ -10,7 +10,7 @@ const NO_FIXTURE = "No fixture for ";
 
 /**
  * A tool's recorded exchanges as its fetch and exec in mock mode (A2): each request plays the first unused match, as
- * plugins' fixtures do, and nothing reaches the network or a process; an unmatched access fails "Not recorded: <target>"
+ * the fixture transport does, and nothing reaches the network or a process; an unmatched access fails "Not recorded: <target>"
  * ("Not recorded: GET https://…", "Not recorded: gh pr checks 12").
  */
 export function recordedToolTransport(exchanges: FixtureExchange[]): { fetch: typeof fetch; run: typeof runFile } {
@@ -28,8 +28,8 @@ export function recordedToolTransport(exchanges: FixtureExchange[]): { fetch: ty
 const isDir = async (p: string) => (await fs.lstat(p).catch(() => null))?.isDirectory() === true;
 
 /**
- * `<dir>/<tool>/*.json` (`mock/tools/<tool>/<NNN>.json`, tools Decision 8: one exchange per file in the plugin fixture
- * format, as `run --record` writes them), with the plugin fixture files' rules (A4: count and size caps, no links, `dir`
+ * `<dir>/<tool>/*.json` (`mock/tools/<tool>/<NNN>.json`, tools Decision 8: one exchange per file in the fixture
+ * format, as `run --record` writes them), with `readFixtureFiles`' rules (A4: count and size caps, no links, `dir`
  * and `<tool>/` real folders). A file that isn't a valid exchange is logged (`mock/tools/<tool>/<name> skipped`, the
  * reason as the error) and left out; a missing folder is no recordings. Only the tool's own folder is read.
  */

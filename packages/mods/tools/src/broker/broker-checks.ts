@@ -1,6 +1,6 @@
 /**
  * The core broker's argument rules (tools spec §4.2; plugins threat model B6, B11), shared by every caller of the
- * broker (plugins, and tools from slice 2): every value a sandboxed caller sends is checked here before any dependency
+ * broker: every value a sandboxed caller sends is checked here before any dependency
  * sees it. Pure: no Electron, no file system. A failed check throws `Malformed`, whose message names the problem,
  * never the values.
  */
@@ -24,7 +24,7 @@ export const BROKER_LIMITS = {
   queryLimit: 1000,
 } as const;
 
-/** C0 controls, DEL, C1 controls and the bidirectional overrides: never in a plugin's visible text. */
+/** C0 controls, DEL, C1 controls and the bidirectional overrides: never in a caller's visible text. */
 export const CONTROLS = /[\u0000-\u001f\u007f-\u009f‪-‮⁦-⁩]/g;
 export const CONTROLS_BUT_NEWLINE = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f‪-‮⁦-⁩]/g;
 

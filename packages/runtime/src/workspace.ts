@@ -272,7 +272,7 @@ export async function createWorkspace(opts: WorkspaceOptions): Promise<HarnessWo
     let toolsRpc: Rpc | null = null;
     try {
       const data = opts.data;
-      if (!step && data && (hasAgentData(harness) || opts.extraData)) rpc = await openRpc((r) => data(r, ref));
+      if (!step && data && hasAgentData(harness)) rpc = await openRpc((r) => data(r, ref));
       if (!step && material) materialRpc = await openRpc((r) => material.request(r, ref));
       // Task and job slots alike (Decision 9): a job's agent may call the tools too.
       if (!step && tools) toolsRpc = await openRpc((r) => tools.request(r, ref));
@@ -337,7 +337,7 @@ export async function createWorkspace(opts: WorkspaceOptions): Promise<HarnessWo
       ...(o.lastContextUsed !== undefined ? { lastContextUsed: o.lastContextUsed } : {}),
       mcp: [
         uiSpec(),
-        ...(rpc ? [dataServerSpec({ harnessConfig: harness.configPath, rpc, launcher, entry: opts.dataServerEntry, ...(opts.extraData ? { extra: opts.extraData.catalogue } : {}) })] : []),
+        ...(rpc ? [dataServerSpec({ harnessConfig: harness.configPath, rpc, launcher, entry: opts.dataServerEntry })] : []),
         ...(toolsRpc && tools ? [toolsServerSpec({ catalogue: tools.catalogue, rpc: toolsRpc, launcher, entry: tools.entry })] : []),
         ...(materialRpc ? [materialServerSpec({ rpc: materialRpc, launcher, mode: "person", entry: material?.entry })] : []),
         ...(step ? [] : harnessMcpServers(harness, launcher)),

@@ -1,9 +1,10 @@
-import { EXEC_CMD, HOST_PATTERN, type PluginPermissions } from "./plugin";
+import { type ExecPattern, EXEC_CMD, HOST_PATTERN } from "./patterns";
 
 /**
- * The permission checks of plugins (plugins spec §4.2, §7; threat model B6, B7, B8): pure functions the broker (main)
- * and part 2's `check` share. Plugin input is hostile here: every check refuses unless it can prove the call is one the
- * person approved. No Node API (the SDK index also reaches the renderer), no regex built from plugin input.
+ * The permission checks of the tool broker (tools spec §7; threat model B6, B7, B8): which hosts and commands a call
+ * may reach, and how keys are filled in and redacted. Tool input is hostile here: every check refuses unless it can
+ * prove the call is one the person approved. No Node API (the SDK index also reaches the renderer), no regex built
+ * from that input.
  */
 
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
@@ -101,7 +102,7 @@ function breaksReadOnly(token: string): boolean {
  * `cmd args` matches one approved pattern (§4.2, Decision 9): literal tokens, a final `*` for one or more. A read-only
  * pattern (readOnlyShape) also refuses, after its `*`, whatever breaksReadOnly names.
  */
-export function execAllowed(cmd: string, args: readonly string[], patterns: PluginPermissions["exec"]): boolean {
+export function execAllowed(cmd: string, args: readonly string[], patterns: readonly ExecPattern[]): boolean {
   if (!EXEC_CMD.test(cmd) || args.length > ARGS_MAX) return false;
   if (args.some((a) => typeof a !== "string" || a.length > ARG_MAX || a.includes("\0") || SECRET_LIKE.test(a))) return false;
   return patterns.some((p) => {
@@ -167,63 +168,4 @@ export function redact(text: string, values: readonly string[]): string {
   let out = text;
   for (const form of forms) out = out.split(form).join(REDACTED);
   return out;
-}
-
-export type AddedPermission = { kind: "host" | "exec" | "secret" | "tasks"; value: string };
-
-/**
- * An approved host pattern covers `next`: the same once normalized (`x.com` is `x.com:443`), or a `*.` pattern over a
- * host or narrower wildcard, same port.
- */
-function hostCovered(approved: string, next: string): boolean {
-  if (approved === next) return true;
-  const a = splitPattern(approved);
-  const n = splitPattern(next);
-  if (a === null || n === null || a.port !== n.port) return false;
-  if (a.name === n.name) return true;
-  if (!a.name.startsWith("*.")) return false;
-  const suffix = a.name.slice(1);
-  const base = n.name.startsWith("*.") ? n.name.slice(1) : n.name;
-  return base.endsWith(suffix) && base.length > suffix.length;
-}
-
-/** What `next` adds to `approved` (Decision 6); empty: no review needed. An exec pattern must be identical. */
-export function permissionsAdded(approved: PluginPermissions, next: PluginPermissions): AddedPermission[] {
-  const added: AddedPermission[] = [];
-  for (const h of next.hosts) if (!approved.hosts.some((a) => hostCovered(a, h))) added.push({ kind: "host", value: h });
-  const key = (e: { cmd: string; args: readonly string[] }) => JSON.stringify([e.cmd, ...e.args]);
-  const approvedExec = new Set(approved.exec.map(key));
-  for (const e of next.exec) if (!approvedExec.has(key(e))) added.push({ kind: "exec", value: [e.cmd, ...e.args].join(" ") });
-  const approvedSecrets = new Set(approved.secrets.map((s) => s.id));
-  for (const s of next.secrets) if (!approvedSecrets.has(s.id)) added.push({ kind: "secret", value: s.id });
-  if (next.tasks && !approved.tasks) added.push({ kind: "tasks", value: "true" });
-  return added;
-}
-
-export type PermissionLine =
-  | { kind: "hosts"; hosts: string[] }
-  | { kind: "exec"; command: string; readOnly: boolean; wide: boolean }
-  | { kind: "secrets"; labels: string[] }
-  | { kind: "tasks" }
-  /** Global search (search spec §7): what the core indexes of this plugin's data. Not a permission; shown with them. */
-  | { kind: "searchable"; collections: { name: string; fields: string[] }[] };
-
-/**
- * The permission review in plain data (§7); the UI words it. `command` is the whole pattern, except for a read-only or a
- * wide one: then the command and its leading literal tokens (up to the first option or `*`). `readOnly` only for
- * `gh api` with GET pinned and a final `*` (readOnlyShape), whose tail execAllowed restricts.
- */
-export function permissionLines(p: PluginPermissions): PermissionLine[] {
-  const lines: PermissionLine[] = [];
-  if (p.hosts.length > 0) lines.push({ kind: "hosts", hosts: [...p.hosts] });
-  for (const e of p.exec) {
-    const readOnly = readOnlyShape(e);
-    const wide = e.args.length === 1 && e.args[0] === "*";
-    const stop = e.args.findIndex((a) => a === "*" || a.startsWith("-"));
-    const literal = readOnly || wide ? e.args.slice(0, stop) : e.args;
-    lines.push({ kind: "exec", command: [e.cmd, ...literal].join(" "), readOnly, wide });
-  }
-  if (p.secrets.length > 0) lines.push({ kind: "secrets", labels: p.secrets.map((s) => s.label) });
-  if (p.tasks) lines.push({ kind: "tasks" });
-  return lines;
 }

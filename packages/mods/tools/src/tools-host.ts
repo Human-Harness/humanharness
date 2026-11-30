@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { type ActionLike, type HarnessSecret, type JobStep, type PermissionsOverride, type ToolsManifest, narrowPermissions } from "@humanharness/harness-sdk";
-import { hideSecrets } from "@humanharness/harness-sdk/plugin-fixtures";
+import { hideSecrets } from "@humanharness/harness-sdk/fixtures";
 import type { Event, ToolCallView } from "@humanharness/runtime";
 import type { ToolsInfo } from "@humanharness/protocol";
 import type { AttentionStore, HistoryTrailer } from "@humanharness/workspace";

@@ -4,7 +4,7 @@ import { PassThrough } from "node:stream";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { type ClaudeScript, claudeTextLines, fakeClaudeCommand, recordingSchema, writeScript } from "@humanharness/fake-agent";
 import { parseFixture } from "@humanharness/harness-sdk/plugin-fixtures";
-import type { runFile } from "@humanharness/shell/plugins";
+import type { runFile } from "@humanharness/mod-tools/cli";
 import { readToolRecordings, recordedToolTransport } from "@humanharness/mod-tools/cli";
 import { Recorder, writeToolRecordings } from "../src/record";
 import { runTask } from "../src/run";

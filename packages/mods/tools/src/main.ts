@@ -1,6 +1,7 @@
 import { type ActionLike, hasExpects, hasPre } from "@humanharness/harness-sdk";
 import { defineMod } from "@humanharness/mod-sdk";
 import type { CoreMainCtx } from "@humanharness/mod-sdk/core";
+import { runFile } from "./broker/broker-exec";
 import { type ShellCode, bindShellCode } from "./shell-code";
 import { ToolHost, type ToolHostDeps } from "./tool-host";
 import { type ToolsHarness, type ToolsHostDeps, createToolsHost, toolsService } from "./tools-host";
@@ -19,7 +20,7 @@ export default defineMod({
     if (Object.keys((ctx.config ?? {}) as object).length === 0) return;
     const code = app.harnessCode();
     const harness = code.harness as unknown as ToolsHarness;
-    // The sandbox runs on the shell's code, handed over: first.
+    // The core's own pieces the sandbox runs on, handed over: first.
     bindShellCode(code.shell as unknown as ShellCode);
     const sandbox = new ToolHost({ resources: code.shellResources, devTools: code.devTools, electron: code.electron as ToolHostDeps["electron"], log });
     const host = createToolsHost({
@@ -30,7 +31,7 @@ export default defineMod({
       store: { harnessValues: (ids) => app.secrets.values(ids) },
       data: (request, call) => app.toolData(request, call),
       // The tools host keeps only PATH, HOME and LANG of the env, and sets TERM=dumb (Decision 6).
-      exec: code.exec as ToolsHostDeps["exec"],
+      exec: { ...(code.exec as Omit<ToolsHostDeps["exec"], "run">), run: runFile },
       fetch: code.fetch,
       // Public addresses only, on every hop: a tool never reaches this computer or its network.
       allowHost: (hostname) => code.isPublicHost(hostname),

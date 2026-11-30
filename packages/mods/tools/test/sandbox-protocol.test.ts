@@ -14,8 +14,8 @@ import {
   pluginOfSender,
   readPluginFile,
   resolvePluginFile,
-} from "../src/main/plugin-protocol";
-import { expectFast } from "../../../test/support/timing";
+} from "../src/sandbox-protocol";
+import { expectFast } from "../../../../test/support/timing";
 
 async function setup() {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "hh-pl-proto-"));

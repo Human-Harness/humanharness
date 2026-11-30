@@ -4,9 +4,10 @@ import { isIP } from "node:net";
 import path from "node:path";
 import { type HarnessSecret, SECRETS_MAX, type ToolMeta, redact } from "@humanharness/harness-sdk";
 import { type JobLimits, missingSecretMessage } from "@humanharness/mod-sdk/core";
-import type { Broker, BrokerAnswer, BrokerDataOp, BrokerHandler, BrokerRun, CoreBrokerDeps } from "../../../shell/src/main/broker/broker";
-import type { runFile } from "../../../shell/src/main/plugin-exec";
 import type { SecretStore } from "../../../shell/src/main/secrets/secret-store";
+import { Broker, type BrokerAnswer, type BrokerDataOp, type BrokerHandler, type BrokerRun, type CoreBrokerDeps } from "./broker/broker";
+import * as brokerChecks from "./broker/broker-checks";
+import type { runFile } from "./broker/broker-exec";
 import { shellCode } from "./shell-code";
 import { ToolFileRefused, type ToolFiles } from "./tool-files";
 
@@ -124,7 +125,7 @@ export function toolAllowHost(allowHost: (hostname: string) => Promise<boolean>)
 
 /** A target as the trace keeps it: one line, at most TOOL_BROKER_LIMITS.targetChars code points. */
 function cut(text: string): string {
-  return [...text.replace(shellCode().brokerChecks.CONTROLS, " ")].slice(0, TOOL_BROKER_LIMITS.targetChars).join("");
+  return [...text.replace(brokerChecks.CONTROLS, " ")].slice(0, TOOL_BROKER_LIMITS.targetChars).join("");
 }
 
 /** The refusal of `name` under a job run's permissions, or null when they allow it. */
@@ -168,7 +169,7 @@ export class ToolBroker {
         {
           max: 1,
           fn: (run, [rel]) => {
-            const r = shellCode().brokerChecks.str(rel, "A path", 4096);
+            const r = brokerChecks.str(rel, "A path", 4096);
             return this.files(run, r, (f) => f.read(r));
           },
         },
@@ -178,7 +179,7 @@ export class ToolBroker {
         {
           max: 2,
           fn: (run, [dir, glob]) => {
-            const { str } = shellCode().brokerChecks;
+            const { str } = brokerChecks;
             const r = str(dir, "A path", 4096);
             const g = glob === undefined ? undefined : str(glob, "A glob", 256);
             return this.files(run, r, (f) => f.list(r, g));
@@ -189,7 +190,6 @@ export class ToolBroker {
       ["summary", { max: 1, fn: async (run, [text]) => this.summary(run, text) }],
       ["requestAi", { max: 1, fn: async (run, [input]) => this.requestAi(run, input) }],
     ]);
-    const { Broker } = shellCode();
     this.core = new Broker({
       grant: {
         hosts: uses.hosts ?? [],
@@ -340,7 +340,7 @@ export class ToolBroker {
   private keepLog(state: CallState, level: unknown, message: unknown): void {
     if (state.logs.length >= TOOL_BROKER_LIMITS.logs || (level !== "info" && level !== "warn" && level !== "error") || typeof message !== "string") return;
     // Hidden first, then cut: a line cut at logLook ends exactly there, so the registry knows to drop its tail too.
-    const line = shellCode().brokerChecks.oneLine(message);
+    const line = brokerChecks.oneLine(message);
     state.logs.push({ level, message: (this.filled.size > 0 ? redact(line, [...this.filled]) : line).slice(0, TOOL_BROKER_LIMITS.logLook) });
   }
 

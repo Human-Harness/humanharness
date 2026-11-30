@@ -4,16 +4,10 @@ import type { LoadedHarness } from "@humanharness/harness-sdk";
 import type { CoreAttention, CoreHarnessCode, CoreToolDataCall } from "@humanharness/mod-sdk/core";
 import type { Event, ToolCallView } from "@humanharness/runtime";
 import { APP_SCOPE, type HistoryTrailer, MAIN_SCOPE } from "@humanharness/workspace";
-import { Broker } from "../broker/broker";
-import * as brokerChecks from "../broker/broker-checks";
-import { approxTokens } from "../context-record";
 import { type ToolDataCall, toolDataRequests } from "../data-requests";
 import { loginShellPath, resolveBinary } from "../engine-command";
 import type { LifecycleDeps } from "../index";
 import { isPublicHost } from "../material-fetch";
-import { runFile } from "../plugin-exec";
-import { readFixtureFiles } from "../plugin-fixture-files";
-import * as pluginProtocol from "../plugin-protocol";
 import { type TestHooks, mockToolsDir } from "../test-hooks";
 import { plainLine } from "../jobs/one-line";
 import { expectsMissRecord, preRecord } from "../usage-log";
@@ -142,13 +136,12 @@ export function codeParts({ harness, hooks, shellResources, devTools, electron, 
       windowOpen: () => opened,
       exec: {
         resolve: async (command) => resolveBinary(command, await loginShellPath(d.commandDeps), d.commandDeps),
-        run: runFile,
         env: async () => ({ PATH: await loginShellPath(d.commandDeps), HOME: os.homedir(), LANG: process.env.LANG ?? "en_US.UTF-8" }),
       },
       fetch: globalThis.fetch,
       // Public addresses only, on every hop: never this computer or its network.
       isPublicHost,
-      shell: { Broker, brokerChecks, pluginProtocol, readFixtureFiles, approxTokens, plainLine, preRecord, expectsMissRecord },
+      shell: { plainLine, preRecord, expectsMissRecord },
     },
   };
 }

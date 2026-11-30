@@ -22,7 +22,7 @@ async function bundleHost(outfile: string): Promise<void> {
   const esbuild = createRequire(tsx)("esbuild") as { build(o: Record<string, unknown>): Promise<unknown> };
   const tools = path.resolve(shellDir, "../mods/tools/src");
   const contents = [
-    'import { toolsShellCode } from "../../../shell/src/main/plugin-cli";',
+    'import { toolsShellCode } from "../../../shell/src/main/tool-code";',
     'import { bindShellCode } from "./shell-code";',
     "bindShellCode(toolsShellCode);",
     'export { ToolHost } from "./tool-host";',

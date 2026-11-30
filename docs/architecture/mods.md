@@ -10,7 +10,7 @@ A mod is a folder with a `mod.json` and a built main part that exports `defineMo
   - `documents` (`packages/mods/documents`, step 4): the reader, document reviews and file timelines, and the agent's writing guide and review tools; on by default, documented in its `README.md`.
   - `search` (`packages/mods/search`, main side): the index, its worker and its two calls (own ipc), on by default; its ⌘K palette is the `search/palette` overlay block the default layout places.
   - `language`, `setup-interview` (the `interview` setup step), `move-folder`, `tools`, `secrets` and `backend` (each with its `README.md`): **off unless the harness declares them**, each with its key in `mods` (`mods: { language: {} }`), or the person turns them on in Settings › Mods. A manifest with an interview or `connect` step and without its mod is refused.
-- **harness**: declared in the harness manifest's `mods` map (`mods.<id>` is the mod's config). The code is a core mod of that id if there is one, else `<harnessModsDir>/<id>`. On by default.
+- **harness**: declared in the harness manifest's `mods` map (`mods.<id>` is the mod's config). The code is a core mod of that id if there is one, else `<harnessModsDir>/<id>`. On by default. A folder there that the manifest doesn't declare is listed too, as the harness's own mod, off (the home folder's layer and `humanharness run` take only declared ones). TypeScript entries are built before the app runs ([mod-build.md](mod-build.md)). The demo ships one undeclared, `on-this-day` (`harnesses/demo/mods/`); `/new-mod` guides a new one (`authoring.md`, "Mods of a harness").
 - **local**: a folder the person added in Settings › Mods. Off until the person confirms it.
 
 `resolve.ts` reads `mod.json` for all of them without running code. Problems (bad manifest, id mismatch, duplicate id) are reported per mod, never thrown. A local folder can't take an id that a declared or core mod already has.
@@ -60,6 +60,8 @@ Services and fields:
 - `push(name, value)`: sends `value` to the mod's own ui on `name`, while the mod is on.
 - `engine.run(tier, prompt, opts?)`: a tool-less session of the mod's own on `light`/`standard`/`deep`, outside the work folder; usage is tagged `mod:<id>`.
 - `tasks.running()`: the running task or `null`.
+- `tasks.start?({ title, prompt, tier? })`: starts a free question with that exact prompt (`title`, at most 200 characters, is what the chat shows), for something the person just did. With one task at a time the open one closes first, with its note; with parallel tasks it gets its own lane. Its commits carry `Mod: <id>`. It rejects, starting nothing, when the mod is off, the app can't start a task now or the prompt is over the question limit.
+- `fixtures?`: true when the app runs on sample data (`mock-mode.md`, "Mods"): the mod then calls no outside service.
 - `notes.titles(scope?)`: note titles.
 - `storage.get/set`: app-private JSON (see Data).
 - `holds.resolve(token, verdict)` (mods 1a): ends a send this mod held; false when there is no such held send.
@@ -78,7 +80,7 @@ Timeouts (`host.ts`): `beforeSend` has **6 s in total** (`BEFORE_SEND_MS`) acros
 Two hooks of `ctx.on` add to what an agent gets (the app always gives them; a ctx made only to check or test a mod may not). Both get `AgentInfo`: `{ canEdit }`, whether the agent may edit the work folder. A core mod gets `CoreAgentInfo`: also `folder`, the folder the asking runtime works in, and `documentKinds`.
 
 - `instructions(fn)`: `fn` answers lines, and they become one section of `AGENTS.md` after the app's own, led by a blank line; `[]` adds none. It is asked each time the instructions are written.
-- `agentTools(fn)`: `fn` answers a list of `AgentTool`: `name`, `description`, `inputSchema` (JSON Schema of `type: "object"`, in the subset a plugin's schemas take; undeclared keys are dropped), `handle(args)` and optionally `tasksOnly` (only a task's session: a background job can't ask the person) and `timeoutError` (what the agent reads when the app doesn't answer in time). The agent reads the result as JSON, and a thrown error's message as it is. It is asked each time an agent session is opened.
+- `agentTools(fn)`: `fn` answers a list of `AgentTool`: `name`, `description`, `inputSchema` (JSON Schema of `type: "object"`, in the app's JSON Schema subset, `schema-subset.ts`; undeclared keys are dropped), `handle(args)` and optionally `tasksOnly` (only a task's session: a background job can't ask the person) and `timeoutError` (what the agent reads when the app doesn't answer in time). The agent reads the result as JSON, and a thrown error's message as it is. It is asked each time an agent session is opened.
 
 Core mods go first, then the others in mod order (`ModHost.instructions` and `agentTools`): their sections lead, and no other mod takes their tools' names. A name that is a block's, the app's or an earlier mod's, or any tool the `ui` server couldn't take (`agent-answers.ts`), is left out. A throw, a timeout, another shape or a tool left out is a strike. A call of a core mod's tool has no time limit; any other mod's is guarded like a hook. A call of a tool the session still lists after its mod went off or was reloaded answers an error that says so.
 
@@ -100,7 +102,7 @@ Three strikes: every failed hook call adds a strike (a core mod's `ipc` handler 
 
 ## Local mods
 
-Adding a local mod mirrors Settings › Plugins: the renderer never sends a path. Main opens the folder dialog (`hh:modReviewLocal`), validates `mod.json`, refuses a taken id and returns a review (id, name, version, folder) with a one-time token. The review shows a warning that the mod's code runs inside the app; only after the person confirms does the renderer send the token back (`hh:modAddLocal`). Main checks the token, checks the id again, saves the folder in `config.json` › `mods.local` and turns it on. Removing is by id, only for local mods (`hh:modRemoveLocal`).
+When a local mod is added, the renderer never sends a path. Main opens the folder dialog (`hh:modReviewLocal`), validates `mod.json`, refuses a taken id and returns a review (id, name, version, folder) with a one-time token. The review shows a warning that the mod's code runs inside the app; only after the person confirms does the renderer send the token back (`hh:modAddLocal`). Main checks the token, checks the id again, saves the folder in `config.json` › `mods.local` and turns it on. Removing is by id, only for local mods (`hh:modRemoveLocal`).
 
 ## Data
 
@@ -109,7 +111,7 @@ Adding a local mod mirrors Settings › Plugins: the renderer never sends a path
 - `dataDir()`: `<workFolder>/.harness/mods/<id>/`, created on first call, so it travels with the work folder.
 - History: `modHistoryIgnores` adds `.harness/mods/<id>/` to the history's ignore list for every mod whose `history` is `false` (the default).
 
-A mod that never calls `dataDir()` gets no folder: the demo's two mods don't, so `.harness/mods/` is not created for it.
+A mod that never calls `dataDir()` gets no folder: the demo's `on-this-day` doesn't, so `.harness/mods/` is not created for it.
 
 ## The home folder and its layers
 
@@ -309,83 +311,8 @@ Settings › Mods ends with a "Changes" card: the row "Undo the last change to t
 
 ## `humanharness mcp`
 
-The kit for outside agents (step 0c1; the spec's in-app "Change this app" action was dropped). `packages/cli/src/mcp/`:
-an MCP server (`@modelcontextprotocol/sdk`'s `McpServer`) over stdio, so an agent the person already uses (Claude Code,
-Codex, any MCP client) can learn what the app is made of, make or clone a mod, check it and see it running.
-
-- **Modes** (`mode.ts`, `findMode`): `{ mode: "app", home }` or `{ mode: "harness", dir, core }`. `--home <dir>` is
-  app mode, `--harness <dir>` harness mode (the folder may be new or empty, for `harness_init`); both together are a
-  usage error. Without either, the nearest folder from the current one up that has `harness.config.ts` (harness mode)
-  or `.layers.json` (app mode), whichever comes first; outside both the error names both flags. In harness mode `core`
-  is the checkout the project's `@humanharness/cli` link points to (`node_modules/@humanharness/cli`, else the `link:`
-  in `package.json`), else the one the running CLI belongs to (`paths.ts` `CORE_DIR`): `coreOf` in
-  `kit/harness-project.ts`.
-- **Connecting** (`config-snippet.ts`): `humanharness mcp --config claude` prints the `claude mcp add humanharness --
-  <node> <bin> mcp [--home <dir> | --harness <dir>]` command, `--config codex` the `[mcp_servers.humanharness]` TOML
-  block. Both run this node with the bin's absolute path (`BIN_PATH`), shell-quoted where a path has a space.
-- **Serving** (`server.ts`, `mcpCommand`): `createServer(mode)` registers the mode's tools and connects a
-  `StdioServerTransport` on the command's stdin and stdout; the server ends when stdin ends.
-
-**Tools per mode** (`tool-names.ts`): app mode registers `APP_TOOLS` (the seven below, also exported as `TOOL_NAMES`,
-which the shell's `manual.test.ts` reads), harness mode `HARNESS_TOOLS`: `catalog`, `mod_new`, `mod_check`,
-`mod_clone`, `layout_clone`, `harness_init`, `harness_check`. `status` and `shot` need the running app, so harness
-mode has none.
-
-### App mode
-
-The tools, in the order `APP_TOOLS` lists them. Each answers its data as JSON text, or the kit's
-`CliError` message with `isError` (an app that isn't running reads "The app isn't running: open it and try again"):
-
-| Tool | Kit function | Needs the app |
-|---|---|---|
-| `status` (read-only) | `appStatus` | Yes, through the control channel |
-| `catalog` (read-only) | `catalog`: every mod of the three layers with its blocks, hooks, settings, on/off state from `config.json` and any `.error`; the layouts and which one shows; the names `hh.d.ts` types | No |
-| `mod_new` | `newMod`: `mods/<id>/` from `packages/cli/mod-template` (`mod.json`, `main.ts`, `ui.tsx` with one block, default `main`, and a README); refuses a core or harness mod's id | No |
-| `mod_check` (read-only) | `checkMod` | No |
-| `mod_clone` | `cloneMod` | No |
-| `layout_clone` | `cloneLayout` | No |
-| `shot` (read-only) | `appShot`, then the saved PNG read back: an `image` content (base64 PNG) and the path as text | Yes |
-
-The read-only tools carry `readOnlyHint`. The descriptions of `mod_new` and `mod_clone` tell the agent a new mod or
-clone starts off and that turning it on is the person's step in Settings › Mods; `layout_clone`'s, to ask before
-changing the person's pick in `settings.json`.
-
-### Harness mode
-
-The same kit over a harness project (step 0c2), for a developer or an agent composing a harness from mods (the
-/new-harness guide's Compose phase). The kit functions take a `KitRoot`: the home folder (a string), or
-`{ harness, core }`. New mods and clones land in the project's `mods/<id>`, layout clones in its `layouts/<as>.json`;
-the source of a clone is `<core>/packages/mods/<id>`, of a layout clone the core's default layout
-(`<core>/packages/shell/src/main/mods/default-layout.json`, the only core layout: `main`).
-
-| Tool | Kit function |
-|---|---|
-| `catalog` (read-only) | `harnessCatalog(dir, core)`: the core's mods (blocks, hooks, settings, README summary, `declared`), the core's layout, the project's own `mods/` and `layouts/` (with why a layout won't load), and the ids `harness.config.ts` → `mods` declares. Without a project: `{ project: false, next }`, pointing at `harness_init` |
-| `mod_new` | `newMod`: refuses a core mod's id and an existing folder |
-| `mod_check` (read-only) | `checkMod`, with the folder relative to the project |
-| `mod_clone` | `cloneMod`: a core mod, with `clonedFrom` |
-| `layout_clone` | `cloneLayout`: the core's `main` |
-| `harness_init` | `initHarness` into the mode's folder, which must be empty or new (`mcp/harness-tools.ts`). It skips `pnpm install` and `git init` unless `skipInstall: false` (then their output stays off stdout, the transport); it answers the files made and the next step |
-| `harness_check` (read-only) | `checkHarness`, as `humanharness check` runs it, fixtures included: `{ ok, errors, warnings, notes }` |
-
-No tool writes `harness.config.ts`: the descriptions of `mod_new` and `mod_clone` tell the agent that a mod is off
-until it adds `<id>: {}` to the manifest's `mods` itself, and to declare a clone instead of its original.
-`mcp-harness-tools.test.ts` drives harness mode through an in-process client: `harness_init` into an empty folder, then
-`harness_check` clean.
-
-**The kit** (`packages/cli/src/kit/`) holds the data functions the CLI and the server share: each takes the home
-folder (or a `KitRoot`), returns data, and throws a `CliError` with the message to show. The CLI commands
-(`app-commands.ts`, `mod-command.ts`) print what they return; the server answers it as JSON. `catalog` and `newMod`
-have no CLI command yet.
-
-**Adding a tool:** write the data function in `kit/` (exported from `kit/index.ts`) with its tests; add the name to
-`APP_TOOLS` or `HARNESS_TOOLS`; add its entry to `appTools()` or `harnessTools()` in `server.ts` (a description for
-the agent, a zod `inputSchema`, `readOnly` when it changes nothing, `run` through `answer`). An app tool goes in the
-"Working with an agent" table and loop of `AGENTS.md` (`packages/shell/src/main/mods/manual.ts`): `manual.test.ts`
-fails while one is missing there. A harness tool goes in the guide's Compose phase: `guide.test.ts` fails while one is
-missing there. `mcp-tools.test.ts` checks the app list and each tool through an in-process client; the e2e
-`mod-kit.spec.ts` drives the real server over stdio against the running app.
+An MCP server that lets an outside agent make, clone, check and look at mods: [agent-kit.md](agent-kit.md).
 
 ## What is still to come
 
-See the spec's §7 order. Done: step 0c (0c1 the mod kit, 0c2 the harness kit), step 1 (Sidekick: 1a its main side; 1b its UI, calls and config) steps 2–5 (more features as mods: Home; Usage, the context panel and Search; documents; language, the setup interview and moving the folder) and step 6a (harness code on mods: tools, secrets and the backend). To come: step 6b (the plugin runtime is deleted) and steps 7–10 (`material`, `modes`/`phases`, `parallel`, `scopes`).
+See the spec's §7 order. Done: step 0c (0c1 the mod kit, 0c2 the harness kit), step 1 (Sidekick: 1a its main side; 1b its UI, calls and config) steps 2–5 (more features as mods: Home; Usage, the context panel and Search; documents; language, the setup interview and moving the folder) step 6a (harness code on mods: tools, secrets and the backend) and step 6b (the plugin runtime is deleted: harness code is mods). To come: steps 7–10 (`material`, `modes`/`phases`, `parallel`, `scopes`).

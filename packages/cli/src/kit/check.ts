@@ -24,7 +24,8 @@ let runtime: Promise<Runtime> | undefined;
 
 /**
  * React, react-dom/server and `@humanharness/ui` as one ESM file for node: the ui package imports CSS and fonts,
- * which node can't load, so they are bundled away. Built once per process.
+ * which node can't load, so they are bundled away. Built once per process. Not `server.browser`: loading it opens a
+ * MessageChannel that keeps the process alive for good; `server.edge` has the same renderToString without it.
  */
 function loadRuntime(): Promise<Runtime> {
   runtime ??= (async () => {
@@ -34,7 +35,7 @@ function loadRuntime(): Promise<Runtime> {
     const outfile = path.join(dir, "runtime.mjs");
     await build({
       stdin: {
-        contents: `export * as react from "react"; export * as jsx from "react/jsx-runtime"; export * as server from "react-dom/server.browser"; export * as ui from "@humanharness/ui";`,
+        contents: `export * as react from "react"; export * as jsx from "react/jsx-runtime"; export * as server from "react-dom/server.edge"; export * as ui from "@humanharness/ui";`,
         resolveDir: path.join(HERE, "..", ".."),
         loader: "js",
       },

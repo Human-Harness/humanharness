@@ -1,11 +1,16 @@
+import { execFile } from "node:child_process";
 import fs from "node:fs";
 import { type Server, createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CliError } from "../src/cli";
 import { appShot, appStatus, checkMod, cloneLayout, cloneMod } from "../src/kit";
-import { tempRoot } from "./helpers";
+import { main } from "../src/main";
+import { CORE, memoryIo, tempRoot } from "./helpers";
+
+const BIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../bin/humanharness.js");
 
 let root: string;
 let cleanup: () => void;
@@ -47,6 +52,18 @@ describe("checkMod", { timeout: 120_000 }, () => {
         { name: "main", ok: true, detail: "ran (ipc ping)" },
       ],
     });
+  });
+
+  // Rendering the blocks loads React's server renderer into this process: nothing of it may keep the process alive, or
+  // `check`, `package` and `dev --build` never end. A real child process, because only its exit shows that.
+  it("leaves nothing that keeps `check` running after it renders a mod's ui", async () => {
+    expect(await main(["init", "ui-mod", "--core", CORE, "--skip-install"], memoryIo(root).io)).toBe(0);
+    const run = await new Promise<{ killed: boolean; code: unknown; out: string }>((resolve) => {
+      execFile(process.execPath, [BIN, "check"], { cwd: path.join(root, "ui-mod"), timeout: 60_000 }, (err, stdout, stderr) =>
+        resolve({ killed: err?.killed ?? false, code: err ? err.code : 0, out: `${stdout}${stderr}` }),
+      );
+    });
+    expect(run, run.out).toMatchObject({ killed: false, code: 0 });
   });
 
   it("fails a folder without mod.json", async () => {

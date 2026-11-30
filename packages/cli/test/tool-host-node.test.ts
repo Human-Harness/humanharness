@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { runFile } from "@humanharness/shell/plugins";
+import { runFile } from "@humanharness/mod-tools/cli";
 import { type CliToolsOptions, TOOL_P12_NOTE, cliTools, nodeToolHost, toolContext } from "../src/tool-host-node";
 import { buildTools } from "../src/tool-build";
 

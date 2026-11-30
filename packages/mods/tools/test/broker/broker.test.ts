@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { Broker, type BrokerGrant, CORE_CALLS, type CoreBrokerDeps } from "../../src/main/broker/broker";
+import { Broker, type BrokerGrant, CORE_CALLS, type CoreBrokerDeps } from "../../src/broker/broker";
 
 const grant: BrokerGrant = {
   hosts: ["api.example.com"],

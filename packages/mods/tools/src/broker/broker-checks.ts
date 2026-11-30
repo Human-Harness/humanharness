@@ -4,7 +4,7 @@
  * sees it. Pure: no Electron, no file system. A failed check throws `Malformed`, whose message names the problem,
  * never the values.
  */
-import type { FetchRequest } from "../plugin-fetch";
+import type { FetchRequest } from "./broker-fetch";
 
 export const BROKER_LIMITS = {
   inFlight: 16,

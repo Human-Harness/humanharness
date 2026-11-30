@@ -1,12 +1,12 @@
 import { constants, promises as fs } from "node:fs";
 import path from "node:path";
 import { HARNESS_ID, TOOLS_MAX, TOOL_ID } from "@humanharness/harness-sdk";
-import { shellCode, whenShellCode } from "./shell-code";
+import * as sandboxProtocol from "./sandbox-protocol";
 
 /**
  * The tool host window's edges (tools spec §4.1; threat rows T1, T2, T6): what the `hh-tools:` scheme serves, which
  * requests the host's session lets through, which frame `hh-tools:rpc` answers, and the shape of every `rpc` the core
- * host script may send. Pure functions over plain inputs, mirrored from plugin-protocol.ts with tool names:
+ * host script may send. Pure functions over plain inputs, mirrored from sandbox-protocol.ts with tool names:
  * `tool-host.ts` only plugs them into Electron. Everything that reaches them comes from a page that runs tool code.
  */
 
@@ -14,10 +14,7 @@ import { shellCode, whenShellCode } from "./shell-code";
 export const TOOL_SCHEME = { scheme: "hh-tools", privileges: { standard: true, secure: true } } as const;
 
 /** Sent on every hh-tools: response, the plugins' text: no network, no frames, no workers, no eval (T1). */
-export let TOOL_CSP: string;
-whenShellCode((code) => {
-  TOOL_CSP = code.pluginProtocol.PLUGIN_CSP;
-});
+export const TOOL_CSP = sandboxProtocol.PLUGIN_CSP;
 
 /** The largest file the scheme serves (a tool bundle is about 530 KB: zod is bundled whole in each). */
 export const TOOL_FILE_MAX_BYTES = 10 * 1024 * 1024;
@@ -103,7 +100,7 @@ export async function resolveToolFile(url: string, o: { id: string; dist: string
     if (!(await fs.lstat(root)).isDirectory()) return null;
     const realRoot = await fs.realpath(root);
     const real = await fs.realpath(file);
-    if (!shellCode().pluginProtocol.inside(realRoot, real)) return null;
+    if (!sandboxProtocol.inside(realRoot, real)) return null;
     if (real !== path.join(realRoot, path.relative(root, file))) return null;
     const st = await fs.lstat(real);
     if (!st.isFile() || st.nlink > 1) return null;
@@ -206,7 +203,7 @@ const toolIds = (v: unknown): v is string[] => Array.isArray(v) && v.length <= T
  * summary texts are cut, not refused.
  */
 export function parseToolRpc(method: unknown, payload: unknown): ToolRpc | null {
-  const { only, plain, text, tooDeep } = shellCode().pluginProtocol;
+  const { only, plain, text, tooDeep } = sandboxProtocol;
   if (typeof method !== "string" || typeof payload !== "string") return null;
   if (payload.length > TOOL_RPC_MAX_BYTES || Buffer.byteLength(payload, "utf8") > TOOL_RPC_MAX_BYTES) return null;
   if (tooDeep(payload, TOOL_RPC_MAX_DEPTH)) return null;

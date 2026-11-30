@@ -2,7 +2,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { TOOL_ID } from "@humanharness/harness-sdk";
 import { type ToolFixture, toolFixtureSchema } from "@humanharness/harness-sdk/tool-fixtures";
-import { shellCode } from "./shell-code";
+import { readFixtureFiles } from "./fixture-files";
 
 const isDir = async (p: string) => (await fs.lstat(p).catch(() => null))?.isDirectory() === true;
 
@@ -16,6 +16,6 @@ export async function readToolFixtures(root: string, tool: string, log: (message
   if (!TOOL_ID.test(tool)) throw new Error(`"${tool.slice(0, 64)}" is not a tool id`);
   const toolDir = path.join(root, "tools", tool);
   if (!(await isDir(path.dirname(toolDir))) || !(await isDir(toolDir))) return [];
-  const files = await shellCode().readFixtureFiles(path.join(toolDir, "fixtures"), (raw) => toolFixtureSchema.parse(raw), (name, err) => log(`tools/${tool}/fixtures/${name} skipped`, err));
+  const files = await readFixtureFiles(path.join(toolDir, "fixtures"), (raw) => toolFixtureSchema.parse(raw), (name, err) => log(`tools/${tool}/fixtures/${name} skipped`, err));
   return files.map(({ file, value }) => ({ file, fixture: value }));
 }

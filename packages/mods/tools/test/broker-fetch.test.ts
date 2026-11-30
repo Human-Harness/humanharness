@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pluginFetch } from "../src/main/plugin-fetch";
+import { pluginFetch } from "../src/broker/broker-fetch";
 
 type Call = { url: string; init: RequestInit };
 /** A fetch double: answers from `routes` by URL, records every call, never touches the network. */

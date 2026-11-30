@@ -101,7 +101,7 @@ export default defineTool({
 
 ## The broker per tool
 
-`ToolBroker` (`src/tool-broker.ts`, §4.2, D7) wraps one core `Broker` per tool; its `BrokerGrant` comes from the tool's `uses` and nothing else. Each call is one run (`startCall(scope)` → `{ id }`, `endCall(id)` → `{ accesses }`); the host's `ctx` calls name that run id, which main made.
+`ToolBroker` (`src/tool-broker.ts`, §4.2, D7) wraps one `Broker` (`src/broker/broker.ts`, with its argument rules in `broker-checks.ts` and its fetch and command rules in `broker-fetch.ts` and `broker-exec.ts`) per tool; its `BrokerGrant` comes from the tool's `uses` and nothing else. Each call is one run (`startCall(scope)` → `{ id }`, `endCall(id)` → `{ accesses }`); the host's `ctx` calls name that run id, which main made.
 
 | Call | Rule for tools (slice 2) |
 |---|---|
@@ -164,7 +164,7 @@ This is a decision (Task 6 review, per D3 "one host for every tool"), and a devi
 
 ## The three callers
 
-`createToolsHost` (`src/tools-host.ts`) is built by the mod's main (`src/main.ts`), only with `ctx.app` and at least one tool. It gets the app's services from `ctx.app`: the stored keys (`secrets.values`), the data path (`toolData`), the chat (`toolCall`), the shared Attention store, the usage log, `mainEntry("tools-server")` and `harnessCode()`; the shell's broker, plugin protocol checks, fixture reader and one-line rule arrive through `src/shell-code.ts`. `start()` (once, memoised, once the app's own window is open; the mod's main doesn't wait for it) reads `tools.json`, starts the host (its throw turns tools off with "Tools are off: <message>"), writes the catalogue, prunes the current base's trace and tells the window (the mod's own push `changed`). The mod provides the registry and what the job runner takes from it (`ctx.provide`).
+`createToolsHost` (`src/tools-host.ts`) is built by the mod's main (`src/main.ts`), only with `ctx.app` and at least one tool. It gets the app's services from `ctx.app`: the stored keys (`secrets.values`), the data path (`toolData`), the chat (`toolCall`), the shared Attention store, the usage log, `mainEntry("tools-server")` and `harnessCode()`; the core's one-line rule and the tools' usage rows arrive through `src/shell-code.ts`. `start()` (once, memoised, once the app's own window is open; the mod's main doesn't wait for it) reads `tools.json`, starts the host (its throw turns tools off with "Tools are off: <message>"), writes the catalogue, prunes the current base's trace and tells the window (the mod's own push `changed`). The mod provides the registry and what the job runner takes from it (`ctx.provide`).
 
 - **The agent** (`caller: "agent"`), through the `tools` MCP server. The caller comes from the asking slot, never the request: a task slot gives `task`, its `scope` and its `phase` (`slotTask`: board mode, the lane's task manager; otherwise the open task; `slotTaskOf`, in the shell's `mods/code-parts.ts`, drops a trailer of another task); a job slot gives `job` and `run` (`jobs-host.ts` `runOf`), whatever the job runs, and the job's narrowed permissions (above). No task or run: "No task is running in this session". A malformed request: "Invalid request". The agent reads only the registry's answers (its own texts, or the tool's error with keys hidden) or "Something went wrong running the tool": never a path, stack or key (T4).
 - **The harness UI** (`caller: "ui"`): `client.tools.call` (the mod's own `call`) runs in the scope main has open (or none), with no task (Decision 14), and works before a task opens. The page names a tool and its arguments, never a caller, task or scope (T9).
@@ -343,7 +343,7 @@ Marco runs it by hand, with a real engine; no test does. It needs a harness whos
 
 ## Authoring
 
-Slice 5 (spec §11, §12, §15.5). The terminal runs a harness's tools through the app's own `ToolRegistry`, `ToolBroker`, `toolFiles` and `ToolTrace`, which `@humanharness/mod-tools/cli` (`src/tool-cli.ts`) exports with no Electron and no `node:vm` in its import graph. The CLI binds the shell's code they use itself, before anything else (`bindShellCode` with `toolsShellCode` from `@humanharness/shell/plugins`). `packages/shell/test/tool-cli-entry.test.ts` scans both graphs and loads them in a fresh Node that refuses both. So a tool is checked in the terminal exactly as the app checks it. Every command below builds the tools in memory (`buildTools(root, { write: false })`, as `check`), writes the bundles to a temp root of its own and removes it after: the harness's own `dist/` is never read or touched.
+Slice 5 (spec §11, §12, §15.5). The terminal runs a harness's tools through the app's own `ToolRegistry`, `ToolBroker`, `toolFiles` and `ToolTrace`, which `@humanharness/mod-tools/cli` (`src/tool-cli.ts`) exports with no Electron and no `node:vm` in its import graph. The CLI binds the core's pieces they use itself, before anything else (`bindShellCode` with `toolsShellCode` from `@humanharness/shell/tool-code`). `packages/shell/test/tool-cli-entry.test.ts` scans both graphs and loads them in a fresh Node that refuses both. So a tool is checked in the terminal exactly as the app checks it. Every command below builds the tools in memory (`buildTools(root, { write: false })`, as `check`), writes the bundles to a temp root of its own and removes it after: the harness's own `dist/` is never read or touched.
 
 ### The terminal host (not a sandbox)
 
@@ -365,7 +365,7 @@ Slice 5 (spec §11, §12, §15.5). The terminal runs a harness's tools through t
 
 - `args` (default `{}`), `inputs?` (by `as` name, for a step that reads them), `scope` (a scope name or `_app`, default `null`), `exchanges?` (at most 200, the plugin fixture exchange format, `plugins.md` "Fixture mode"), `data?` (`{ <collection>: record[] }`, at most 1000 records a collection), `files?` (`{ <path>: text }`, ≤ 1 MB each), and `expect`: `{ result }` or `{ error }` (1–500 characters).
 - `files` paths follow `toolFiles`' rules: relative, no NUL or `\`, no `..`, no `.harness` or `.git` at any depth in any case, naming a file (no trailing `/`); the writer checks again that each lands inside the temp folder. `__proto__` as a key of `args`, `inputs`, `data`, a record or `files` is refused ("__proto__ is not a name"): zod's record would drop it silently.
-- The files are read with the plugin fixture files' rules (`readToolFixtures`, `src/tool-fixture-files.ts`, over `readFixtureFiles` in `plugin-fixture-files.ts`): at most 200 files, 10 MB each, no link or hard link, `tools/` and `tools/<id>/` real folders. A file that doesn't parse is a `warn:` line under its tool, not a failure, in `tool test`.
+- The files are read with the plugin fixture files' rules (`readToolFixtures`, `src/tool-fixture-files.ts`, over `readFixtureFiles` in `src/fixture-files.ts`): at most 200 files, 10 MB each, no link or hard link, `tools/` and `tools/<id>/` real folders. A file that doesn't parse is a `warn:` line under its tool, not a failure, in `tool test`.
 
 **What a case reaches** (Decision 3, A2): a fresh `cliTools` per case (a fresh `vm` context), caller `ui`. Keys are `fixture-<id>`; `ctx.fetch` and `ctx.exec` answer only from `exchanges` (`fixtureTransport`; a miss fails the call "No fixture for GET <url>" or "No fixture for <cmd> <args>", the plugins' text; commands resolve to `/fixture/<name>` and nothing runs); every host passes the public-host check, since nothing leaves. `ctx.data` is an in-memory store of the harness's collections seeded from `data` (each record checked against its collection's schema: `Not a record of "<c>": …`; an unknown collection fails the case), writes reported ("1 write: put notes a"), nothing saved. `ctx.files` is a temp folder written from `files`, no reference folders, removed after.
 
@@ -573,8 +573,8 @@ Slice 5's Decisions 1–15 hold as written, with these notes:
 - `packages/harness-sdk/src/steps.ts` (slice 3: `toolStepSchema`, `preStepSchema`, `PRE_TOKENS_*`, `PRE_STEPS_MAX`, `hasPre`, `hasExpects`, `preProblems`, `stepProblems`).
 - `packages/cli/src/tool-build.ts`, `build.ts`, `dev.ts`, `check.ts` (`tool-build`, `tool-uses`, `tool-steps`), `measure.ts`, `run.ts` (tools since slice 5: `run-tools.ts`).
 - Slice 3 in main: `src/pre-steps.ts`, `prepared-section.ts`, `expects.ts`, `tools-host.ts` (`prepare`, `phaseEnded`), `task-manager.ts` (`TaskDeps.prepare`, `phaseEnded`, `PrepareAnswer`, `EXPECTS_CHECK_MS`), `turn-controller.ts` (`TurnOptions.prepared`), `usage-log.ts` (`preRecord`, `expectsMissRecord`, `TOOL_ROW_KINDS`, `measurePre`); in the window `tools/PreparedGroup.tsx`, `ErrorCard.tsx`, `ContextPanel.tsx`.
-- `packages/mods/tools/src/`: `main.ts` (the wiring), `shell-code.ts`, `tool-protocol.ts`, `tool-host.ts`, `tool-broker.ts`, `tool-files.ts`, `tool-registry.ts`, `tool-trace.ts`, `tools-json.ts`, `tools-host.ts`, `tools-ipc.ts`.
-- In the shell: `packages/shell/resources/tool-host.html`, `tool-host.mjs`, `tool-preload.cjs`; `packages/shell/src/main/shell-resources.ts` (`shellResourcesDir`), `mods/code-parts.ts` and `mods/code-seams.ts` (the parts of `ctx.app` the mod takes), `mods/tools-off.ts`, `data-requests.ts` (`toolDataRequests`, `dataWriteQueue`), `plugin-cli.ts` (`toolsShellCode`); `packages/shell/src/preload/tools.ts`. Test connection: `packages/mods/secrets/src/connections.ts`.
+- `packages/mods/tools/src/`: `main.ts` (the wiring), `shell-code.ts`, `tool-protocol.ts`, `tool-host.ts`, `tool-broker.ts`, `tool-files.ts`, `tool-registry.ts`, `tool-trace.ts`, `tools-json.ts`, `tools-host.ts`, `tools-ipc.ts`, `broker/` (`broker.ts`, `broker-checks.ts`, `broker-fetch.ts`, `broker-exec.ts`), `fixture-files.ts`, `sandbox-protocol.ts`.
+- In the shell: `packages/shell/resources/tool-host.html`, `tool-host.mjs`, `tool-preload.cjs`; `packages/shell/src/main/shell-resources.ts` (`shellResourcesDir`), `mods/code-parts.ts` and `mods/code-seams.ts` (the parts of `ctx.app` the mod takes), `mods/tools-off.ts`, `data-requests.ts` (`toolDataRequests`, `dataWriteQueue`), `tool-code.ts` (`toolsShellCode`, `isPublicHost`); `packages/shell/src/preload/tools.ts`. Test connection: `packages/mods/secrets/src/connections.ts`.
 - `packages/blocks/src/tools-server.ts`, `tools-server-bin.ts`, `launch.ts` (`toolsServerSpec`); `packages/runtime/src/workspace.ts` (`RuntimeOptions.tools`), `events.ts` (`tool-call`, `ToolCallView`).
 - `packages/workspace/src/data.ts` (`who: "tool"`), `history.ts` (`Tool:`, `CommitTrailer`).
 - Slice 4: `src/tool-broker.ts` (`summary`, `requestAi`, `SUMMARY_LOOK`, `REQUEST_MAX_BYTES`, `POST_ONLY`), `tool-registry.ts` (`ToolCall.post`, `ToolAnswer.summary`/`requestAi`), `pre-steps.ts` (`StepOutcome`), the shell's `jobs/one-line.ts` (`plainLine`), `tools-host.ts` (`withRunTrailer`), `resources/tool-host.mjs` (`ctx.summary`, `ctx.requestAi`); `packages/harness-sdk/src/tool.ts` (`ToolContext.summary`/`requestAi`); `packages/ui/src/tools/JobRunSteps.tsx`. The recipe runner: `docs/architecture/jobs.md`, "Where to look".
@@ -605,12 +605,12 @@ Slice 5's Decisions 1–15 hold as written, with these notes:
   an action with `pre` refuses to start (`packages/shell/src/main/mods/tools-off.ts`, which also gives the job runner
   its view of the provided service).
 - The CLI takes `@humanharness/mod-tools/cli` (`src/tool-cli.ts`, no Electron and no `node:vm` in its imports) and
-  binds the shell's code itself, from `@humanharness/shell/plugins`.
+  binds the core's pieces itself, from `@humanharness/shell/tool-code`.
 - The sandbox is here: `src/tool-host.ts` (the one module that touches Electron), `src/tool-protocol.ts` (the window's
-  edges), `src/tool-broker.ts` and `src/tool-files.ts` (a tool's `ctx`), `src/recorded-transport.ts` (mock mode) and
-  `src/tool-fixture-files.ts`. The host page and its script stay in `packages/shell/resources/tool-host*`.
-- The mod imports no shell file (types aside, which the build erases). The shell's broker, plugin protocol checks,
-  fixture reader, one-line rule and the tools' usage rows arrive through `src/shell-code.ts`, bound before first use (`main.ts` binds the
+  edges, over `src/sandbox-protocol.ts`), `src/tool-broker.ts` (over `src/broker/`) and `src/tool-files.ts` (a tool's
+  `ctx`), `src/recorded-transport.ts` (mock mode), `src/tool-fixture-files.ts` and `src/fixture-files.ts`. The host page and its script stay in `packages/shell/resources/tool-host*`.
+- The mod imports no shell file (types aside, which the build erases). The core's one-line rule and the tools' usage
+  rows arrive through `src/shell-code.ts`, bound before first use (`main.ts` binds the
   app's; Electron is handed over the same way, `ctx.app.harnessCode().electron`).
 - The manifest side is `packages/harness-sdk/src/feature-mods.ts`.
 - Its tests are in `test/`, and `packages/shell/test/mods/feature-core-mods.test.ts` for the switch.

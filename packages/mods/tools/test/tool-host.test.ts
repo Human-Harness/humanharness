@@ -3,7 +3,7 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { BrokerAnswer } from "../../../shell/src/main/broker/broker";
+import type { BrokerAnswer } from "../src/broker/broker";
 import {
   TOOLS_BUSY,
   TOOLS_OFF,

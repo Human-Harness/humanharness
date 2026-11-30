@@ -309,21 +309,16 @@ export interface CoreHarnessCode {
    * first one: what a mod's main opens by itself waits for this.
    */
   windowOpen(): Promise<void>;
-  /** Commands: found on the login shell's PATH, run by the app's own `runFile`, with PATH, HOME and LANG. */
+  /** Commands: found on the login shell's PATH, with PATH, HOME and LANG. The mod that runs them brings its runner. */
   readonly exec: {
     resolve(command: string): Promise<string | null>;
-    /** The shell's `runFile`. */
-    run: unknown;
     env(): Promise<{ PATH: string; HOME: string; LANG: string }>;
   };
   readonly fetch: typeof fetch;
   /** A public address: never this computer or its network. */
   isPublicHost(hostname: string): Promise<boolean>;
-  /**
-   * The shell's own code the mod's runs on, until it moves too: the broker and its checks, the sandbox protocol's and
-   * fixtures' helpers, the token estimate, one-line text and the tools' usage rows.
-   */
-  readonly shell: Readonly<Record<"Broker" | "brokerChecks" | "pluginProtocol" | "readFixtureFiles" | "approxTokens" | "plainLine" | "preRecord" | "expectsMissRecord", unknown>>;
+  /** The core's own code a mod's tools run on: the one-line rule and the tools' usage rows. */
+  readonly shell: Readonly<Record<"plainLine" | "preRecord" | "expectsMissRecord", unknown>>;
 }
 
 /** The app's Attention inbox, for an item a mod raises about itself. */

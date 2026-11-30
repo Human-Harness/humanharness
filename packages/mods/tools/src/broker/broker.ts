@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { type PluginPermissions, execAllowed, hostAllowed, secretRefs } from "@humanharness/harness-sdk";
-import { pluginExec, type runFile } from "../plugin-exec";
-import { pluginFetch } from "../plugin-fetch";
+import { pluginExec, type runFile } from "./broker-exec";
+import { pluginFetch } from "./broker-fetch";
 import { BROKER_LIMITS, Malformed, Slots, checkBudget, dataKey, fail, fetchRequest, oneLine, query, record, records, str, withKey } from "./broker-checks";
 
 /**

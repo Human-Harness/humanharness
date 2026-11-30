@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BROKER_LIMITS, Malformed, Slots, checkBudget, checkJson, dataKey, fetchRequest, query } from "../../src/main/broker/broker-checks";
+import { BROKER_LIMITS, Malformed, Slots, checkBudget, checkJson, dataKey, fetchRequest, query } from "../../src/broker/broker-checks";
 
 describe("broker checks (tools spec §4.2: the core broker's argument rules)", () => {
   it("a call over the value budget is Malformed, counting a shared reference each time", () => {

@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import type { BrowserWindow as ElectronWindow, IpcMainInvokeEvent, Session } from "electron";
-import type { BrokerAnswer } from "../../../shell/src/main/broker/broker";
+import type { BrokerAnswer } from "./broker/broker";
 import { TOOL_CSP, type ToolRpc, allowToolRequest, parseToolRpc, readToolFile, toolHostUrl, toolOfSender } from "./tool-protocol";
 
 /**

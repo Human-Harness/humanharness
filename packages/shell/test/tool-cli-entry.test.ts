@@ -20,8 +20,20 @@ describe("@humanharness/mod-tools/cli: the CLI's entry into the registry (A1)", 
     for (const name of ["ToolRegistry", "ToolBroker", "ToolTrace", "toolFiles", "runPreSteps", "runToolStep", "preparedSection", "readToolsJson", "prepareTask"]) expect(typeof (mod as Record<string, unknown>)[name], name).toBe("function");
   });
 
+  it("exports the broker's parts the CLI reads, and the shell's entry the core pieces alone", async () => {
+    const mod = (await import("../../mods/tools/src/tool-cli")) as Record<string, unknown>;
+    expect(typeof mod.runFile).toBe("function");
+    for (const name of ["FIXTURE_BYTES", "FIXTURE_FILES"]) expect(typeof mod[name], name).toBe("number");
+    const core = (await import("../src/main/tool-code")) as Record<string, unknown>;
+    expect(Object.keys(core).sort()).toEqual(["isPublicHost", "toolsShellCode"]);
+    expect(Object.keys(core.toolsShellCode as object).sort()).toEqual(["expectsMissRecord", "plainLine", "preRecord"]);
+    const pkg = JSON.parse(await fs.readFile(path.join(main, "../../package.json"), "utf8")) as { exports: Record<string, string> };
+    expect(pkg.exports["./tool-code"]).toBe("./src/main/tool-code.ts");
+  });
+
   // tool-registry.ts takes ToolHostCall/ToolHostAnswer from tool-host.ts, which takes Electron's types (`import type`,
   // `typeof import("electron")`): all erased, so neither tool-host.ts nor electron loads. A value import of electron anywhere still fails.
+  // The shell's entry and the broker's own files take no electron at all, not even its types.
   it("no file of its import graph, nor of the shell's code the CLI binds, imports electron (types aside) or node:vm", async () => {
     const seen = new Set<string>();
     const walk = async (file: string) => {
@@ -29,15 +41,18 @@ describe("@humanharness/mod-tools/cli: the CLI's entry into the registry (A1)", 
       seen.add(file);
       const text = await fs.readFile(file, "utf8");
       for (const { spec, typeOnly } of importsOf(text)) {
-        if (!typeOnly) expect(spec, `${path.basename(file)} imports ${spec}`).not.toMatch(/^electron(\/|$)/);
+        const strict = file.startsWith(path.join(tools, "broker") + path.sep) || file === path.join(tools, "fixture-files.ts") || file === path.join(main, "tool-code.ts");
+        if (!typeOnly || strict) expect(spec, `${path.basename(file)} imports ${spec}`).not.toMatch(/^electron(\/|$)/);
         expect(spec, `${path.basename(file)} imports ${spec}`).not.toMatch(/^(node:)?vm$/);
         if (spec.startsWith(".")) await walk(path.resolve(path.dirname(file), spec.endsWith(".ts") ? spec : `${spec}.ts`));
       }
     };
     await walk(path.join(tools, "tool-cli.ts"));
-    // `toolsShellCode` (`@humanharness/shell/plugins`): what the CLI hands `bindShellCode`.
-    await walk(path.join(main, "plugin-cli.ts"));
+    // `toolsShellCode` (`@humanharness/shell/tool-code`): what the CLI hands `bindShellCode`.
+    await walk(path.join(main, "tool-code.ts"));
     for (const f of ["tool-cli.ts", "tool-registry.ts", "tool-broker.ts", "tool-trace.ts", "tool-files.ts", "pre-steps.ts", "prepared-section.ts", "tools-json.ts"]) expect(seen.has(path.join(tools, f)), f).toBe(true);
+    for (const f of ["broker/broker.ts", "broker/broker-checks.ts", "broker/broker-fetch.ts", "broker/broker-exec.ts", "fixture-files.ts"]) expect(seen.has(path.join(tools, f)), f).toBe(true);
+    expect(seen.has(path.join(main, "tool-code.ts"))).toBe(true);
   });
 
   it("the import scan sees each import form, and only whole-statement type imports as type-only", () => {
@@ -50,6 +65,17 @@ describe("@humanharness/mod-tools/cli: the CLI's entry into the registry (A1)", 
       { spec: "v", typeOnly: false },
       { spec: "t", typeOnly: true },
     ]);
+  });
+
+  it("no shell source, nor the tools mod's, imports plugin.config or node:vm (the app never runs authoring code)", async () => {
+    for (const src of [path.join(main, ".."), tools]) {
+      const all = (await fs.readdir(src, { recursive: true })).filter((f) => /\.(ts|tsx|js|mjs)$/.test(f));
+      expect(all.length).toBeGreaterThan(20);
+      for (const f of all) {
+        const specs = importsOf(await fs.readFile(path.join(src, f), "utf8")).map((i) => i.spec);
+        expect(specs.filter((spec) => /plugin\.config|^(node:)?vm$/.test(spec!)), f).toEqual([]);
+      }
+    }
   });
 
   // The scan reads import statements; this loads the real graph (end follow-up M1): a fresh Node with tsx and a resolve
@@ -87,7 +113,7 @@ for (const load of [() => import("electron"), () => import("node:vm"), () => imp
     }, 60_000);
 
     it("@humanharness/mod-tools/cli loads with the shell's code bound, and exports the registry's parts", async () => {
-      const out = await node(`const m = await import("@humanharness/mod-tools/cli"); m.bindShellCode((await import("@humanharness/shell/plugins")).toolsShellCode); console.log(Object.keys(m).filter((k) => typeof m[k] === "function").sort().join(","));`);
+      const out = await node(`const m = await import("@humanharness/mod-tools/cli"); m.bindShellCode((await import("@humanharness/shell/tool-code")).toolsShellCode); console.log(Object.keys(m).filter((k) => typeof m[k] === "function").sort().join(","));`);
       for (const name of ["ToolRegistry", "ToolBroker", "ToolTrace", "toolFiles", "runPreSteps", "preparedSection", "prepareTask", "readToolsJson", "readToolRecordings", "recordedToolTransport"]) expect(out.trim().split(","), name).toContain(name);
     }, 60_000);
   });

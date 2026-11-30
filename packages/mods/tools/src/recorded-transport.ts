@@ -2,8 +2,8 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { TOOL_ID } from "@humanharness/harness-sdk";
 import { type FixtureExchange, fixtureTransport, parseFixture } from "@humanharness/harness-sdk/plugin-fixtures";
-import { shellCode } from "./shell-code";
-import type { runFile } from "../../../shell/src/main/plugin-exec";
+import type { runFile } from "./broker/broker-exec";
+import { readFixtureFiles } from "./fixture-files";
 
 /** "No fixture for X" from the fixture transport, as mock mode says it (tools spec §12). */
 const NO_FIXTURE = "No fixture for ";
@@ -36,6 +36,6 @@ const isDir = async (p: string) => (await fs.lstat(p).catch(() => null))?.isDire
 export async function readToolRecordings(dir: string, tool: string, log: (message: string, err?: unknown) => void): Promise<FixtureExchange[]> {
   if (!TOOL_ID.test(tool)) throw new Error(`"${tool.slice(0, 64)}" is not a tool id`);
   if (!(await isDir(dir))) return [];
-  const files = await shellCode().readFixtureFiles(path.join(dir, tool), parseFixture, (name, err) => log(`mock/tools/${tool}/${name} skipped`, err));
+  const files = await readFixtureFiles(path.join(dir, tool), parseFixture, (name, err) => log(`mock/tools/${tool}/${name} skipped`, err));
   return files.map((f) => f.value);
 }

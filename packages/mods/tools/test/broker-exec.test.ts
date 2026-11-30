@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pluginExec, runFile } from "../src/main/plugin-exec";
+import { pluginExec, runFile } from "../src/broker/broker-exec";
 
 const gh = [{ cmd: "gh", args: ["api", "--method", "GET", "*"] }];
 const fakeRun = () => {

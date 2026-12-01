@@ -1,6 +1,5 @@
 {
   "docs/architecture/hatches.md": 72704,
-  "docs/architecture/plugins.md": 82944,
   "packages/cli/test/run.test.ts": 53248,
   "packages/engines/src/acp/client.ts": 50176,
   "packages/engines/test/acp.test.ts": 93184,
@@ -9,7 +8,6 @@
   "packages/mods/sidekick/src/controller.ts": 97280,
   "packages/mods/sidekick/test/controller.test.ts": 143360,
   "packages/protocol/src/views.ts": 64512,
-  "packages/shell/src/main/plugins.ts": 84992,
   "packages/shell/src/main/task-manager.ts": 136192,
   "packages/shell/test/task-manager.test.ts": 80896,
   "packages/ui/src/ChatView.tsx": 98304,

@@ -5,6 +5,7 @@ import { availableEngines } from "@humanharness/engines";
 import { hasTools } from "@humanharness/harness-sdk";
 import { checkHarness, formatFindings } from "./check";
 import { CliError, type Io, UsageError, parseCommand } from "./cli";
+import { buildMods } from "./mod-build";
 import { actionMatches, mockEnv } from "./mock-session";
 import { shellDir } from "./paths";
 import { buildTools } from "./tool-build";
@@ -26,8 +27,6 @@ export interface DevOptions {
   tmpRoot?: string;
   /** Open the app in safe mode (HH_SAFE=1): local mods off, the layout pick cleared (minimal-core 0b2). */
   safe?: boolean;
-  /** Added to the app's environment, replacing any inherited HH_PLUGIN_* (`plugin dev`). Default: none, as before (D0). */
-  env?: Record<string, string>;
   out: Writable;
   spawn?: DevSpawn;
 }
@@ -53,15 +52,15 @@ export async function devCommand(o: DevOptions): Promise<number> {
   if (o.mock && !availableEngines(harness.engines, "development").some((e) => e.id === "claude")) {
     throw new UsageError(`Mock mode replays as Claude, which ${harness.id} doesn't offer.`);
   }
-  // The app reads dist/tools.json at start (tools Decision 2): build first. Without tools nothing is written (D0).
-  if (hasTools(harness)) {
-    try {
-      await buildTools(root, { write: true, harness });
-    } catch (err) {
-      if (!(err instanceof CliError)) throw err;
-      o.out.write(`${err.message}\n`);
-      return 1;
-    }
+  // The app loads the built mods and reads dist/tools.json at start (tools Decision 2): build first. Without either
+  // nothing is written (D0).
+  try {
+    await buildMods(root);
+    if (hasTools(harness)) await buildTools(root, { write: true, harness });
+  } catch (err) {
+    if (!(err instanceof CliError)) throw err;
+    o.out.write(`${err.message}\n`);
+    return 1;
   }
   const shell = shellDir();
   const env: NodeJS.ProcessEnv = { ...process.env, HH_HARNESS_DIR: root };
@@ -78,10 +77,6 @@ export async function devCommand(o: DevOptions): Promise<number> {
       o.out.write(`${err.message}\n`);
       return 1;
     }
-  }
-  if (o.env) {
-    for (const k of Object.keys(env)) if (k.startsWith("HH_PLUGIN_")) delete env[k];
-    Object.assign(env, o.env);
   }
   if (o.engine) env.HH_DEV_ENGINE = o.engine;
   if (o.safe) env.HH_SAFE = "1";

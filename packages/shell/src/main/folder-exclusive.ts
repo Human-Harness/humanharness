@@ -12,8 +12,6 @@ export interface ExclusiveDeps {
   quitting(): boolean;
   /** The profiles, or null without them. */
   profilesCtl(): Profiles | null;
-  /** The plugins, or null without them. */
-  pluginsCtl(): { stop(): Promise<void> } | null;
   /** Board mode's host, or null. */
   host(): { board: { checkpointAllBeforeMove(): Promise<void>; moveEnded(): void } } | null;
   /** The open task(s): a TaskManager, or board mode's TaskBoard. */
@@ -31,16 +29,12 @@ export interface ExclusiveDeps {
   flushTurns(): Promise<void>;
   flushFileIndexes(): Promise<void>;
   closeRuntime(): Promise<void>;
-  pluginLog(message: string, err?: unknown): void;
-  rebasePlugins(): Promise<void>;
   appState(): Promise<AppState>;
   dropDataStoresUnder(root: string): void;
 }
 
 /** What the work needs from the shell, besides the folder (folder-tools.ts). */
 export interface FolderTools {
-  /** A base's key under `<appDir>/plugin-state`, from its real path. */
-  pluginStateKey(realBase: string): string;
   /** Why `folder` can't be the app's folder; null when it can. */
   check(folder: string): Promise<FolderProblem | null>;
   /** The files the folder's histories track, relative to it. Read only once the runtime is closed. */
@@ -51,8 +45,6 @@ export interface FolderTools {
   saveFolder(folder: string): Promise<void>;
   /** Where the history of `folder` is kept. */
   historyDir(folder: string): string;
-  /** `<appDir>/plugin-state`; absent without plugins. */
-  pluginStateRoot?: string;
   /** Puts `path` in the Trash. */
   trash(path: string): Promise<void>;
 }
@@ -63,7 +55,7 @@ export type ExclusiveResult<R> = { ok: true; from: string; done: R; state: AppSt
 /**
  * Runs `work` on the app's folder with nothing else working in it. Refused (`busy`) while another one, a turn or a
  * restore runs, or the app quits. `precheck` refuses before the open task's checkpoint, so it costs no turn. Turns,
- * restores and history writes are then held, the runtime and plugins closed, and `work(from)` runs; it
+ * restores and history writes are then held, the runtime closed, and `work(from)` runs; it
  * answers where the folder went (`to`), or throws an error named `MoveFailed` whose code is the answer. Moved or not, the app opens
  * again on whichever folder is its own; after a success, what was keyed by the old bases is dropped.
  */
@@ -80,7 +72,6 @@ export function folderExclusive(d: ExclusiveDeps) {
     const tools = d.tools(c);
     // Checked and set with no await in between, so two requests can't both start.
     if (d.moving()) return { ok: false, error: "busy" };
-    let pluginsStopped = false;
     let baseLeft = false;
     const run = guardedMove<R>({
       guards: d.guards,
@@ -98,12 +89,9 @@ export function folderExclusive(d: ExclusiveDeps) {
         // The file indexes waiting to be written go with the history, not after it.
         await d.flushFileIndexes();
       },
-      // The plugins work on the old folder too: stopped with the runtime, started again after (rebase, below).
       closeRuntime: async () => {
         await d.closeRuntime();
-        pluginsStopped = true;
-        await d.pluginsCtl()?.stop().catch((err: unknown) => d.pluginLog("Could not stop the plugins before the move", err));
-        // So does what a core mod runs there (the harness's backend).
+        // What a core mod runs there (the harness's backend) works on the old folder too.
         baseLeft = true;
         await d.events.baseLeave?.();
       },
@@ -119,8 +107,6 @@ export function folderExclusive(d: ExclusiveDeps) {
       d.setMoving(null);
       // Done, refused or failed (guardedMove may return before its checkpoint): the queues go on.
       d.host()?.board.moveEnded();
-      // Moved or not, the plugins start again in whichever folder is the app's now.
-      if (pluginsStopped) await d.rebasePlugins();
       if (baseLeft) d.events.baseRebase?.();
       // What was checked against the folder as it was (the reader's watches) no longer holds.
       d.events.folderChanged();

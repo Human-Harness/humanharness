@@ -16,9 +16,9 @@ export interface TaskBarSlot {
 /**
  * The one bar of an open task (task view one column), inside the top bar, from the left: the harness crumb, the task
  * switcher, the status, the Path button that opens the left overlay, the scope picker when declared, a spacer, the
- * context chip, and the mods' pieces and overlay buttons. The bell, the avatar and the test tag follow it, as the top
+ * context chip, and the mods' pieces and overlay buttons. The avatar and the test tag follow it, as the top
  * bar's own trailing pieces. With no task open the top bar keeps its crumbs and Volver, and the slot holds only the
- * Path button, the scope picker and the mods' pieces. Plugin chips sit in a row above the conversation.
+ * Path button, the scope picker and the mods' pieces.
  */
 export function TaskBar({
   open,

@@ -3,14 +3,14 @@ import os from "node:os";
 import path from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { type LoadedHarness, dataCollections, hasTools, loadHarness } from "@humanharness/harness-sdk";
-import { hideSecrets } from "@humanharness/harness-sdk/plugin-fixtures";
-import { type BrokerDataOp, isPublicHost, runFile } from "@humanharness/shell/plugins";
+import { hideSecrets } from "@humanharness/harness-sdk/fixtures";
+import { isPublicHost } from "@humanharness/shell/tool-code";
 import { dataWriteQueue, toolDataRequests } from "@humanharness/shell/tasks";
-import type { TraceEntry } from "@humanharness/mod-tools/cli";
+import { type BrokerDataOp, type TraceEntry, runFile } from "@humanharness/mod-tools/cli";
 import { APP_SCOPE, DataStore, MAIN_SCOPE, ScopeStore, isScopeDir } from "@humanharness/workspace";
 import { CliError, type Io, UsageError, parseCommand } from "./cli";
 import { MANIFEST } from "./paths";
-import { hiddenReader, resolveOnPath } from "./plugin-record";
+import { hiddenReader, resolveOnPath } from "./tool-keys";
 import { buildTools } from "./tool-build";
 import { TOOL_P12_NOTE, cliTools, plain } from "./tool-host-node";
 import { NO_TOOLS } from "./tool-test";
@@ -29,11 +29,11 @@ export const TOOL_RUN_USAGE = [
 export interface ToolRunDeps {
   /** Real fetch and runFile (the defaults); tests inject their own. */
   transport: { fetch: typeof fetch; run: typeof runFile };
-  /** Asks a key with the typed characters hidden (plugin-record's `hiddenReader`). */
+  /** Asks a key with the typed characters hidden (tool-keys' `hiddenReader`). */
   readSecret(label: string): Promise<string>;
   /** A host resolves only to public addresses (`isPublicHost`). */
   allowHost(hostname: string): Promise<boolean>;
-  /** A command's absolute path on this computer (plugin-record's `resolveOnPath`). */
+  /** A command's absolute path on this computer (tool-keys' `resolveOnPath`). */
   resolve(cmd: string): Promise<string | null>;
   isTTY: boolean;
 }

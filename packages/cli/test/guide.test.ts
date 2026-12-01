@@ -1,9 +1,9 @@
+import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { agentsFile, guideSection, PLUGIN_GUIDE_END, PLUGIN_GUIDE_START, pluginAgentsFile, pluginGuideSection, pluginSkillFile, skillFile } from "../src/guide";
+import { MOD_GUIDE_END, MOD_GUIDE_START, agentsFile, guideSection, modAgentsSection, modSkillFile, skillFile } from "../src/guide";
 import { HARNESS_SECTIONS } from "../src/harness-md";
 import { HARNESS_TOOLS } from "../src/mcp/tool-names";
-import { pluginGuideFileOf, pluginTemplateDirOf } from "../src/paths";
 import { CORE, read } from "./helpers";
 
 const guide = read(path.join(CORE, "packages", "cli", "guide"), "new-harness.md");
@@ -98,8 +98,59 @@ describe("the /new-harness guide", () => {
   });
 });
 
-describe("the harness guide helpers (D0: unchanged by the plugin guide)", () => {
-  // Output taken before the plugin guide's helpers were added; any change here changes every harness `init` writes.
+describe("the /new-mod guide", () => {
+  const modGuide = read(path.join(CORE, "packages", "cli", "guide"), "new-mod.md");
+
+  it("runs the phases in order, from the purpose to checking and looking", () => {
+    expect(phases(modGuide).map((p) => [p.n, p.name])).toEqual(
+      ["Purpose", "Config", "Hooks and services", "Data", "Blocks and layout", "Starting tasks", "Check and look"].map((name, i) => [i + 1, name]),
+    );
+  });
+
+  it("starts with mod_new and names every file the template writes", () => {
+    const purpose = phases(modGuide)[0].body;
+    expect(purpose).toContain("`mod_new`");
+    const files = fs.readdirSync(path.join(CORE, "packages", "cli", "mod-template"));
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) expect(purpose, file).toContain(`\`${file}\``);
+  });
+
+  it("names the demo's mod as the full example, and the path exists", () => {
+    expect(modGuide).toContain("<core>/harnesses/demo/mods/on-this-day");
+    expect(fs.existsSync(path.join(CORE, "harnesses", "demo", "mods", "on-this-day", "mod.json"))).toBe(true);
+  });
+
+  it("names only docs of the core that exist", () => {
+    const docs = [...modGuide.matchAll(/<core>\/(docs\/[\w/.-]+\.md)/g)].map((m) => m[1]);
+    expect(docs).toContain("docs/architecture/mods.md");
+    for (const doc of docs) expect(fs.existsSync(path.join(CORE, doc)), doc).toBe(true);
+  });
+
+  it("checks without the app and looks with it", () => {
+    const check = phases(modGuide).find((p) => p.name === "Check and look")!.body;
+    for (const word of ["`mod_check`", "humanharness mod check", "harness_check", "humanharness shot"]) expect(check).toContain(word);
+    expect(check).toMatch(/ask the developer/i);
+  });
+
+  it("goes into SKILL.md unchanged, and AGENTS.md gets a marked section that points to it", () => {
+    const skill = modSkillFile(modGuide);
+    expect(skill).toMatch(/^---\nname: new-mod\ndescription: ".+"\n---\n\n/);
+    expect(skill.slice(skill.indexOf("\n---\n\n") + 6)).toBe(modGuide);
+    const section = modAgentsSection();
+    expect(section).toContain(`${MOD_GUIDE_START}\n`);
+    expect(section.endsWith(`${MOD_GUIDE_END}\n`)).toBe(true);
+    expect(section).toContain("/new-mod");
+    expect(section).toContain("`.claude/skills/new-mod/SKILL.md`");
+  });
+
+  it("leaves the whole AGENTS.md under Codex's 32 KiB limit for project instructions", () => {
+    const agents = `${agentsFile("a-harness-with-a-rather-long-identifier", guide)}\n${modAgentsSection()}`;
+    expect(Buffer.byteLength(agents)).toBeLessThan(32 * 1024);
+  });
+});
+
+describe("the harness guide helpers (D0)", () => {
+  // A pinned output: any change here changes every harness `init` writes.
   const g = "# G\n\nBody line.\n";
   it("write the skill file byte for byte as before", () => {
     expect(skillFile(g)).toBe(
@@ -111,93 +162,5 @@ describe("the harness guide helpers (D0: unchanged by the plugin guide)", () => 
     expect(agentsFile("h", g)).toBe(`${head}<!-- humanharness:guide:start -->\n# G\n\nBody line.\n<!-- humanharness:guide:end -->\n`);
     expect(agentsFile("h", "no newline")).toBe(`${head}<!-- humanharness:guide:start -->\nno newline\n<!-- humanharness:guide:end -->\n`);
     expect(guideSection(agentsFile("h", g))).toBe(g);
-  });
-  it("don't read a plugin guide section as the harness guide, nor the other way round", () => {
-    expect(guideSection(pluginAgentsFile("p", g))).toBeNull();
-    expect(pluginGuideSection(agentsFile("h", g))).toBeNull();
-  });
-});
-
-const PLUGIN_PHASES = ["Purpose", "Sources and credentials", "Data", "Rules and attention", "Panel and chip", "Actions", "Verify"];
-
-/** Each `## N. Name` with its body (up to the next `## `). */
-function pluginPhases(text: string): { n: number; name: string; body: string }[] {
-  return text
-    .split(/^## /m)
-    .slice(1)
-    .flatMap((p) => {
-      const m = /^(\d+)\. (.+)\n([\s\S]*)$/.exec(p);
-      return m ? [{ n: Number(m[1]), name: m[2].trim(), body: m[3] }] : [];
-    });
-}
-
-describe("the /new-plugin guide", () => {
-  const file = () => read(path.join(CORE, "packages", "cli", "guide"), "new-plugin.md");
-
-  it("lives where init reads it, next to the plugin template", () => {
-    expect(pluginGuideFileOf(CORE)).toBe(path.join(CORE, "packages", "cli", "guide", "new-plugin.md"));
-    expect(pluginTemplateDirOf(CORE)).toBe(path.join(CORE, "packages", "cli", "plugin-template"));
-  });
-
-  it("runs the seven phases in order", () => {
-    expect(pluginPhases(file()).map((p) => [p.n, p.name])).toEqual(PLUGIN_PHASES.map((name, i) => [i + 1, name]));
-  });
-
-  it("ends every phase by updating PLUGIN.md together with the code", () => {
-    for (const p of pluginPhases(file())) expect(p.body, `phase ${p.n}`).toMatch(/^Fills: PLUGIN\.md → .+$/m);
-  });
-
-  it("starts from PLUGIN.md on an existing plugin and asks one question at a time", () => {
-    const g = file();
-    expect(g).toMatch(/one question at a time/i);
-    expect(g).toContain("Read `PLUGIN.md` first");
-  });
-
-  it("states the rules an author can't bend", () => {
-    const g = file();
-    for (const rule of ["Never call `fetch`", "Declare every host", "`{{secret:<id>}}`", "never write without asking"]) expect(g).toContain(rule);
-    expect(g).toContain("Settings › Plugins");
-  });
-
-  it("never asks for a key's value: the person types keys themselves", () => {
-    const sources = pluginPhases(file()).find((p) => p.name === "Sources and credentials")!;
-    expect(sources.body).toMatch(/Never ask for a key's value/);
-  });
-
-  it("can't skip Verify: record, check, test, then dev showing the panel", () => {
-    const verify = pluginPhases(file()).find((p) => p.name === "Verify")!;
-    expect(verify.body).toMatch(/can't be skipped/i);
-    const order = ["humanharness plugin record", "humanharness plugin check", "humanharness plugin test", "humanharness plugin dev --harness"].map((c) => verify.body.indexOf(c));
-    for (const i of order) expect(i).toBeGreaterThanOrEqual(0);
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
-  });
-
-  it("names no engine's home folder and never sends the agent to engine config", () => {
-    const g = file();
-    expect(g).not.toMatch(/~\/\.(claude|codex|gemini)|\.config\/opencode|\.local\/share\/opencode/);
-    // The "stay out" rule names them by folder, as new-harness.md does, without a home path.
-    const rule = g.split("\n").find((l) => l.includes("Stay out of the AI engines' own folders"));
-    for (const dir of ["`.claude`", "`.codex`", "`.gemini`", "OpenCode"]) expect(rule).toContain(dir);
-    expect(g).not.toMatch(/\b(read|open|check|look at)\b[^.\n]*\b(engine|claude|codex|gemini|opencode)\b[^.\n]*\b(config|settings|credentials?|tokens?)\b/i);
-  });
-
-  it("generates SKILL.md and the AGENTS.md section from the source, unchanged", () => {
-    const g = file();
-    const skill = pluginSkillFile(g);
-    const m = /^---\nname: new-plugin\ndescription: (".+")\n---\n\n/.exec(skill);
-    expect(m).not.toBeNull();
-    const description = JSON.parse(m![1]) as string;
-    expect(description).toContain("/new-plugin");
-    expect(description).toContain("PLUGIN.md");
-    expect(skill.slice(m![0].length)).toBe(g);
-    const agents = pluginAgentsFile("on-call", g);
-    expect(agents).toMatch(/^# on-call\n/);
-    expect(agents).toContain("`PLUGIN.md`");
-    expect(agents).toContain(`${PLUGIN_GUIDE_START}\n`);
-    expect(agents.trimEnd().endsWith(PLUGIN_GUIDE_END)).toBe(true);
-    expect(pluginGuideSection(agents)).toBe(g);
-    expect(pluginGuideSection(agents.replace(/\n/g, "\r\n"))).toBe(g);
-    expect(pluginGuideSection(pluginAgentsFile("x", "no newline"))).toBe("no newline\n");
-    expect(pluginGuideSection("# x\nno guide here\n")).toBeNull();
   });
 });

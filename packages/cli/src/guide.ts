@@ -42,34 +42,26 @@ export function guideSection(text: string): string | null {
   return between(text, GUIDE_START, GUIDE_END);
 }
 
-// The plugin guide (plugins spec §9.4): the same shape as the harness's, with its own markers, so a folder could hold both.
-export const PLUGIN_GUIDE_START = "<!-- humanharness:plugin-guide:start -->";
-export const PLUGIN_GUIDE_END = "<!-- humanharness:plugin-guide:end -->";
+export const MOD_GUIDE_START = "<!-- humanharness:mod-guide:start -->";
+export const MOD_GUIDE_END = "<!-- humanharness:mod-guide:end -->";
 
-const PLUGIN_SKILL_DESCRIPTION =
-  "Guides the creation of this Human Harness plugin one question at a time (purpose, sources and credentials, data, rules and attention, panel and chip, actions, verify), records each decision in PLUGIN.md and writes the code. Use when the developer runs /new-plugin or asks to create, shape or change this plugin.";
+const MOD_SKILL_DESCRIPTION =
+  "Guides the creation of a mod of this Human Harness harness one question at a time (purpose, config, hooks and services, data, blocks and layout, starting tasks, check and look), records each decision in the mod's README.md and writes the code. Use when the developer runs /new-mod or asks to create, shape or change a mod.";
 
-/** `.claude/skills/new-plugin/SKILL.md` in a plugin folder: the guide, unchanged, under the skill's front matter. */
-export function pluginSkillFile(guide: string): string {
-  return `---\nname: new-plugin\ndescription: ${JSON.stringify(PLUGIN_SKILL_DESCRIPTION)}\n---\n\n${guide}`;
+/** `.claude/skills/new-mod/SKILL.md` (Claude Code): the mod guide, unchanged, under the skill's front matter. */
+export function modSkillFile(guide: string): string {
+  return `---\nname: new-mod\ndescription: ${JSON.stringify(MOD_SKILL_DESCRIPTION)}\n---\n\n${guide}`;
 }
 
-/** A plugin folder's `AGENTS.md`: a short intro and the guide, unchanged, between the plugin markers. */
-export function pluginAgentsFile(id: string, guide: string): string {
+/**
+ * The /new-mod section of the harness repo's `AGENTS.md`, after the harness guide. It points to the skill file and
+ * doesn't repeat the guide: Codex loads 32 KiB of project instructions, and both guides don't fit.
+ */
+export function modAgentsSection(): string {
   return [
-    `# ${id}`,
-    "",
-    "This folder is a Human Harness plugin. Its decisions live in `PLUGIN.md`.",
-    "",
-    "When the developer types /new-plugin or asks to create, shape or change this plugin, follow the guide below.",
-    "",
-    PLUGIN_GUIDE_START,
-    `${guide}${guide.endsWith("\n") ? "" : "\n"}${PLUGIN_GUIDE_END}`,
+    MOD_GUIDE_START,
+    "When the developer types /new-mod or asks to create, shape or change a mod of this harness, read `.claude/skills/new-mod/SKILL.md` and follow it.",
+    MOD_GUIDE_END,
     "",
   ].join("\n");
-}
-
-/** The plugin guide between its markers in an AGENTS.md, or null when there is none. */
-export function pluginGuideSection(text: string): string | null {
-  return between(text, PLUGIN_GUIDE_START, PLUGIN_GUIDE_END);
 }

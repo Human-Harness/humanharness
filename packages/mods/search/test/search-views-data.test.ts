@@ -19,22 +19,15 @@ const record = (data: Partial<NonNullable<SearchHit["data"]>> = {}): SearchHit =
 describe("data rows in main's views (search spec D4, plan deviation 10)", () => {
   it("a record's key or title never reaches the ⌘Enter hints", () => {
     expect(hintOf(record(), false)).toBeNull();
-    expect(hintOf(record({ owner: "plugin", plugin: "jira", panel: "main" }), true)).toBeNull();
+    expect(hintOf(record(), true)).toBeNull();
     const view = hitView(record(), { refLabels: new Map(), scopeTitle: () => undefined, snippet: { marked: [{ text: "Ana", mark: true }] } });
     expect(view.hint).toBeNull();
     expect(view.context).toEqual([{ text: "Ana", mark: true }]);
   });
 
-  it("a harness record opens the record; a plugin's opens its panel, or nothing without one", () => {
+  it("a record opens the record, in its folder", () => {
     expect(targetOf(record())).toEqual({ kind: "record", collection: "people", key: "ana-secret-key", scope: "_app" });
     expect(targetOf(record({ folder: "physics", key: null }))).toEqual({ kind: "record", collection: "people", key: null, scope: "physics" });
-    expect(targetOf(record({ owner: "plugin", plugin: "jira", pluginName: "Jira", panel: "main", collection: "issues", key: 7 }))).toEqual({
-      kind: "panel",
-      plugin: "jira",
-      panel: "main",
-      focus: "7",
-    });
-    expect(targetOf(record({ owner: "plugin", plugin: "jira", pluginName: "Jira", collection: "issues" }))).toEqual({ kind: "none" });
   });
 
   it("the Data filter passes the handlers; an unknown kind is still dropped", async () => {

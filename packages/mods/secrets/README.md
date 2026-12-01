@@ -9,7 +9,7 @@ Its config is `keys`, the list of keys the harness asks for. A `connect` setup s
 
 ## The manifest and the `connect` step
 
-`mods.secrets` in the manifest is strict `{ keys: [...] }` (`packages/harness-sdk/src/feature-mods.ts`; a parsed manifest carries the list as `secrets`). The keys (`packages/harness-sdk/src/secrets.ts`, Decision 3): 1 to 10 (`SECRETS_MAX`) strict `{ id, label, help? }`. `id` matches `^[a-z][a-z0-9_-]{0,39}$` (the plugin key id pattern), each once; `label` 1–80 and `help` 1–200, one line each, no hidden characters. `hasSecrets(harness)` is the D0 switch. A top-level `secrets` key is refused ("Secrets are a mod's: move the top-level `secrets` key to `mods.secrets.keys`"). A `connect` step is refused without `mods.secrets`, and its `test` without `mods.tools`.
+`mods.secrets` in the manifest is strict `{ keys: [...] }` (`packages/harness-sdk/src/feature-mods.ts`; a parsed manifest carries the list as `secrets`). The keys (`packages/harness-sdk/src/secrets.ts`, Decision 3): 1 to 10 (`SECRETS_MAX`) strict `{ id, label, help? }`. `id` matches `^[a-z][a-z0-9_-]{0,39}$`, each once; `label` 1–80 and `help` 1–200, one line each, no hidden characters. `hasSecrets(harness)` is the D0 switch. A top-level `secrets` key is refused ("Secrets are a mod's: move the top-level `secrets` key to `mods.secrets.keys`"). A `connect` step is refused without `mods.secrets`, and its `test` without `mods.tools`.
 
 From the e2e fixture (`packages/fake-agent/fixtures/secrets-harness`):
 
@@ -24,7 +24,7 @@ The `connect` step (`setup.ts`, Decisions 4 and 5) lists 1 to 10 declared ids, e
 
 ## Settings › Connections
 
-A tab `connections` after Plugins and before Jobs, shown only when `AppState.connections` is there (the harness declares `mods.secrets`; `{ count }`, from the manifest, and gone while the mod is switched off). One row per declared key in manifest order, the same `SecretField` the connect step uses (`packages/ui/src/connections/SecretField.tsx`; the tab and the step are `src/ui/`): the field clears before the answer arrives; Delete has no confirm, as in a plugin's detail. A push never carries what is shown: every push and every answer fetch the view again, and only the latest answer is kept. Plugin keys stay in each plugin's detail. The Setup list's connect row has "Open", which switches to this tab.
+A tab `connections` after Mods and before Jobs, shown only when `AppState.connections` is there (the harness declares `mods.secrets`; `{ count }`, from the manifest, and gone while the mod is switched off). One row per declared key in manifest order, the same `SecretField` the connect step uses (`packages/ui/src/connections/SecretField.tsx`; the tab and the step are `src/ui/`): the field clears before the answer arrives; Delete has no confirm. A push never carries what is shown: every push and every answer fetch the view again, and only the latest answer is kept. The Setup list's connect row has "Open", which switches to this tab.
 
 `ConnectionsController` (`src/connections.ts`) answers the mod's own calls (`registerConnectionsIpc`, `src/connections-ipc.ts`), registered only for a harness with at least one key (Decision 7). The window makes them over the generic `hh:modCall` (so only the app's page reaches them), the arguments as one list (`connectionsApi`, `src/api.ts`):
 
@@ -65,7 +65,7 @@ A harness without `mods.secrets` has none of this; the store's own rows are in `
 - `mod.json`: id `secrets`, a `main` and a `ui` part.
 - `src/ui.tsx` registers the Connections tab (`settingsTab("connections")`, shown only with `state.connections`) and
   the `connect` setup step's body and Next (`setupStep("connect")`, core-only); the components are in `src/ui/`. The
-  key's field (`SecretField`) stays in `@humanharness/ui`, which Plugins uses too. With the mod off the tab is gone and
+  key's field (`SecretField`) is `@humanharness/ui`'s. With the mod off the tab is gone and
   a `connect` step shows its heading and description only, with no Next.
 - `src/main.ts` runs only with `ctx.app` and at least one key. It answers the mod's own calls (`get`, `set`,
   `delete`, and `test` only when a `connect` step names a test), pushes `changed` with the view, and serves the

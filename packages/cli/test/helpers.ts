@@ -71,6 +71,17 @@ export function dropExampleTool(dir: string): void {
 }
 
 /**
+ * Takes the template's sample mod out of a harness made with `init` (after `dropExampleTool` and any `declareTools`):
+ * its folder, its `mods` entry and its place in the layout, so a build has no mod to write.
+ */
+export function dropExampleMod(dir: string): void {
+  const withMore = read(dir, "harness.config.ts").includes("mods: { example: {}, ");
+  replaceIn(dir, "harness.config.ts", withMore ? "mods: { example: {}, " : "mods: { example: {} },", withMore ? "mods: { " : "mods: {},");
+  replaceIn(dir, "layouts/main.json", '      "header": { "mod": "example", "block": "card" },\n', "");
+  fs.rmSync(path.join(dir, "mods"), { recursive: true });
+}
+
+/**
  * Declares `tools` (and the keys they use) in a harness made with `init`, in its `mods` block, in place of the template's
  * example tool when that is still declared. `tools` and `keys` are manifest source text.
  */

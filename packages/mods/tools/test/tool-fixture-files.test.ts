@@ -3,7 +3,7 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FIXTURE_BYTES, FIXTURE_FILES } from "../../../shell/src/main/plugin-fixture-files";
+import { FIXTURE_BYTES, FIXTURE_FILES } from "../src/fixture-files";
 import { readToolFixtures as fromCli } from "../src/tool-cli";
 import { readToolFixtures } from "../src/tool-fixture-files";
 

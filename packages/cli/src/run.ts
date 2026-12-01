@@ -6,7 +6,7 @@ import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
 import { type EngineDef, type ModelProfile, availableEngines } from "@humanharness/engines";
 import type { MockNote } from "@humanharness/fake-agent";
-import { hideSecrets } from "@humanharness/harness-sdk/plugin-fixtures";
+import { hideSecrets } from "@humanharness/harness-sdk/fixtures";
 import {
   type BlockAnswer,
   DEFAULT_LANGUAGE,
@@ -80,7 +80,7 @@ import { promptAnswer } from "./input-prompt";
 import { MANIFEST } from "./paths";
 import { type CoreModSources, startRunMods } from "./run-mods";
 import { clashMessage, matchClashes } from "./mock-match";
-import { stripExchange } from "./plugin-record";
+import { stripExchange } from "./tool-keys";
 import { Recorder, briefMatch, writeToolRecordings } from "./record";
 import { type RunReport, UsageTally, formatReport } from "./report";
 import { type RunTools, readyTools, startRunTools } from "./run-tools";

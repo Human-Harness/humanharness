@@ -3,7 +3,7 @@ import { stable } from "./data-diff";
 import { attentionFile } from "./layout";
 import { checkFolders, LinkRefused, readNoLinks, TooLarge, writeNoLinks } from "./no-links";
 
-// The Attention inbox (plugins spec §6): one JSON array at `.harness/attention.json`, never tracked. The agent can
+// The Attention inbox: one JSON array at `.harness/attention.json`, never tracked. The agent can
 // write the base, so the file is read and written only through no-links.ts and every item is checked on read; an
 // item that doesn't fit is dropped. Each item carries a tag (an HMAC from the shell, its key kept outside the base)
 // over what it says and where it leads, so an item the agent forged or edited is dropped too; `read` and `dismissed`
@@ -12,12 +12,12 @@ import { checkFolders, LinkRefused, readNoLinks, TooLarge, writeNoLinks } from "
 
 export type AttentionSeverity = "info" | "warn" | "action";
 /**
- * Who raised an item: a plugin; a task that waits for the person (C7 "waiting for you", plugins spec §6); a job whose
+ * Who raised an item: a task that waits for the person (C7 "waiting for you"); a job whose
  * last run needs the person (parallel part 3, `<job>:<scope>`); the harness's tools, off after repeated crashes (tools
  * Decision 7, the harness id).
  */
 export interface AttentionOrigin {
-  kind: "plugin" | "task" | "job" | "tool";
+  kind: "task" | "job" | "tool";
   id: string;
 }
 export type AttentionTarget = { panel: string; focus?: string } | { action: string; vars?: Record<string, unknown> };
@@ -41,7 +41,7 @@ export interface AttentionOptions {
   sign: (text: string) => string;
   /** Whether `tag` is `sign(text)`, in constant time. */
   verify: (text: string, tag: string) => boolean;
-  /** When given, list and badge show only items whose origin it knows (an on plugin); the others stay in the file. */
+  /** When given, list and badge show only items whose origin it knows (a live one); the others stay in the file. */
   known?: (origin: AttentionOrigin) => boolean;
   now?: () => Date;
   log?: (m: string) => void;
@@ -110,7 +110,7 @@ function cleanTarget(v: unknown): AttentionTarget | null {
 function cleanItem(v: unknown): { item: AttentionItem; tag: unknown } | null {
   if (!isObject(v) || !isObject(v.origin)) return null;
   const { origin } = v;
-  if ((origin.kind !== "plugin" && origin.kind !== "task" && origin.kind !== "job" && origin.kind !== "tool") || !text(origin.id, ATTENTION_LIMITS.idChars)) return null;
+  if ((origin.kind !== "task" && origin.kind !== "job" && origin.kind !== "tool") || !text(origin.id, ATTENTION_LIMITS.idChars)) return null;
   if (!text(v.key, ATTENTION_LIMITS.keyChars) || !isSeverity(v.severity) || !text(v.title, ATTENTION_LIMITS.titleChars)) return null;
   if (typeof v.at !== "string" || Number.isNaN(Date.parse(v.at)) || typeof v.read !== "boolean") return null;
   const item: AttentionItem = { origin: { kind: origin.kind, id: origin.id }, key: v.key, severity: v.severity, title: v.title, at: v.at, read: v.read };
@@ -236,7 +236,7 @@ export class AttentionStore {
     return true;
   }
 
-  /** Every item of `origin` (a removed plugin). */
+  /** Every item of `origin` (one that is gone). */
   async removeOrigin(origin: AttentionOrigin): Promise<void> {
     await this.change((items) => [items.filter((i) => !sameOrigin(i.origin, origin)), undefined]);
   }

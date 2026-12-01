@@ -161,8 +161,6 @@ export interface CoreAfterBriefInfo {
 
 /** What the shell hands the work running inside `folder.exclusive`, besides the folder. */
 export interface CoreFolderTools {
-  /** A base's key under `<appDir>/plugin-state`, from its real path. */
-  pluginStateKey(realBase: string): string;
   /** Why `folder` can't be the app's folder (a `FolderProblem`); null when it can. */
   check(folder: string): Promise<string | null>;
   /** The files the folder's histories track, relative to it. Read only inside the work: the runtime is closed then. */
@@ -173,8 +171,6 @@ export interface CoreFolderTools {
   saveFolder(folder: string): Promise<void>;
   /** Where the history of `folder` is kept. */
   historyDir(folder: string): string;
-  /** `<appDir>/plugin-state`; absent without plugins. */
-  pluginStateRoot?: string;
   /** Puts `path` in the Trash. */
   trash(path: string): Promise<void>;
 }
@@ -313,32 +309,27 @@ export interface CoreHarnessCode {
    * first one: what a mod's main opens by itself waits for this.
    */
   windowOpen(): Promise<void>;
-  /** Commands: found on the login shell's PATH, run by the app's own `runFile`, with PATH, HOME and LANG. */
+  /** Commands: found on the login shell's PATH, with PATH, HOME and LANG. The mod that runs them brings its runner. */
   readonly exec: {
     resolve(command: string): Promise<string | null>;
-    /** The shell's `runFile`. */
-    run: unknown;
     env(): Promise<{ PATH: string; HOME: string; LANG: string }>;
   };
   readonly fetch: typeof fetch;
   /** A public address: never this computer or its network. */
   isPublicHost(hostname: string): Promise<boolean>;
-  /**
-   * The shell's own code the mod's runs on, until it moves too: the broker and its checks, the sandbox protocol's and
-   * fixtures' helpers, the token estimate, one-line text and the tools' usage rows.
-   */
-  readonly shell: Readonly<Record<"Broker" | "brokerChecks" | "pluginProtocol" | "readFixtureFiles" | "approxTokens" | "plainLine" | "preRecord" | "expectsMissRecord", unknown>>;
+  /** The core's own code a mod's tools run on: the one-line rule and the tools' usage rows. */
+  readonly shell: Readonly<Record<"plainLine" | "preRecord" | "expectsMissRecord", unknown>>;
 }
 
 /** The app's Attention inbox, for an item a mod raises about itself. */
 export interface CoreAttention {
   /** `shown`: visible after the call; `notify`: new or newly unread. Neither without an inbox (a plain app). */
   raise(
-    origin: { kind: "plugin" | "task" | "job" | "tool"; id: string },
+    origin: { kind: "task" | "job" | "tool"; id: string },
     item: { key: string; severity: "info" | "warn" | "action"; title: string; body?: string },
   ): Promise<{ shown: boolean; notify: boolean }>;
   /** The condition is over: the item goes. */
-  resolve(origin: { kind: "plugin" | "task" | "job" | "tool"; id: string }, key: string): Promise<void>;
+  resolve(origin: { kind: "task" | "job" | "tool"; id: string }, key: string): Promise<void>;
 }
 
 /** A tool call's data context: its scope (null: none), the tool, and the calling task's history trailer. */
@@ -450,8 +441,6 @@ export interface CoreApp {
     scopes(base: string): Promise<string[]>;
     /** The base's one data store (`readAll`, `changedAt`). */
     store(base: string): unknown;
-    /** The plugins controller's search side; null without one. */
-    plugins(): unknown;
   };
   readonly sessions: {
     /** Whether the person accepted the engine's notice. */
@@ -609,7 +598,7 @@ export interface CoreApp {
     /**
      * Runs `work` on the app's folder with nothing else working in it, and answers `busy` while another one, a turn or
      * a restore runs, or the app quits. `precheck` refuses before the open task's checkpoint turn. The app then holds
-     * turns, restores and history writes and closes the runtime, plugins and backend; `work` answers where the folder
+     * turns, restores and history writes and closes the runtime; `work` answers where the folder
      * went (`to`) once the config names it. Moved or not, the app opens again on whichever folder is its own; after a
      * success it drops what was keyed by the old bases (`on.baseGone`). Quit waits for it.
      */
@@ -657,8 +646,8 @@ export type CoreMainCtx<C = undefined> = MainCtx<C> & {
      */
     afterBrief(fn: (info: CoreAfterBriefInfo) => string | null | Promise<string | null>): Disposer;
     /**
-     * The base's data changed: a write to one of the harness's collections (`collection` is its name), or a plugin's
-     * data or on/off state (`collection` null). A burst of writes is a burst of calls; the mod debounces.
+     * The base's data changed: a write to one of the harness's collections (`collection` is its name), or a change
+     * with no one collection (`collection` null). A burst of writes is a burst of calls; the mod debounces.
      */
     dataChanged(fn: (change: { collection: string | null }) => void | Promise<void>): Disposer;
     /**

@@ -3,17 +3,18 @@ import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { type ActionLike, type HarnessSecret, type JobStep, type PermissionsOverride, type ToolsManifest, narrowPermissions } from "@humanharness/harness-sdk";
-import { hideSecrets } from "@humanharness/harness-sdk/plugin-fixtures";
+import { hideSecrets } from "@humanharness/harness-sdk/fixtures";
 import type { Event, ToolCallView } from "@humanharness/runtime";
 import type { ToolsInfo } from "@humanharness/protocol";
 import type { AttentionStore, HistoryTrailer } from "@humanharness/workspace";
 import { PREPARE_FAILED, isJobSlot } from "@humanharness/mod-sdk/core";
 // The shell's types only: nothing of it is built into the mod, which is handed its code (shell-code.ts).
-import type { BrokerDataOp } from "../../../shell/src/main/broker/broker";
 import type { ToolDataCall } from "../../../shell/src/main/data-requests";
-import type { runFile } from "../../../shell/src/main/plugin-exec";
 import type { SecretStore } from "../../../shell/src/main/secrets/secret-store";
 import type { UsageRecord } from "../../../shell/src/main/usage-log";
+import type { BrokerDataOp } from "./broker/broker";
+import { BROKER_LIMITS } from "./broker/broker-checks";
+import type { runFile } from "./broker/broker-exec";
 import { expectsMisses } from "./expects";
 import { type StepRegistry, runToolStep } from "./pre-steps";
 import { type PreparedTask, prepareTask } from "./prepare-task";
@@ -431,7 +432,7 @@ export function createToolsHost(d: ToolsHostDeps): ToolsHost {
       // As plugins (B6): the stored keys hidden first, then cut. Main's log (`d.log`) adds the "[tools]" itself.
       log: async (level, message) => {
         const keys = await secretValues(tool).catch(() => []);
-        d.log(`${tool}: ${level}: ${upTo(keys.length > 0 ? hideSecrets(message, keys) : message, shellCode().brokerChecks.BROKER_LIMITS.logChars)}`);
+        d.log(`${tool}: ${level}: ${upTo(keys.length > 0 ? hideSecrets(message, keys) : message, BROKER_LIMITS.logChars)}`);
       },
     });
     brokers.set(tool, b);

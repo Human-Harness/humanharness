@@ -47,12 +47,9 @@ import { ModeBar, ModeList } from "./ModeList";
 import { actionModes, tierBelow } from "./modes";
 import { NotesPage } from "./NotesPage";
 import { usePacedAnswer } from "./pace";
+import type { ModStart } from "./parallel/mod-start";
 import { PhaseStepper } from "./PhaseStepper";
 import { actionPhases, phaseModesOf } from "./phases";
-import { PluginChips } from "./plugins/PluginChips";
-import { PluginsSection } from "./plugins/PluginsSection";
-import { PreparedTask } from "./plugins/PreparedTask";
-import { CHIPS_SLOT, type PanelTarget, PLUGINS_SLOT, PluginSurfaceContext, type PluginSurfaceContextValue, reloadOf, usePluginSurface } from "./plugins/surface";
 import { RecommendModeBlock } from "./RecommendModeBlock";
 import { EngineNotice } from "./hatches/EngineNotice";
 import type { SearchIntent } from "./search/intent";
@@ -102,7 +99,6 @@ export interface ChatPage {
 export interface ShellBridge {
   refill: (text: string) => void;
   start: (action: string, scope: string | null) => boolean;
-  openPanel: (plugin: string, panel: string, focus?: string) => void;
 }
 
 /** A heavy action waiting for the user's go-ahead: a message to send, or a picked option. */
@@ -142,8 +138,6 @@ export function ChatView({
   draftKeep,
   openScope = null,
   notesRequest,
-  pluginsRequest,
-  onPluginPanels,
   onPage,
   onTask,
   onFixEngine,
@@ -151,6 +145,7 @@ export function ChatView({
   onWorking,
   slim,
   materialPanel,
+  modStart,
 }: {
   client: HarnessClient;
   state: AppState;
@@ -165,8 +160,8 @@ export function ChatView({
   scopeBar?: (disabled: boolean) => ReactNode;
   /**
    * Set by the chat for the shell's top bar (UI refresh spec §4.1), which lives outside it: the Inbox's `refill` puts
-   * text back in the box and `start` starts a declared action as the start view does (parallel spec §9.2, part 3); the
-   * bell's `openPanel` opens a plugin panel. Null once this view is gone.
+   * text back in the box and `start` starts a declared action as the start view does (parallel spec §9.2, part 3). Null
+   * once this view is gone.
    */
   shellRef?: { current: ShellBridge | null };
   /** Told whether a turn runs or a task closes (the top bar's profile switcher is disabled meanwhile). */
@@ -187,14 +182,12 @@ export function ChatView({
    * nothing is carried.
    */
   draftKeep?: { current: string | null };
+  /** Board mode, a task a mod started: how this view begins, loading nothing. */
+  modStart?: ModStart;
   /** Harnesses with scopes: the open scope (its chat is the one on screen). */
   openScope?: string | null;
   /** The rail's Notes (UI refresh spec §4.2): each new number opens the Notes drawer. */
   notesRequest?: number;
-  /** The rail's Plugins: each new number brings the Plugins section's first panel into view. */
-  pluginsRequest?: number;
-  /** Told whether a running plugin has a panel in the Plugins section (the rail's Plugins entry), and false when gone. */
-  onPluginPanels?: (has: boolean) => void;
   /** A page of the chat's own took the work screen (History, Files): its title and the way back; null when gone. */
   onPage?: (page: ChatPage | null) => void;
   /** The open task's label and note count, null with none (and on unmount): the switcher and the rail's TASK group. */
@@ -314,29 +307,6 @@ export function ChatView({
   const { close: closeReader } = side;
   /** Bumped after a restore: mods' pieces read their state again, beside the state main pushes then. */
   const [refresh, setRefresh] = useState(0);
-  // What the running plugins draw (plugins part 2): only with `state.plugins`, never in slim mode (D0).
-  const pluginsOn = state.plugins !== undefined && !slim;
-  const surface = usePluginSurface(client, pluginsOn);
-  /** The panel last opened, and its plugin's dev reload count then: a reloaded frame doesn't get the old focus again. */
-  const [panelTarget, setPanelTarget] = useState<(PanelTarget & { reloadAt: number }) | null>(null);
-  const surfaceNow = useRef(surface);
-  surfaceNow.current = surface;
-  const openPanel = useCallback((plugin: string, panel: string, focus?: string) => {
-    const reloadAt = surfaceNow.current ? reloadOf(surfaceNow.current, plugin) : 0;
-    setPanelTarget((prev) => ({ plugin, panel, ...(focus !== undefined ? { focus } : {}), n: (prev?.n ?? 0) + 1, reloadAt }));
-  }, []);
-  // Once its plugin reloaded, the open is spent: no target (so no old focus, no tab pulled back). Kept as one object
-  // per open otherwise, so a surface push doesn't count as a new open.
-  const targetLive = panelTarget !== null && surface !== null && reloadOf(surface, panelTarget.plugin) === panelTarget.reloadAt;
-  const target = useMemo<PanelTarget | null>(() => {
-    if (!panelTarget || !targetLive) return null;
-    const { reloadAt: _, ...rest } = panelTarget;
-    return rest;
-  }, [panelTarget, targetLive]);
-  const surfaceCtx = useMemo<PluginSurfaceContextValue | null>(
-    () => surface && { surface, client, target, open: openPanel },
-    [surface, client, target, openPanel],
-  );
   /** Under 720 px no right overlay: no paid review the person can't see. */
   const narrow = useNarrow();
   const mods = useModParts({ slim: !!slim, narrow });
@@ -351,8 +321,6 @@ export function ChatView({
   const { overlay, sideView, setSideView, holdRecord } = useFolded({
     taskKey: tasks.current?.id,
     host: sideHost,
-    panelTarget,
-    surface,
     openRecord: (r) => client.search.openRecord(r.collection, r.key, r.scope),
   });
   const announceFrame = useRef(0);
@@ -420,7 +388,8 @@ export function ChatView({
   const modeLabel = (id: string) => (state.modes && Object.hasOwn(state.modes, id) ? state.modes[id].label : id);
 
   useEffect(() => {
-    client.loadChat().then(
+    if (modStart?.(tookTurn.current, dispatch)) setLoaded(true);
+    else client.loadChat().then(
       ({ entries, switchedFrom, live }) => {
         dispatch({ type: "loaded", entries });
         // Board mode: the task's turn already runs; its user line is in `entries`, its events so far come again.
@@ -798,7 +767,8 @@ export function ChatView({
    * box's, or one asked from the harness's own UI) or the wrap-up. Its line goes first, then its events.
    */
   tookTurn.current = (n: TaskTurnNotice) => {
-    if (n.task !== tasks.current?.id) return;
+    // A "start" is a new task: the one on screen is still the old one.
+    if (n.kind !== "start" && n.task !== tasks.current?.id) return;
     closeQuestions();
     busy.current = true;
     stick.current = true;
@@ -808,6 +778,11 @@ export function ChatView({
     lastMode.current = null;
     setPhaseFailed(false);
     const at = new Date().toISOString();
+    if (n.kind === "start") {
+      if (flow) showNewTask();
+      dispatch({ type: "user", text: n.title ?? "", at });
+      return;
+    }
     // "Add now" (context-panel spec §4.1): the person's line names the file, as the chat log keeps it.
     if (n.kind === "context") {
       dispatch({ type: "user", text: t("context.addLine", { path: n.path ?? "" }), at });
@@ -934,7 +909,7 @@ export function ChatView({
   });
   useLayoutEffect(() => {
     if (!shellRef) return;
-    shellRef.current = { refill: refillDraft, start: startFromInbox, openPanel };
+    shellRef.current = { refill: refillDraft, start: startFromInbox };
     return () => {
       shellRef.current = null;
     };
@@ -1061,16 +1036,6 @@ export function ChatView({
           return true;
         }
         return client.search.openRecord(intent.collection, intent.key, intent.scope);
-      case "panel":
-        // Picked before the first surface read came back (from Home): it waits for that read, then opens or drops.
-        if (surface === null && pluginsOn) {
-          pendingPanel.current = intent;
-          return true;
-        }
-        // A row read before its plugin stopped (or dropped the panel) opens nothing, now or when the panel comes back.
-        if (!surfaceCtx || !surfaceCtx.surface.panels.some((p) => p.plugin === intent.plugin && p.id === intent.panel)) return false;
-        openPanel(intent.plugin, intent.panel, intent.focus);
-        return true;
       case "setting":
         // HarnessApp opens Settings itself; never reaches here.
         return false;
@@ -1078,14 +1043,6 @@ export function ChatView({
         return runCommand(intent.command, intent.arg);
     }
   };
-  /** A plugin record's panel picked while the surface was still loading; checked once, when it has loaded. */
-  const pendingPanel = useRef<Extract<SearchIntent, { kind: "panel" }> | null>(null);
-  useEffect(() => {
-    const intent = pendingPanel.current;
-    if (!intent || surface === null) return;
-    pendingPanel.current = null;
-    if (surface.panels.some((p) => p.plugin === intent.plugin && p.id === intent.panel)) openPanel(intent.plugin, intent.panel, intent.focus);
-  }, [surface, openPanel]);
   useLayoutEffect(() => {
     if (searchContextRef) {
       searchContextRef.current = () => ({ taskOpen: Boolean(tasks.current), turnRunning: Boolean(chat.live) || closing || checkpoint, nextPart: nextPartOf(), panels: !slim });
@@ -1402,15 +1359,6 @@ export function ChatView({
       // Keyed by scope: another scope's panel starts fresh (its form, notices and cards are not this one's).
       <Panel key={materialScope} client={client} scope={materialScope} info={state.material} disabled={blocked() || !loaded} />
     ) : null;
-  // The core's Plugins section: only while a running plugin has a panel there (none: the side panel as before, D0).
-  const pluginsSection = surfaceCtx && surfaceCtx.surface.panels.some((p) => p.slot === PLUGINS_SLOT) ? <PluginsSection ctx={surfaceCtx} /> : null;
-  const hasPluginsSection = pluginsSection !== null;
-  const pluginPanelsTo = useRef(onPluginPanels);
-  pluginPanelsTo.current = onPluginPanels;
-  useEffect(() => {
-    pluginPanelsTo.current?.(hasPluginsSection);
-  }, [hasPluginsSection]);
-  useEffect(() => () => pluginPanelsTo.current?.(false), []);
   // The rail's Files: the notes list, as search's "Open notes" opens it (one page or panel at a time). Only a pick made
   // while this view is on screen counts: a remount (another task, back from Home) doesn't reopen it.
   const notesSeen = useRef(notesRequest);
@@ -1423,15 +1371,6 @@ export function ChatView({
     setShowHistory(false);
     setNotesPage({});
   }, [notesRequest]);
-  // The rail's Plugins: the section's first panel, opened as a chip opens it (its tab, scrolled into view).
-  const pluginsSeen = useRef(pluginsRequest);
-  useEffect(() => {
-    if (pluginsRequest === pluginsSeen.current) return;
-    pluginsSeen.current = pluginsRequest;
-    const first = surfaceNow.current?.panels.find((p) => p.slot === PLUGINS_SLOT);
-    if (first) openPanel(first.plugin, first.id);
-  }, [pluginsRequest, openPanel]);
-
   const blockedTo = useRef(onBlocked);
   blockedTo.current = onBlocked;
   const blockedSent = useRef<boolean | null>(null);
@@ -1525,9 +1464,7 @@ export function ChatView({
   }, [workingStep]);
   useEffect(() => () => workingTo.current?.(null), []);
 
-  const ownSide = renderSide && !slim ? renderSide(chat.blockState, sendFromHarness) : undefined;
-  // The harness's `<PluginSlot>`s read the surface from here; without one, exactly its side panel (D0).
-  const harnessSide = ownSide !== undefined && surfaceCtx ? <PluginSurfaceContext.Provider value={surfaceCtx}>{ownSide}</PluginSurfaceContext.Provider> : ownSide;
+  const harnessSide = renderSide && !slim ? renderSide(chat.blockState, sendFromHarness) : undefined;
   // Without a mod overlay to hold it, the harness's side panel goes in the left one, after the path.
   const sideOnLeft = !sideHost && harnessSide !== undefined;
   const leftBody = slim ? null : flow ? (
@@ -1543,21 +1480,18 @@ export function ChatView({
         setNotesPage({ open: slug });
       }}
       material={material}
-      {...(pluginsSection ? { plugins: pluginsSection } : {})}
     />
-  ) : material || pluginsSection ? (
-    // Without actions there is no path: the material panel (and the Plugins section) get a nav of their own.
-    <nav className="hh-flow-side" aria-label={material ? t("material.title") : t("plugins.panels.section")}>
+  ) : material ? (
+    // Without actions there is no path: the material panel gets a nav of its own.
+    <nav className="hh-flow-side" aria-label={t("material.title")}>
       {material}
-      {pluginsSection}
     </nav>
   ) : null;
   const hasLeft = leftBody !== null || sideOnLeft;
-  const leftName = flow ? t("reader.path") : material ? t("material.title") : pluginsSection ? t("plugins.panels.section") : t("chat.harnessSide");
+  const leftName = flow ? t("reader.path") : material ? t("material.title") : t("chat.harnessSide");
   const pathButton = hasLeft && (
     <PathButton state={state} tasks={tasks} name={leftName} expanded={overlay.open === "path"} controls={PATH_ID} onClick={() => overlay.toggle("path")} buttonRef={overlay.trigger("path")} />
   );
-  const chips = surfaceCtx ? surfaceCtx.surface.chips.filter((c) => c.slot === CHIPS_SLOT) : [];
 
   // What a core mod's task-view pieces see (TaskViewValue): one value per render, its functions always current.
   const taskView: TaskViewValue = {
@@ -1647,11 +1581,6 @@ export function ChatView({
                 disabled={blocked() || phasing || pending !== null || tasks.current.status !== "waiting"}
                 onPick={(mode) => void chooseMode(mode, tasks.current?.id)}
               />
-            )}
-            {chips.length > 0 && surfaceCtx && (
-              <div className="hh-chips-row">
-                <PluginChips chips={chips} onOpen={(plugin, panel) => surfaceCtx.open(plugin, panel)} />
-              </div>
             )}
             <section className="hh-chat hh-card hh-conversation" aria-label={t("chat.conversation")} ref={chatRef} onScroll={onScroll}>
               {loadFailed && (
@@ -1868,34 +1797,6 @@ export function ChatView({
               {fresh.newCount > 0 && <JumpPill count={fresh.newCount} onJump={jump} />}
               {working && <WorkingLine step={working.step} onStop={() => void client.cancel()} />}
             </section>
-            {/* A plugin's prepared task (plugins part 2): only while main sends one, and nothing starts without Start (P6). */}
-            {surfaceCtx?.surface.prepared && (
-              <PreparedTask
-                key={surfaceCtx.surface.prepared.token}
-                client={client}
-                prepared={surfaceCtx.surface.prepared}
-                blocked={blocked()}
-                needScope={surfaceCtx.surface.prepared.scope === "open" && state.scopes && !openScope ? state.scopes.label : null}
-                closesTask={tasks.current !== null}
-                onStart={() => {
-                  // Like a sent question: the task goes on screen at once, the card's title as the person's line (main
-                  // saves the same display); a refusal puts the screen back as it was, a failure after main took the task
-                  // keeps the line and ends the turn as failed, as a failed send does.
-                  const before = { since, placed: placed.current };
-                  const at = new Date().toISOString();
-                  stick.current = true;
-                  pinNext.current = true;
-                  if (flow) showNewTask();
-                  dispatch({ type: "user", text: surfaceCtx.surface.prepared?.title ?? "", at });
-                  return (outcome, message) => {
-                    if (outcome === "failed") return failTurn(new Error(message));
-                    placed.current = before.placed;
-                    setSince(before.since);
-                    dispatch({ type: "withdrawn", at });
-                  };
-                }}
-              />
-            )}
             {composer && (
               <Composer
                 draft={draft}

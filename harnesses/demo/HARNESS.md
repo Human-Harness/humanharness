@@ -60,3 +60,4 @@ A small backend (`backend/index.ts`, hatches H2) shows the protocol to a develop
 
 - 2026-10-14 — Added this file so `humanharness check` and `dev --mock` accept the demo. It describes the manifest as it is; it adds no decision.
 - 2026-10-28 — Added an echo backend (`backend: "./backend/index.ts"`) as the sample of the harness backend: a developer sees a call answered and events streamed, in mock mode too, and the e2e test drives it. Plain Node, erasable TypeScript, no dependencies.
+- 2026-11-29 — The on-this-day plugin became a mod (`mods/on-this-day/`), shipped off: the manifest has no `mods` entry for it, so a normal demo run never reaches Wikimedia, and the `plugins` key left the manifest. The demo no longer accepts plugins added from a folder.

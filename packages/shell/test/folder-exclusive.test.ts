@@ -6,7 +6,6 @@ import { EngineGuards } from "../src/main/engine-guards";
 import { type ExclusiveDeps, folderExclusive } from "../src/main/folder-exclusive";
 import { MoveFailed } from "../../mods/move-folder/src/main/move-folder";
 import { type CoreAppParts, coreAppFor } from "../src/main/mods/core-app";
-import { pluginStateKey } from "../src/main/plugin-state";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -23,10 +22,9 @@ function setup(over: Partial<ExclusiveDeps> = {}) {
   const guards = new EngineGuards();
   const deps: ExclusiveDeps = {
     validConfig: async () => ({ folder: "/old", engineId: "claude" }) as never,
-    tools: (c) => ({ pluginStateKey, folder: c.folder }) as never,
+    tools: (c) => ({ folder: c.folder }) as never,
     quitting: () => false,
     profilesCtl: () => null,
-    pluginsCtl: () => ({ stop: say("plugins stop") }),
     host: () => null,
     tasks: () => ({ resumeFromNotes: say("resume from notes") }),
     moving: () => running,
@@ -53,8 +51,6 @@ function setup(over: Partial<ExclusiveDeps> = {}) {
     flushTurns: say("flush turns"),
     flushFileIndexes: say("flush file indexes"),
     closeRuntime: say("close runtime"),
-    pluginLog: () => {},
-    rebasePlugins: say("rebase plugins"),
     appState: async () => {
       log.push("app state");
       return { name: "state" } as never;
@@ -77,7 +73,6 @@ const QUIESCE = [
   "flush turns",
   "flush file indexes",
   "close runtime",
-  "plugins stop",
   "resume from notes",
   "restores settled",
 ];
@@ -92,7 +87,6 @@ describe("folder.exclusive", () => {
       "history free",
       "turns free",
       "not moving",
-      "rebase plugins",
       "folderChanged",
       "app state",
       "drop stores /old",
@@ -158,7 +152,7 @@ describe("folder.exclusive", () => {
       throw new MoveFailed("mismatch");
     });
     expect(result).toEqual({ ok: false, error: "mismatch", state: { name: "state" } });
-    expect(t.log.slice(t.log.indexOf("history free"))).toEqual(["history free", "turns free", "not moving", "rebase plugins", "folderChanged", "app state"]);
+    expect(t.log.slice(t.log.indexOf("history free"))).toEqual(["history free", "turns free", "not moving", "folderChanged", "app state"]);
   });
 
   it.each([
@@ -199,14 +193,14 @@ describe("folder.exclusive", () => {
     expect(t.log).toContain("drop stores /old");
   });
 
-  it("hands the work what it needs from the shell: the plugin state key", async () => {
+  it("hands the work what it needs from the shell: the tools of the folder it runs on", async () => {
     const t = setup();
-    let key = "";
+    let got: unknown;
     await t.exclusive(async (_, tools) => {
-      key = tools.pluginStateKey("/real/base");
+      got = tools;
       return DONE;
     });
-    expect(key).toBe(pluginStateKey("/real/base"));
+    expect(got).toEqual({ folder: "/old" });
   });
 
   it("throws before touching anything when the app is not set up", async () => {

@@ -6,7 +6,6 @@ import { flushFileIndexes } from "@humanharness/workspace";
 import { chooseModeHandler } from "./mode-ipc";
 import { setPhaseHandler } from "./phase-ipc";
 import { openPathIpc } from "./open-path-ipc";
-import { registerPluginsIpc } from "./plugin-ipc";
 import { jobsIpc } from "./jobs/jobs-host";
 import { linkedIpcDeps, registerLinkedIpc } from "./linked-ipc";
 import { engineIpcDeps, registerEngineIpc } from "./engine-config/engine-ipc";
@@ -43,12 +42,10 @@ export function registerAppIpc(d: LifecycleDeps): void {
       harness: () => d.harness,
       config: () => d.config,
       settingsCtl: () => d.settingsCtl,
-      pluginsCtl: () => d.pluginsCtl,
       setupCtl: () => d.setupCtl,
       host: () => d.host,
       setJobSettings: (jobs) => (d.jobSettings = jobs),
       validation: d.validation,
-      currentBase: d.currentBase,
       hasNotice: d.hasNotice,
       folderBusy: d.hold.folderBusy,
       guards: d.guards,
@@ -59,7 +56,6 @@ export function registerAppIpc(d: LifecycleDeps): void {
       dropDataStoresUnder: d.dropDataStoresUnder,
       settleScopes: d.settleScopes,
       scopesChanged: d.scopesChanged,
-      rebasePlugins: d.rebasePlugins,
       validConfig: d.validConfig,
       jobsReady: d.jobsReady,
       applyAppearance: d.applyAppearance,
@@ -159,16 +155,6 @@ export function registerAppIpc(d: LifecycleDeps): void {
   d.handle("hh:safeMode", () => d.appMods.state.safeEntered);
   // Settings › Mods (minimal-core spec §4, §6): registered with or without a host, so the page always answers (empty).
   registerModsIpc(d.handle, d.appMods.modsIpcDeps());
-  // Plugins and the Attention inbox (plugins spec §6, §7): only with the controller (D0: no handler at all).
-  // A prepared task starts only here, from the person's Start (P6): nothing but the token comes from the window.
-  if (d.pluginsCtl) {
-    registerPluginsIpc(d.handle, d.pluginsCtl, {
-      startPrepared: (p) => d.tasks.startPrepared(p),
-      // Board mode: a prepared task starts in a lane of its own, whatever another lane runs.
-      startBlocked: () => (d.quitting ? "The app is closing" : (d.turnBlocked() ?? (!d.host && d.tasks.isBusy() ? "A turn is already running" : null))),
-      ...(d.harness.scopes ? { scopes: { label: d.harness.scopes.label, open: async () => (await d.tasks.currentScope()) !== null } } : {}),
-    });
-  }
   d.handleAll(setupIpc({ setupCtl: () => d.setupCtl }));
   d.handleAll(profilesIpc({ profilesCtl: () => d.profilesCtl, appState: d.appState, lastAppState: () => d.lastAppState }));
   // The person's material (material spec §10).

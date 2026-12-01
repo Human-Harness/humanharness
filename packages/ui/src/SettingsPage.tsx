@@ -12,15 +12,13 @@ import { useLatestConfig } from "./latest-config";
 import { ModelsTab } from "./ModelsTab";
 import { ModsTab } from "./mods/ModsTab";
 import { JobsTab } from "./parallel/JobsTab";
-import { PluginsTab, type SettingsSub } from "./plugins/PluginsTab";
-import { usePluginsView } from "./plugins/usePlugins";
 import { ProfilesSection } from "./ProfilesSection";
 import { focusSetting } from "./search/focus-setting";
 import { SetupStepsList } from "./SetupStepsList";
 import { SlotBoundary } from "./layout/BlockBoundary";
 import { corePlace } from "./layout/CorePlace";
 import { type CorePlace, type SettingsAppProps, type Slots, useBlocks } from "./layout/registry";
-import { type SettingsTab, modTabs, tabLabel, visibleTabs } from "./settings-tabs";
+import { type SettingsSub, type SettingsTab, modTabs, tabLabel, visibleTabs } from "./settings-tabs";
 
 export { type SettingsTab, tabLabel, visibleTabs } from "./settings-tabs";
 
@@ -69,8 +67,8 @@ export function SettingsPage({
   const panelId = `${baseId}-panel`;
   // Models only shows when the main process sent its view (every packaged app does); the harness's tab only when it
   // declares settings or setup steps (harness-settings D0, setup-steps D0); a mod's tab while its `shown` says so;
-  // Plugins only when the harness takes them (plugins D0); Jobs only when it declares jobs (parallel D0); Connections is
-  // the secrets mod's tab, which it shows only when the harness declares secrets (tools D0).
+  // Jobs only when it declares jobs (parallel D0); Connections is the secrets mod's tab, which it shows only when the
+  // harness declares secrets (tools D0).
   const registry = useBlocks();
   const tabs = visibleTabs(state, registry);
   /** The open tab, when a mod put it there (`ctx.settingsTab`). */
@@ -78,12 +76,6 @@ export function SettingsPage({
   const configured = isConfigured(state.config);
   /** The names mods' tabs give through `useLabel`, by tab id. */
   const [ownLabels, setOwnLabels] = useState<Record<string, string>>({});
-  // A section that needs the person carries an orange count (§5.5): Plugins, for those waiting for a review or turned
-  // off after crashes. Read only when the harness takes plugins (D0); the tab itself still rescans when it opens.
-  const plugins = usePluginsView(client, tabs.includes("plugins"));
-  const attention: Partial<Record<SettingsTab, number>> = {
-    plugins: plugins?.plugins.filter((p) => p.status === "review" || p.status === "crashed").length ?? 0,
-  };
   const titleId = useId();
   const back = from ?? t("rail.tasks");
   const doneRef = useRef<HTMLButtonElement>(null);
@@ -98,8 +90,8 @@ export function SettingsPage({
     if (!runningRef.current) onCloseRef.current();
   };
   /**
-   * A screen inside a section (a plugin's detail or review): the top bar names the section and goes back to its list,
-   * and so does Escape (DESIGN.md "Settings": "← Plugins").
+   * A screen inside a section (a mod's review): the top bar names the section and goes back to its list, and so does
+   * Escape.
    */
   const [sub, setSub] = useState<SettingsSub | null>(null);
   const subRef = useRef(sub);
@@ -200,7 +192,7 @@ export function SettingsPage({
           title={t("settings.title")}
           titleId={titleId}
           label={t("settings.sections")}
-          items={tabs.map((id) => ({ id, label: tabLabel(t, state, id, registry, ownLabels), count: attention[id] ?? 0 }))}
+          items={tabs.map((id) => ({ id, label: tabLabel(t, state, id, registry, ownLabels) }))}
           current={tab}
           onPick={onTab}
           tabId={tabId}
@@ -226,7 +218,6 @@ export function SettingsPage({
             {tab === "engine" && configured && <EngineTab client={client} state={state} onChange={onChange} setupEngine={running?.engineId} />}
             {tab === "models" && configured && <ModelsTab client={client} state={state} onChange={onChange} {...(focus && focus.id.startsWith("models.") ? { focus: { part: focus.id === "models.levels" ? ("levels" as const) : ("tasks" as const), n: focus.n } } : {})} />}
             {tab === "mods" && configured && <ModsTab client={client} onSub={setSub} />}
-            {tab === "plugins" && configured && <PluginsTab client={client} onSub={setSub} />}
             {tab === "jobs" && configured && state.jobs && <JobsTab client={client} state={state} onChange={onChange} {...(onStartAction ? { onStartAction } : {})} />}
             {modTab && configured && (
               <SlotBoundary key={modTab.name} mod={modTab.mod} client={client}>

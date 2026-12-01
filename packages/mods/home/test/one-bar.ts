@@ -30,7 +30,7 @@ async function overlayButton(id: string): Promise<HTMLElement> {
   });
 }
 
-/** Unfolds the left overlay: the path, or the material / Plugins / harness panel without one. */
+/** Unfolds the left overlay: the path, or the material / harness panel without one. */
 export async function openSide(): Promise<HTMLElement> {
   const button = await overlayButton("hh-overlay-path");
   if (button.getAttribute("aria-expanded") !== "true") fireEvent.click(button);

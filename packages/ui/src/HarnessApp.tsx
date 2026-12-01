@@ -1,4 +1,4 @@
-import { type ComponentType, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ComponentType, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SafeNotice } from "./mods/SafeNotice";
 import { I18nextProvider } from "react-i18next";
 import type { i18n } from "i18next";
@@ -12,8 +12,6 @@ import { type AppValue, AppProvider } from "./layout/app";
 import { LayoutOverlay, LayoutView } from "./layout/LayoutView";
 import { corePlace } from "./layout/CorePlace";
 import { useBlocks } from "./layout/registry";
-import { AttentionInbox } from "./plugins/AttentionInbox";
-import { useAttention } from "./plugins/usePlugins";
 import { InboxAnnouncer, InboxPage, waitingCount } from "./parallel/Inbox";
 import { JobsPage } from "./parallel/JobsPage";
 import { useJobs } from "./parallel/useJobs";
@@ -60,11 +58,8 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
   const [view, setView] = useState<{ kind: "chat" } | { kind: "inbox" | "jobs"; request?: number }>({ kind: "chat" });
   /** Each rail pick of Inbox or Jobs is a new number: picking it again moves the focus to its title again. */
   const inboxPicks = useRef(0);
-  /** The rail's Notes and Plugins ask the chat to open them: each pick is a new number the chat watches. */
+  /** The rail's Notes asks the chat to open them: each pick is a new number the chat watches. */
   const [notesRequest, setNotesRequest] = useState(0);
-  const [pluginsRequest, setPluginsRequest] = useState(0);
-  /** The chat has a running plugin with a panel in its Plugins section: the rail shows Plugins (spec §4.2). */
-  const [pluginPanels, setPluginPanels] = useState(false);
   /** A page of the chat's own on screen (History, stage 4b1; Files, 4b2): its title and the way back, for the top bar's Volver. */
   const [chatPage, setChatPage] = useState<ChatPage | null>(null);
   /** The chat's turn, while one runs: its working line goes on the pages that hide the conversation (no app redraw). */
@@ -103,7 +98,7 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
   const searchRef = useRef<((intent: SearchIntent) => boolean) | null>(null);
   /** The chat's state for the palette's actions (search spec §6); null while the chat isn't on screen. */
   const searchContextRef = useRef<(() => ChatSearchContext) | null>(null);
-  /** The chat on screen, for the top bar (it lives outside the chat): the Inbox's refill and start, the bell's panels. */
+  /** The chat on screen, for the top bar (it lives outside the chat): the Inbox's refill and start. */
   const shellRef = useRef<ShellBridge | null>(null);
   /**
    * A turn runs or a task closes in the chat: the profile switcher waits. Only the avatar follows it (the app doesn't
@@ -181,7 +176,7 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
   /** A harness that declares `parallel`: its open tasks (spec §9.1). Plain mode asks nothing (D0). */
   const tasksState = useTasks(client, Boolean(state?.parallel));
   /** Board mode: the chat remounts on each change of the task shown (`epoch`); only a message put back outlives it. */
-  const { epoch, toStart } = useFocusEpoch(tasksState);
+  const { epoch, toStart, modStart } = useFocusEpoch(tasksState, { client, on: Boolean(state?.parallel) && screen === "work" });
   /** The job results that wait for the person, for the rail's Inbox count. */
   const railJobs = useJobs(client, Boolean(state?.jobs) && Boolean(state?.parallel?.inbox));
   /** Main moved the focus to another task (a notification click): that task's chat shows, even over a page or Settings. */
@@ -203,8 +198,6 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
     if (active && active !== document.body && active.isConnected) return;
     document.querySelector<HTMLElement>('.hh-rail [aria-current="page"]')?.focus();
   }, [view.kind]);
-  /** The plugins' attention inbox, the top bar's bell (plugins spec §6): only with `state.plugins`, on the work screen (D0). */
-  const attention = useAttention(client, state?.plugins !== undefined && screen === "work");
   const draftKeep = useRef<string | null>(null);
   // Read through a ref so inline `locales` objects don't re-run the load.
   const localesRef = useRef(locales);
@@ -236,9 +229,9 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
     };
   }, [client]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!i18n) return;
-    // The language the text is shown in: the saved one once its translation is loaded.
+    // The language the text is shown in: the saved one once its translation is loaded, set in the same commit.
     const apply = () => {
       document.documentElement.lang = shownLanguage(i18n);
     };
@@ -396,7 +389,6 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
     parallel: Boolean(state.parallel?.inbox),
     jobs: Boolean(state.jobs?.jobs.length),
     notes: Object.keys(state.actions).length > 0,
-    pluginPanels,
     history: historyPage !== undefined,
     task: taskOpen ? { notes: chatTask?.notes ?? 0 } : null,
   };
@@ -431,10 +423,9 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
     if (e === "notes" && chatPage?.rail === "notes") chatPage.back();
     else chatPage?.close();
     if (e === "inbox" || e === "jobs") return setView({ kind: e, request: ++inboxPicks.current });
-    // Notes, Plugins and Tasks are the chat's: a page gives way to it.
+    // Notes and Tasks are the chat's: a page gives way to it.
     setView({ kind: "chat" });
     if (e === "notes") return setNotesRequest((n) => n + 1);
-    if (e === "plugins") return setPluginsRequest((n) => n + 1);
   };
 
   /** What the layout's blocks get as `app`: what Home needs today. */
@@ -509,18 +500,6 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
                   slotted={slotted}
                   trailing={
                     <>
-                      {attention?.show && (
-                        <AttentionInbox
-                          client={client}
-                          view={attention}
-                          onOpenPanel={(plugin, panel, focus) => {
-                            // The panel is the chat's: a page gives way to it.
-                            setView({ kind: "chat" });
-                            shellRef.current?.openPanel(plugin, panel, focus);
-                          }}
-                          onPrepared={() => setView({ kind: "chat" })}
-                        />
-                      )}
                       {state.profiles && <TopBarAvatar client={client} state={state} onSwitched={switched} onAdd={addProfile} blocked={chatBlocked.current} />}
                       {!slotted && <SettingsGear onClick={() => setSettings("general")} />}
                     </>
@@ -580,6 +559,7 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
                   <div className="hh-shell-chat" hidden={view.kind !== "chat"}>
                     <ChatView
                       key={state.parallel ? `${chatKey}:${epoch}` : chatKey}
+                      modStart={modStart}
                       client={client}
                       state={state}
                       components={blocks}
@@ -622,8 +602,6 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
                       scopeBar={state.scopes ? (disabled) => <ScopePicker client={client} state={state} open={openScope} disabled={disabled} /> : undefined}
                       engineProblem={status ? engineProblem(status) : null}
                       notesRequest={notesRequest}
-                      pluginsRequest={pluginsRequest}
-                      onPluginPanels={setPluginPanels}
                       onPage={setChatPage}
                       onTask={setChatTask}
                       onFixEngine={() => setSettings("engine")}

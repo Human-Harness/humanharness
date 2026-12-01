@@ -82,6 +82,8 @@ export class TaskBoard {
   /** The lane the next task starts in: the start view's. Made on first use. */
   private spare: LaneHandle | null = null;
   private focusId: string | null = null;
+  /** Starting lanes whose first message the window drew itself (a mod's task). */
+  private readonly drawn = new Set<string>();
   /** Lane creation, restore and `whenNoTask`, one after another. Never a lane's turn. */
   private ops: Promise<unknown> = Promise.resolve();
   private hold: EngineHold;
@@ -162,7 +164,7 @@ export class TaskBoard {
     return this.begin((l) => l.start(action, display, scope, mode, opts));
   }
 
-  /** A plugin's prepared task: a new task in its own lane, as `start`. */
+  /** A prepared task: a new task in its own lane, as `start`. */
   startPrepared(p: Parameters<TaskManager["startPrepared"]>[0]): Promise<void> {
     return this.begin((l) => need(l, "startPrepared")(p));
   }
@@ -594,6 +596,11 @@ export class TaskBoard {
     return this.spare;
   }
 
+  /** The window drew lane `id`'s start: should it leave no task, no other one takes its chat's place. */
+  startDrawn(id: string): void {
+    this.drawn.add(id);
+  }
+
   /**
    * Runs `fn` on the idle lane, which becomes an open lane with the focus first. Only that step is serialized: two
    * quick starts get two lanes, each running its first turn on its own. A lane left with no task (refused, failed
@@ -617,11 +624,13 @@ export class TaskBoard {
     try {
       await fn(l);
     } finally {
+      const drawn = this.drawn.delete(l.id);
       if (this.lanes.get(l.id) === l && !l.isBusy() && (await l.view().catch(() => null))?.current == null) {
         const focused = this.focusId === l.id;
         await this.laneEnded(l.id);
-        // A start that left no task gives the focus back to the task shown before, if it is still open.
-        if (focused && this.focusId === null && before !== null && this.lanes.has(before)) await this.focus(before);
+        // A start that left no task gives the focus back to the task shown before, if it is still open. A drawn one
+        // stays at the start view: its chat shows the failure.
+        if (focused && !drawn && this.focusId === null && before !== null && this.lanes.has(before)) await this.focus(before);
       }
     }
   }

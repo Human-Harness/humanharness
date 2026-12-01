@@ -34,7 +34,6 @@ function deps(o: Partial<Deps> = {}): Deps {
     jobsHost: () => null,
     profilesCtl: () => null,
     settingsCtl: () => null,
-    pluginsCtl: () => null,
     engineIpc: () => null,
     validConfig: async () => ({ folder: base, engineId: "claude" }) as never,
     baseOf: (c) => c.folder,
@@ -159,5 +158,25 @@ describe("the core without the tools, secrets and backend features (mods step 6a
     expect(start).toContain("d.windowOpened = agent.windowOpened;");
     expect(start).toContain("await createWindow();");
     expect(start.indexOf("d.windowOpened()")).toBeGreaterThan(start.indexOf("await createWindow();"));
+  });
+});
+
+describe("the core alone: no plugin runtime (minimal-core 6b)", () => {
+  it("main has no broker folder and no plugin-named file: the tools mod owns the broker (tools-shared-move)", async () => {
+    await expect(fs.stat(path.join(main, "broker"))).rejects.toThrow(/ENOENT/);
+    expect((await fs.readdir(main, { recursive: true })).filter((f) => /(^|\/)plugins?(-[a-z-]+)?\.ts$/.test(f))).toEqual([]);
+    const pkg = JSON.parse(await fs.readFile(path.join(main, "../../package.json"), "utf8")) as { exports: Record<string, string> };
+    expect(Object.keys(pkg.exports)).not.toContain("./plugins");
+    expect(pkg.exports["./tool-code"]).toBe("./src/main/tool-code.ts");
+  });
+
+  it("no core file imports plugins.ts or a plugin runtime module", async () => {
+    const files = (await fs.readdir(main, { recursive: true })).filter((f) => f.endsWith(".ts"));
+    const found: string[] = [];
+    for (const f of files) {
+      const text = await fs.readFile(path.join(main, f), "utf8");
+      for (const m of text.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)["']\.[^"']*\/(plugins?(?:-[a-z-]+)?)["']/g)) found.push(`${f}:${m[1]}`);
+    }
+    expect(found.sort()).toEqual([]);
   });
 });

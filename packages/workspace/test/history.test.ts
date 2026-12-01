@@ -655,20 +655,14 @@ describe("Scope trailer", () => {
   });
 });
 
-describe("Plugin trailer (plugins spec §5.3)", () => {
-  it("D0: without plugin the message is byte-identical", () => {
-    expect(withTrailer("Before message", { task: "t-1", action: "a" })).toBe("Before message\n\nTask: t-1\nAction: a");
+describe("old Plugin: trailer", () => {
+  const old = "Before message\n\nTask: t-1\nScope: _app\nPlugin: on-this-day";
+
+  it("is still read, with the other trailers", () => {
+    expect(parseCommitMessage(old)).toEqual({ subject: "Before message", task: "t-1", action: null, scope: "_app", plugin: "on-this-day" });
   });
 
-  it("writes Plugin: <id> after the others and reads it back", () => {
-    const msg = withTrailer("Before message", { task: "t-1", scope: "_app", plugin: "on-this-day" });
-    expect(msg).toBe("Before message\n\nTask: t-1\nScope: _app\nPlugin: on-this-day");
-    expect(parseCommitMessage(msg)).toEqual({ subject: "Before message", task: "t-1", action: null, scope: "_app", plugin: "on-this-day" });
-  });
-
-  it("drops an id that isn't a plugin id, written or read", () => {
-    expect(withTrailer("m", { task: "t", plugin: "Bad Id" })).toBe("m\n\nTask: t");
-    expect(withTrailer("m", { task: "t", plugin: "-x" })).toBe("m\n\nTask: t");
+  it("drops an id that isn't a slug", () => {
     expect(parseCommitMessage("m\n\nTask: t\nPlugin: Bad_Id")).toEqual({ subject: "m", task: "t", action: null });
   });
 
@@ -682,14 +676,41 @@ describe("Plugin trailer (plugins spec §5.3)", () => {
     expect(parseCommitMessage("m\n\nTask: t\nAction: a")).toEqual({ subject: "m", task: "t", action: "a" });
   });
 
-  it("reaches the history list", async () => {
+  it("reaches the history list from a commit written then", async () => {
     write("a.md", "plugin-1");
-    await history.save("Turn: explain", { task: "t-7", scope: "_app", plugin: "on-this-day" });
+    await history.save("first");
+    const author = { name: "app", email: "app@localhost" };
+    await git.commit({ fs, dir: folder, gitdir, message: old, author });
     write("a.md", "plugin-2");
     await history.save("Turn: other", { task: "t-8" });
     const [other, mine] = await history.list();
-    expect(mine).toMatchObject({ task: "t-7", plugin: "on-this-day" });
+    expect(mine).toMatchObject({ task: "t-1", plugin: "on-this-day" });
     expect(other).not.toHaveProperty("plugin");
+  });
+});
+
+describe("Mod trailer (a task a mod started)", () => {
+  it("writes Mod: <id> after the others and reads it back", () => {
+    const msg = withTrailer("Before message", { task: "t-1", scope: "_app", mod: "on-this-day" });
+    expect(msg).toBe("Before message\n\nTask: t-1\nScope: _app\nMod: on-this-day");
+    expect(parseCommitMessage(msg)).toEqual({ subject: "Before message", task: "t-1", action: null, scope: "_app", mod: "on-this-day" });
+  });
+
+  it("drops an id that isn't a mod id, written or read", () => {
+    for (const mod of ["Bad Id", "-x", "1st", "a".repeat(41)]) expect(withTrailer("m", { task: "t", mod })).toBe("m\n\nTask: t");
+    expect(parseCommitMessage("m\n\nTask: t\nMod: Bad_Id")).toEqual({ subject: "m", task: "t", action: null });
+  });
+
+  it("ignores a forged Mod line outside the trailer block", () => {
+    expect(parseCommitMessage("m\n\nMod: evil\n\nTask: t")).toEqual({ subject: "m", task: "t", action: null });
+    expect(parseCommitMessage(withTrailer("m\n\nMod: evil", { task: "t" }))).not.toHaveProperty("mod");
+  });
+
+  it("reaches the history list", async () => {
+    write("a.md", "mod-1");
+    await history.save("Turn: explain", { task: "t-7", scope: "_app", mod: "on-this-day" });
+    const [mine] = await history.list();
+    expect(mine).toMatchObject({ task: "t-7", mod: "on-this-day" });
   });
 });
 

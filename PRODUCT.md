@@ -8,14 +8,14 @@ web
 
 ## Stack
 
-The platform is an Electron desktop app for macOS. Windows and Linux come later ("macOS first"). Plugin panels run inside sandboxed iframes inside the app window. Impeccable has no Electron value, so `web` is recorded above: the screens are a web renderer.
+The platform is an Electron desktop app for macOS. Windows and Linux come later ("macOS first"). Impeccable has no Electron value, so `web` is recorded above: the screens are a web renderer.
 
 React 19 and TypeScript in an Electron renderer, with pnpm workspaces.
 Screens use Radix Themes pieces, behind one barrel in `packages/ui/src/guide`.
 UI work follows the Impeccable loop (shape, build, look, critique).
 Design rules live in `DESIGN.md`.
 
-Sources: `README.md`, `docs/architecture/plugins.md`, `docs/superpowers/specs/2026-11-04-radix-impeccable-design.md`.
+Sources: `README.md`, `docs/superpowers/specs/2026-11-04-radix-impeccable-design.md`.
 
 ## Users
 
@@ -78,9 +78,8 @@ Sources: `site/index.html`, `README.md`, `docs/architecture/replaceable-parts.md
 - The app shows the person's position on their plan's limits before a heavy workflow starts. It records tokens per task.
 - The app ships in English. The AI thinks in English and answers in the person's language. After setup, the person can ask for the screens to be translated by their own engine.
 - Engines today: Claude (official `claude` CLI), Codex and OpenCode (both over ACP).
-- Plugins add sources, panels, attention items and prepared tasks. Their code is treated as hostile and runs in a sandbox.
 
-Sources: `README.md`, `docs/architecture/engines.md`, `docs/architecture/history.md`, `packages/mods/language/README.md`, `docs/architecture/plugins.md`.
+Sources: `README.md`, `docs/architecture/engines.md`, `docs/architecture/history.md`, `packages/mods/language/README.md`.
 
 ## Capabilities and Constraints
 
@@ -93,7 +92,7 @@ Capabilities:
 - Parallel tasks and jobs.
 - Profiles, settings, setup steps and search (⌘K).
 - A Sidekick that coaches the person's prompt before it is sent.
-- Plugins, secrets and a tool broker.
+- Secrets and a tool broker.
 
 Constraints:
 

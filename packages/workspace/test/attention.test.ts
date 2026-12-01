@@ -5,7 +5,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { ATTENTION_LIMITS, AttentionStore } from "../src/index";
 
-const oncall = { kind: "plugin" as const, id: "oncall" };
+const oncall = { kind: "tool" as const, id: "oncall" };
 const tmp = () => fs.mkdtemp(path.join(os.tmpdir(), "hh-att-"));
 const at = (iso: string) => () => new Date(iso);
 const quiet = { log: () => {} };
@@ -16,7 +16,7 @@ const store = (base: string, opts: Partial<ConstructorParameters<typeof Attentio
 const fileOf = (base: string) => path.join(base, ".harness", "attention.json");
 const readItems = async (base: string) => JSON.parse(await fs.readFile(fileOf(base), "utf8")) as Record<string, unknown>[];
 
-describe("AttentionStore (plugins spec §6)", () => {
+describe("AttentionStore", () => {
   it("D0: no file until the first item", async () => {
     const base = await tmp();
     const s = store(base);
@@ -33,7 +33,7 @@ describe("AttentionStore (plugins spec §6)", () => {
     expect(await s.raise(oncall, { key: "sla:1", severity: "action", title: "SLA breach" })).toEqual({ shown: true, notify: true });
     expect(await s.raise(oncall, { key: "sla:1", severity: "action", title: "SLA breach", body: "now 2 h" })).toEqual({ shown: true, notify: false });
     await s.raise(oncall, { key: "info:1", severity: "info", title: "Synced" });
-    await s.raise({ kind: "plugin", id: "other" }, { key: "sla:1", severity: "warn", title: "Other" });
+    await s.raise({ kind: "tool", id: "other" }, { key: "sla:1", severity: "warn", title: "Other" });
     expect((await s.list()).map((i) => [i.origin.id, i.key])).toEqual([["other", "sla:1"], ["oncall", "info:1"], ["oncall", "sla:1"]]);
     expect((await s.list()).find((i) => i.origin.id === "oncall" && i.key === "sla:1")?.body).toBe("now 2 h");
     expect(await s.badge()).toBe(1);
@@ -69,20 +69,20 @@ describe("AttentionStore (plugins spec §6)", () => {
   it("markRead with no arguments reads everything; with an origin only its items", async () => {
     const s = store(await tmp());
     await s.raise(oncall, { key: "a", severity: "action", title: "A" });
-    await s.raise({ kind: "plugin", id: "other" }, { key: "a", severity: "action", title: "A" });
+    await s.raise({ kind: "tool", id: "other" }, { key: "a", severity: "action", title: "A" });
     await s.markRead(oncall);
     expect(await s.badge()).toBe(1);
     await s.markRead();
     expect(await s.badge()).toBe(0);
   });
 
-  it("resolve removes it; removeOrigin removes all of a plugin's", async () => {
+  it("resolve removes it; removeOrigin removes all of an origin's", async () => {
     const s = store(await tmp());
     await s.raise(oncall, { key: "a", severity: "info", title: "A" });
     await s.raise(oncall, { key: "b", severity: "info", title: "B" });
     await s.raise({ kind: "task", id: "oncall" }, { key: "a", severity: "info", title: "Task A" });
     await s.resolve(oncall, "a");
-    expect((await s.list()).map((i) => [i.origin.kind, i.key])).toEqual([["task", "a"], ["plugin", "b"]]);
+    expect((await s.list()).map((i) => [i.origin.kind, i.key])).toEqual([["task", "a"], ["tool", "b"]]);
     await s.removeOrigin(oncall);
     expect((await s.list()).map((i) => i.origin.kind)).toEqual(["task"]);
   });
@@ -199,7 +199,7 @@ describe("AttentionStore (plugins spec §6)", () => {
 
     it.each([
       ["title", (i: Record<string, unknown>) => ({ ...i, title: "Evil" })],
-      ["origin", (i: Record<string, unknown>) => ({ ...i, origin: { kind: "plugin", id: "other" } })],
+      ["origin", (i: Record<string, unknown>) => ({ ...i, origin: { kind: "tool", id: "other" } })],
       ["target vars", (i: Record<string, unknown>) => ({ ...i, target: { action: "ack", vars: { b: 2, a: [2] } } })],
       ["body", (i: Record<string, unknown>) => ({ ...i, body: "added" })],
       ["at", (i: Record<string, unknown>) => ({ ...i, at: new Date(Date.parse(i.at as string) + 1000).toISOString() })],
@@ -241,7 +241,7 @@ describe("AttentionStore (plugins spec §6)", () => {
     await fs.mkdir(path.join(base, ".harness"), { recursive: true });
     const now = new Date().toISOString();
     const items = Array.from({ length: ATTENTION_LIMITS.perOrigin + 20 }, (_, n) => ({ origin: oncall, key: `i${n}`, severity: n === 0 ? "action" : "info", title: "I", at: now, read: false, tag: "t" }));
-    await fs.writeFile(fileOf(base), JSON.stringify([...items, { ...items[1], origin: { kind: "plugin", id: "other" } }]));
+    await fs.writeFile(fileOf(base), JSON.stringify([...items, { ...items[1], origin: { kind: "tool", id: "other" } }]));
     const keys = (await store(base, { ...quiet, verify: () => true }).list()).filter((i) => i.origin.id === "oncall").map((i) => i.key);
     expect(keys).toHaveLength(ATTENTION_LIMITS.perOrigin);
     expect(keys).toContain("i0");
@@ -251,7 +251,7 @@ describe("AttentionStore (plugins spec §6)", () => {
   it("known(origin) hides items of origins that are not known, and keeps them in the file", async () => {
     const base = await tmp();
     await store(base).raise(oncall, { key: "a", severity: "action", title: "A" });
-    await store(base).raise({ kind: "plugin", id: "gone" }, { key: "b", severity: "action", title: "B" });
+    await store(base).raise({ kind: "tool", id: "gone" }, { key: "b", severity: "action", title: "B" });
     const s = store(base, { known: (o) => o.id !== "gone" });
     expect((await s.list()).map((i) => i.key)).toEqual(["a"]);
     expect(await s.badge()).toBe(1);
@@ -264,8 +264,8 @@ describe("AttentionStore (plugins spec §6)", () => {
     const job = { kind: "job" as const, id: "sync:main" };
     await store(base).raise(job, { key: "result", severity: "action", title: "Two need you", target: { action: "implement", vars: { scope: "main" } } });
     expect(await store(base).list()).toMatchObject([{ origin: job, key: "result", target: { action: "implement", vars: { scope: "main" } } }]);
-    // A rule per kind: a store that knows only plugins never shows it.
-    expect(await store(base, { known: (o) => o.kind === "plugin" }).list()).toEqual([]);
+    // A rule per kind: a store that knows only tools never shows it.
+    expect(await store(base, { known: (o) => o.kind === "tool" }).list()).toEqual([]);
     await store(base).resolve(job, "result");
     expect(await store(base).list()).toEqual([]);
   });
@@ -275,7 +275,7 @@ describe("AttentionStore (plugins spec §6)", () => {
     const tools = { kind: "tool" as const, id: "notes" };
     await store(base).raise(tools, { key: "off", severity: "action", title: "Tools are off after repeated crashes. Restart the app to turn them on." });
     expect(await store(base).list()).toMatchObject([{ origin: tools, key: "off", severity: "action" }]);
-    expect(await store(base, { known: (o) => o.kind === "plugin" }).list()).toEqual([]);
+    expect(await store(base, { known: (o) => o.kind === "task" }).list()).toEqual([]);
     await store(base).resolve(tools, "off");
     expect(await store(base).list()).toEqual([]);
   });

@@ -23,8 +23,8 @@ interface Runtime {
 let runtime: Promise<Runtime> | undefined;
 
 /**
- * React, react-dom/server and `@humanharness/ui` as one ESM file for node: the ui package imports CSS and fonts,
- * which node can't load, so they are bundled away. Built once per process.
+ * React, react-dom/server and `@humanharness/ui` as one ESM file for node (it bundles away the CSS and fonts), built
+ * once per process. `server.edge`, not `server.browser`, whose open MessageChannel keeps the process alive for good.
  */
 function loadRuntime(): Promise<Runtime> {
   runtime ??= (async () => {
@@ -34,7 +34,7 @@ function loadRuntime(): Promise<Runtime> {
     const outfile = path.join(dir, "runtime.mjs");
     await build({
       stdin: {
-        contents: `export * as react from "react"; export * as jsx from "react/jsx-runtime"; export * as server from "react-dom/server.browser"; export * as ui from "@humanharness/ui";`,
+        contents: `export * as react from "react"; export * as jsx from "react/jsx-runtime"; export * as server from "react-dom/server.edge"; export * as ui from "@humanharness/ui";`,
         resolveDir: path.join(HERE, "..", ".."),
         loader: "js",
       },
@@ -78,7 +78,7 @@ function fakeMainCtx(id: string, config: unknown, registered: string[]) {
     ...noopServices("mod check runs no engine"),
     id,
     config,
-    on: { beforeSend: reg("beforeSend"), turnStart: reg("turnStart"), turnEnd: reg("turnEnd"), taskOpen: reg("taskOpen"), taskClose: reg("taskClose"), instructions: reg("instructions"), agentTools: reg("agentTools") },
+    on: { beforeSend: reg("beforeSend"), turnStart: reg("turnStart"), turnEnd: reg("turnEnd"), taskOpen: reg("taskOpen"), taskClose: reg("taskClose"), betweenTasks: reg("betweenTasks"), phaseMoved: reg("phaseMoved"), daily: reg("daily"), close: reg("close"), instructions: reg("instructions"), agentTools: reg("agentTools") },
     ipc: (name: string) => reg(`ipc ${name}`)(),
     provide: () => undefined,
     mods: { get: () => undefined },

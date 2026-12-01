@@ -28,6 +28,7 @@ import { type ResolveProblem, type ResolvedMod, resolveMods } from "./resolve";
 import { enterSafeMode } from "./safe";
 import { ModStoreRegistry, type ServiceDeps, appHome, buildServices } from "./services";
 import { ModBuilds, UserLayer, modBuildRoot, userConsent, userModFolders, userModsDir, watchLayouts, watchUserLayer, writeMainShims } from "./user-layer";
+import { modTaskStart } from "./task-start";
 import { needsHost } from "./wiring";
 
 /** What the mods' wiring reads from the main entry. Getters for what changes after it is built. */
@@ -37,7 +38,9 @@ export interface AppModsDeps {
   hooks: TestHooks;
   commandDeps: CommandDeps;
   window(): BrowserWindow | null;
-  tasks(): Pick<TaskManager, "runningTask">;
+  tasks(): Pick<TaskManager, "runningTask" | "startPrepared">;
+  /** Why a mod's `ctx.tasks.start` may start nothing now (the app is closing, or holds turns), or null. */
+  taskStartBlocked(): string | null;
   validConfig(): Promise<ConfiguredApp | null>;
   baseOf(c: { folder: string; profile?: string }): string;
   scoped(): boolean;
@@ -137,7 +140,7 @@ export function createAppMods(d: AppModsDeps) {
       state.userLayer = null;
       return;
     }
-    const resolved = await resolveMods({ declared: harness.mods, harnessModsDir: path.join(harness.root, "mods"), local, user, core: CORE_MODS });
+    const resolved = await resolveMods({ declared: harness.mods, harnessModsDir: path.join(harness.root, "mods"), local, user, core: CORE_MODS, listUndeclared: true });
     for (const p of resolved.problems) console.error(`Mod ${p.id}: ${p.reason}`);
     state.resolvedMods = resolved.mods;
     // The user layer's folders that couldn't be read are its own (they come and go with the watcher).
@@ -165,6 +168,8 @@ export function createAppMods(d: AppModsDeps) {
         },
         engineRun: modEngineRun,
         runningTask,
+        startTask: modTaskStart({ tasks: d.tasks, blocked: d.taskStartBlocked, log: (id, err) => console.error(`Mod ${id}: the task it started failed`, err) }),
+        fixtures: hooks.mock === true || hooks.fixtures === true,
         noteTitles: async (scope) => {
           const c = await validConfig();
           return c ? (await readNotes(baseOf(c), notesPrefix(d.scoped(), scope ?? MAIN_SCOPE)).catch(() => [])).map((n) => n.title) : [];

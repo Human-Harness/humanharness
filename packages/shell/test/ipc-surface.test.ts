@@ -13,7 +13,7 @@ async function sources(): Promise<[string, string][]> {
   return out;
 }
 
-/** The shell's main, and the tools mod: its host registers the one channel besides handle() and the plugins'. */
+/** The shell's main, and the tools mod: its host registers the one channel besides handle(). */
 async function ipcSources(): Promise<[string, string][]> {
   const toolsMod = path.resolve(__dirname, "../../mods/tools/src");
   const out = await sources();
@@ -25,22 +25,22 @@ async function ipcSources(): Promise<[string, string][]> {
 
 /** B5: every app channel is registered through index.ts's handle(), which answers only the app's page. */
 describe("the IPC surface (plugins spec B5)", () => {
-  it("no ipcMain or webContents.ipc use outside handle() and the plugin channel", async () => {
+  it("no ipcMain or webContents.ipc use outside handle() and the tool host's channel", async () => {
     const uses: string[] = [];
     for (const [f, text] of await ipcSources()) {
       for (const m of text.matchAll(/\b(ipcMain|\.ipc)\s*\.\s*(handle|handleOnce|on|once|addListener|prependListener|prependOnceListener)\(\s*("[^"]*"|[A-Za-z_.]+)/g)) {
         uses.push(`${f}:${m[3]}`);
       }
     }
-    expect(uses.sort()).toEqual(["index.ts:channel", 'mods/tools/src/tool-host.ts:"hh-tools:rpc"', 'plugin-host.ts:"hh-plugin:rpc"']);
+    expect(uses.sort()).toEqual(["index.ts:channel", 'mods/tools/src/tool-host.ts:"hh-tools:rpc"']);
   });
 
   it("ipcMain is named only where those channels are registered", async () => {
     const named = (await ipcSources()).filter(([, text]) => /\bipcMain\b/.test(text)).map(([f]) => f);
-    // app-lifecycle.ts only hands ipcMain to the plugin and tool hosts it builds.
-    expect(named.sort()).toEqual(["app-lifecycle.ts", "index.ts", "mods/tools/src/tool-host.ts", "plugin-host.ts"]);
+    // app-lifecycle.ts only hands ipcMain to the tool host it builds.
+    expect(named.sort()).toEqual(["app-lifecycle.ts", "index.ts", "mods/tools/src/tool-host.ts"]);
     // An alias (`const x = wc.ipc; x.on(…)`) would pass the test above: name `.ipc` only where it is allowed too.
-    // plugin-host.ts registers on ipcMain, not on a webContents' own `.ipc`: nothing names `.ipc`.
+    // Nothing names `.ipc`.
     // The one exception is not Electron's: the tools mod's call of `ctx.ipc`, its own channels on the mod host.
     const own = (f: string, text: string) => (f === "mods/tools/src/main.ts" ? text.replaceAll("ctx.ipc(", "") : text);
     const ipc = (await ipcSources()).filter(([f, text]) => /\.ipc\b/.test(own(f, text))).map(([f]) => f);
@@ -61,27 +61,28 @@ function group(text: string, start: number, opener = /[({]/): string {
   throw new Error("unbalanced");
 }
 
-/** B9/P6: a prepared task starts only from the person's Start, through one channel that carries only a token. */
+/**
+ * B9/P6: a prepared task starts only from a mod's `ctx.tasks.start`, in its main: no channel of the app carries a
+ * prompt.
+ */
 describe("the prepared task's one way in (plugins spec P6)", () => {
-  it("startPrepared is called only in the hh:pluginsStartPrepared handler and the deps index.ts gives registerPluginsIpc", async () => {
+  it("startPrepared is called only by a mod's tasks.start", async () => {
     const all = await sources();
     // A call by name, optional (`?.(`) or by bracket (`["startPrepared"](`) all count.
     const CALL = /(?:\bstartPrepared|\[\s*(["'`])startPrepared\1\s*\])\s*(?:\?\.\s*)?\(/g;
     const calling = all.filter(([, text]) => new RegExp(CALL.source).test(text)).map(([f]) => f);
-    expect(calling.sort()).toEqual(["app-ipc.ts", "plugin-ipc.ts", "task-board.ts", "task-manager.ts"]);
+    const modStart = path.join("mods", "task-start.ts");
+    expect(calling.sort()).toEqual([modStart, "task-board.ts", "task-manager.ts"]);
     const text = (f: string) => all.find(([n]) => n === f)![1];
     const count = (t: string) => [...t.matchAll(CALL)].length;
 
-    const ipc = text("plugin-ipc.ts");
-    const handler = group(ipc, ipc.indexOf('handle("hh:pluginsStartPrepared"'));
-    expect(count(handler)).toBeGreaterThan(0);
-    expect(count(ipc)).toBe(count(handler));
-
-    // app-ipc.ts registers the app's channels.
-    const index = text("app-ipc.ts");
-    const register = group(index, index.indexOf("registerPluginsIpc(d.handle, d.pluginsCtl"));
-    expect(count(register)).toBe(1);
-    expect(count(index)).toBe(1);
+    // A mod's way in: one call, made only through the `startTask` app-mods.ts gives the mods' services. It registers no
+    // channel, and nothing else builds it, so no channel of the app reaches it.
+    expect(count(text(modStart))).toBe(1);
+    expect(text(modStart)).not.toMatch(/\bipcMain\b|\bhandle\(|"hh:/);
+    expect(all.filter(([n, t]) => n !== modStart && /\bmodTaskStart\b/.test(t)).map(([n]) => n)).toEqual([path.join("mods", "app-mods.ts")]);
+    expect([...text(path.join("mods", "app-mods.ts")).matchAll(/\bmodTaskStart\(/g)].length).toBe(1);
+    expect(text(path.join("mods", "app-mods.ts"))).toMatch(/startTask: modTaskStart\(/);
     // task-manager.ts only declares it.
     expect(count(text("task-manager.ts"))).toBe(1);
     // task-board.ts declares it too (board mode, parallel spec §6) and passes it on to a lane by name, never calling it.
@@ -97,32 +98,20 @@ describe("the prepared task's one way in (plugins spec P6)", () => {
     expect(method).toMatch(/\{\s*return this\.begin\(\(l\) => need\(l, "startPrepared"\)\(p\)\);\s*\}$/);
   });
 
-  it("D0: index.ts installs panels only through PluginPanelsOnDemand, needed by the controller, per window in createWindow's plugins block", async () => {
-    const index = (await sources()).find(([n]) => n === "index.ts")![1];
-    expect(index).not.toMatch(/\.installPanels\s*\(/);
-    expect([...index.matchAll(/\binstallPluginPanels\s*\(/g)].length).toBe(1);
-    expect(index).toMatch(/new PluginPanelsOnDemand<BrowserWindow>\(\s*\(win\) => installPluginPanels\(win, pluginHost, pluginsCtl\),/);
-    // needed() only from the controller's deps (app-lifecycle.ts builds the controller): a plugin with panels starting.
-    const lifecycle = (await sources()).find(([n]) => n === "app-lifecycle.ts")![1];
-    expect(index).not.toMatch(/\bpluginPanels\.needed\s*\(/);
-    expect([...lifecycle.matchAll(/\bpluginPanels\.needed\s*\(/g)].length).toBe(1);
-    expect(lifecycle).toMatch(/panelsNeeded: \(\) => pluginPanels\.needed\(\),/);
-    // window.ts holds createWindow; index.ts hands it pluginPanels and a getter over pluginsCtl.
-    const win = (await sources()).find(([n]) => n === "window.ts")![1];
-    const create = group(win, win.indexOf("export async function createWindow(d: WindowDeps)"), /\{/);
-    const at = create.indexOf("if (plugins) {");
-    expect(at).toBeGreaterThan(0);
-    expect(create.slice(0, create.indexOf("if (plugins) {"))).toMatch(/const plugins = d\.pluginsCtl;\s*$/);
-    expect(index).not.toMatch(/\bpluginPanels\.window\s*\(/);
-    expect([...win.matchAll(/\bpluginPanels\.window\s*\(/g)].length).toBe(1);
-    expect(group(create, at, /\{/)).toMatch(/pluginPanels\.window\(win\)/);
-  });
-
   it("profileFor passes a prepared task's tier on as the manifest tier", async () => {
     // task-deps.ts holds the TaskManager's deps.
     const deps = (await sources()).find(([n]) => n === "task-deps.ts")![1];
     const profileFor = group(deps, deps.indexOf("profileFor: async (action, floor, tier, policies)"), /\{/);
     expect(profileFor).toMatch(/manifestTier: manifestTier\(d\.harness\(\), action, tier\)/);
+  });
+});
+
+/** The plugin runtime is gone (minimal-core 6b): no channel of its panels, its settings or its Attention inbox is left. */
+describe("no plugin channel", () => {
+  it("no plugin or attention-inbox channel is declared, sent by the preload or handled in main", async () => {
+    const files = [...(await sources()).map(([, text]) => text)];
+    for (const f of ["../../protocol/src/channels.ts", "../src/preload/index.ts"]) files.push(await fs.readFile(path.resolve(__dirname, f), "utf8"));
+    for (const text of files) expect(text).not.toMatch(/["']hh(-plugin)?:(plugins?|attention|rpc)/);
   });
 });
 

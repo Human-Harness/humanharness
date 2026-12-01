@@ -26,7 +26,6 @@ import {
   hasTools,
   loadHarness,
   materialStageKey,
-  pluginsAccepted,
   resolveInHarness,
   stageTier,
 } from "@humanharness/harness-sdk";
@@ -69,9 +68,8 @@ import {
 } from "./usage-log";
 import { type ValidationContext, configProblem, isAppUrl } from "./validate";
 import { type ResolvedReference } from "./references";
-import { PluginBackendHost } from "./plugin-host";
-import { PluginPanelsOnDemand, installPluginPanels, safeStorageCrypto } from "./plugin-ipc";
-import { SecretStore } from "./plugin-secrets";
+import { safeStorageCrypto } from "./secrets/safe-storage";
+import { SecretStore } from "./secrets/secret-store";
 import { testCrypto } from "./secrets/test-crypto";
 import { type BoardHost } from "./board-host";
 import { type AttentionStores } from "./attention-stores";
@@ -93,7 +91,6 @@ import {
   openLinkedHistory,
 } from "./linked-restore";
 import { isGitRepo } from "./linked-folders";
-import { PluginsController } from "./plugins";
 import { SettingsController } from "./settings";
 import { SetupSteps } from "./setup-steps";
 import { type TaskDeps, TaskManager } from "./task-manager";
@@ -170,42 +167,25 @@ let settingsCtl: SettingsController | null = null;
 let historyRestores: HistoryRestores | null = null;
 /** The control channel `humanharness status` and `shot` use (0b2); started after the window, stopped on quit. */
 let control: { stop(): Promise<void> } | null = null;
-/**
- * Plugins (plugins spec); null for a harness that takes none and no dev folders (D0): no `hh-plugin` scheme, no
- * backend window, no IPC handler, no file.
- */
-let pluginsCtl: PluginsController | null = null;
-/** The plugins' backend windows (Electron), with pluginsCtl. */
-let pluginHost: PluginBackendHost | null = null;
 /** Tells the mods that the app's window is open (mods/code-parts.ts); set with them at start-up. */
 let windowOpened: () => void = () => {};
 let secretStore_: SecretStore | null | undefined;
 /**
  * The one key store (tools spec §9, Decision 8), in the app's own per-harness folder (outside every base): for the
- * plugins or the harness's secrets; none otherwise (D0). Built on first use, then shared.
+ * harness's secrets; none otherwise (D0). Built on first use, then shared.
  */
 function secretStore(): SecretStore | null {
-  if (!pluginsAccepted(harness) && (hooks.pluginDirs?.length ?? 0) === 0 && !hasSecrets(harness)) return null;
+  if (!hasSecrets(harness)) return null;
   secretStore_ ??= new SecretStore(path.join(hooks.sharedDir ?? sharedConfigDir(), harness.id, "secrets"), secretCrypto());
   return secretStore_;
 }
 /** How keys are encrypted: the OS's (Electron safeStorage), or a reversible fake for the e2e (HH_TEST_FAKE_SECRETS). */
 const secretCrypto = () => (hooks.fakeSecrets ? testCrypto() : safeStorageCrypto(safeStorage));
 /**
- * The panel handler, request filter and frame guards (P1–P3, P7), installed when the first plugin with panels starts
- * (D0: a harness that takes plugins but runs none with panels gets none of them).
- */
-const pluginPanels = new PluginPanelsOnDemand<BrowserWindow>(
-  (win) => installPluginPanels(win, pluginHost, pluginsCtl),
-  () => (window && !window.isDestroyed() ? window : null),
-);
-/**
  * Board mode's host (parallel spec §6): a harness that declares `parallel` keeps one lane per open task; null for any
  * other (D7), which runs today's single runtime and TaskManager. Built once the config store exists.
  */
 let host: BoardHost | null = null;
-/** `host`, where a local name shadows it (the plugins' backend host). */
-const boardHost = (): BoardHost | null => host;
 /** The jobs' wiring (part 3), in `single` or board mode; null without jobs (D0). Built once the app is ready. */
 let jobsHost: JobsHost | null = null;
 /** Settings › Jobs as last read from the config (the scheduler reads it synchronously); refreshed on every load and save. */
@@ -238,30 +218,25 @@ let singleNote: string | undefined;
  */
 const ownCommits = (): boolean => host !== null || (jobsHost?.running() ?? false);
 /**
- * Board and single mode (parallel spec §9.2, Decision 10): one Attention store per base, shared by the plugins, the
- * waiting tasks (board) and the jobs' needs-you results (part 3). Null in plain mode (D0): the plugins build their own
- * store, as before, and no task or job raises anything.
+ * Board and single mode (parallel spec §9.2, Decision 10): one Attention store per base, shared by the waiting tasks
+ * (board) and the jobs' needs-you results (part 3). Null in plain mode (D0): no task or job raises anything.
  */
 let sharedAttention: AttentionStores | null = null;
 /** Board mode only: waiting tasks' items, the Dock badge and the optional notification. */
 let taskAttention: TaskAttention | null = null;
 /** Waiting-task notifications on screen: held so their click isn't collected with them. */
 const notifications = new Set<Notification>();
-/** The plugins inbox's badge as last sent: board mode's Dock badge adds it. */
-let pluginBadge = 0;
-/** The plugins that run, with their versions (`runningPlugins`): search reads their collections again when it changes. */
-let pluginsOn = "";
 /** The job × scopes whose last run needs the person (part 3): the Dock badge adds them. 0 without jobs (D0). */
 let jobBadge = 0;
 /**
- * The Dock badge again: board mode's waiting tasks with the plugins' and jobs' counts; `single` mode the plugins' and
- * jobs' counts. Plain mode sets none (D0).
+ * The Dock badge again: board mode's waiting tasks with the jobs' count; `single` mode the jobs' count. Plain mode sets
+ * none (D0).
  */
 function refreshDockBadge(): void {
   if (taskAttention) return taskAttention.refreshBadge();
   if (!jobsHost || host) return;
   try {
-    setDockBadge(pluginBadge + jobBadge);
+    setDockBadge(jobBadge);
   } catch (err) {
     console.error("Could not set the Dock badge", err);
   }
@@ -278,11 +253,6 @@ async function refreshJobBadge(): Promise<void> {
   });
   refreshDockBadge();
 }
-/** `<appDir>/plugin-state`, with pluginsCtl: a folder move carries each base's approvals there to the new key. */
-let pluginStateRoot: string | null = null;
-const pluginLog = (message: string, err?: unknown) => console.error(`[plugins] ${message}`, err ?? "");
-/** The base changed (profile switch, folder change or move, set up): the old base's plugins stop, the new base's start. */
-const rebasePlugins = (): Promise<void> => pluginsCtl?.rebase().catch((err: unknown) => pluginLog("Could not move the plugins to the new folder", err)) ?? Promise.resolve();
 /** The harness's setup steps (setup-steps spec); null without any (D0): no `.harness/setup.json` is ever read or written. */
 let setupCtl: SetupSteps | null = null;
 /** The harness's profiles (profiles spec); null without them (D4): no `profiles.json` is ever read or written. */
@@ -326,7 +296,6 @@ const appState = createAppState({
   harness: () => harness,
   config: () => config,
   hooks,
-  pluginsCtl: () => pluginsCtl,
   offered,
   harnessLogo,
   engineLogo,
@@ -409,7 +378,6 @@ const {
   jobsReady,
   kickMaterial,
   interruptTasks: () => interruptTasks(),
-  rebasePlugins,
   modHost: () => appMods.state.modHost,
 });
 
@@ -440,7 +408,6 @@ const { prepareEngine, runtimeOptions, runtime, closeRuntime, dropRuntime, undoB
     validConfig,
     baseOf,
     restores: () => restores,
-    pluginsCtl: () => pluginsCtl,
     settingsCtl: () => settingsCtl,
     host: () => host,
     single: () => single,
@@ -453,7 +420,6 @@ const { prepareEngine, runtimeOptions, runtime, closeRuntime, dropRuntime, undoB
     historyHeld: () => historyHeld,
     resolvedMods: () => appMods.state.resolvedMods,
     modHost: () => appMods.state.modHost,
-    pluginLog,
     dataStoreFor,
     materialRequest: (base, request, runningTask) => materialRequest(base, request, runningTask),
     workReferences,
@@ -488,6 +454,7 @@ const appMods = createAppMods({
   commandDeps,
   window: () => window,
   tasks: () => tasks,
+  taskStartBlocked: () => (quitting ? "The app is closing" : turnBlocked()),
   validConfig,
   baseOf,
   scoped,
@@ -558,7 +525,6 @@ const taskDeps: TaskDeps = createTaskDeps({
   },
   jobsHost: () => jobsHost,
   modHost: () => appMods.state.modHost,
-  pluginsCtl: () => pluginsCtl,
   settingsCtl: () => settingsCtl,
   host: () => host,
   tasks: () => tasks,
@@ -571,7 +537,6 @@ const taskDeps: TaskDeps = createTaskDeps({
   activeScope,
   dataStoreFor,
   materialStore: (base, scope) => materialStore(base, scope),
-  closeRuntime,
   readPhaseBrief,
   sendToWindow,
   currentHistory,
@@ -879,7 +844,6 @@ const {
   jobsHost: () => jobsHost,
   profilesCtl: () => profilesCtl,
   settingsCtl: () => settingsCtl,
-  pluginsCtl: () => pluginsCtl,
   engineIpc: () => engineIpc,
   validConfig,
   baseOf,
@@ -919,15 +883,10 @@ const createWindow = () =>
     get modHost() {
       return appMods.state.modHost;
     },
-    get pluginsCtl() {
-      return pluginsCtl;
-    },
-    pluginPanels,
     devUrl,
     rendererFile,
     appUrl,
     sendToWindow,
-    pluginLog,
     applyTextSize,
     safeMode,
   });
@@ -1039,36 +998,6 @@ const lifecycle = {
   set moving(v) {
     moving = v;
   },
-  get pluginBadge() {
-    return pluginBadge;
-  },
-  set pluginBadge(v) {
-    pluginBadge = v;
-  },
-  get pluginHost() {
-    return pluginHost;
-  },
-  set pluginHost(v) {
-    pluginHost = v;
-  },
-  get pluginStateRoot() {
-    return pluginStateRoot;
-  },
-  set pluginStateRoot(v) {
-    pluginStateRoot = v;
-  },
-  get pluginsCtl() {
-    return pluginsCtl;
-  },
-  set pluginsCtl(v) {
-    pluginsCtl = v;
-  },
-  get pluginsOn() {
-    return pluginsOn;
-  },
-  set pluginsOn(v) {
-    pluginsOn = v;
-  },
   get profilesCtl() {
     return profilesCtl;
   },
@@ -1162,7 +1091,6 @@ const lifecycle = {
   activeScope,
   announceCommits,
   baseOf,
-  boardHost,
   checkTurn,
   closeRuntime,
   commandDeps,
@@ -1192,11 +1120,8 @@ const lifecycle = {
   personData,
   pickProfile,
   plainTasks,
-  pluginLog,
-  pluginPanels,
   prepareEngine,
   readPhaseBrief,
-  refreshDockBadge,
   registerIpc: (): void => registerAppIpc(lifecycle),
   restores,
   runtime,
@@ -1248,7 +1173,6 @@ const lifecycle = {
   openLinked,
   profilesOn,
   pruneEngineConfig,
-  rebasePlugins,
   refreshJobBadge,
   restoreWith,
   saveConfigPatch: engineChange.saveConfigPatch,

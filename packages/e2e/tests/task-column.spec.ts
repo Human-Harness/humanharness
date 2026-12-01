@@ -24,9 +24,6 @@ test("one 680 column at 1100×720; it fits 900×600 with no sideways scroll; the
     await expect(page.locator("aside.hh-side, .hh-sk-rail, .hh-sk-panel")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Open Sidekick|Sidekick ·/ })).toHaveCount(0);
     expect((await card.boundingBox())!.width).toBeCloseTo(680, 0);
-    // Plugin chips, when a plugin draws them, sit in a row above the conversation.
-    const chips = page.locator(".hh-chips-row");
-    if ((await chips.count()) > 0) expect((await chips.boundingBox())!.y).toBeLessThan((await card.boundingBox())!.y);
 
     // The path opens over the content, Escape folds it again and gives focus back to its button.
     const pathButton = page.getByRole("button", { name: /^Path · \d+ \/ \d+$/ });

@@ -23,7 +23,7 @@ export function SectionHead({ line, aside, lineId }: { line: ReactNode; aside?: 
 
 /**
  * Settings rows that belong together. By default a card: an optional 16 title with only a tag on its right, then the
- * rows with a hairline between them. `loose` is a list (profiles, plugins, usage): a 12 grey title over bordered rows,
+ * rows with a hairline between them. `loose` is a list (profiles, mods, usage): a 12 grey title over bordered rows,
  * no card, whose children are `Row as="li"`; its 24 side padding matches the cards' so the text lines up. Never inside another group.
  */
 export function Group({

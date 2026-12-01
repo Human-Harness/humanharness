@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { HIDDEN_CHARS } from "./plugin";
+import { HIDDEN_CHARS } from "./text-safety";
 
 /** A linked folder's key: the action id pattern (spec §3.1). */
 export const LINKED_KEY = /^[a-z][a-z0-9_-]{0,63}$/;

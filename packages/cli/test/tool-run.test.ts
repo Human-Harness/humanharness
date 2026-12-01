@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { runFile } from "@humanharness/shell/plugins";
+import type { runFile } from "@humanharness/mod-tools/cli";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { CliError, UsageError } from "../src/cli";
 import { TOOL_P12_NOTE } from "../src/tool-host-node";

@@ -3,8 +3,8 @@ import { constants as fsConstants, promises as fs } from "node:fs";
 import path from "node:path";
 import { APP_FOLDERS, type MockNote, type MockToolCall, type MockTurn, type MockUsage, type MockWrite, type Recording } from "@humanharness/fake-agent";
 import { TOOL_ID } from "@humanharness/harness-sdk";
-import type { FixtureExchange } from "@humanharness/harness-sdk/plugin-fixtures";
-import { FIXTURE_BYTES, FIXTURE_FILES } from "@humanharness/shell/plugins";
+import type { FixtureExchange } from "@humanharness/harness-sdk/fixtures";
+import { FIXTURE_BYTES, FIXTURE_FILES } from "@humanharness/mod-tools/cli";
 import type { Event } from "@humanharness/runtime";
 import type { TurnKind } from "@humanharness/shell/tasks";
 

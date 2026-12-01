@@ -87,7 +87,7 @@ export function cleanProfile(raw: unknown): ModelProfile | null {
 }
 
 /**
- * The manifest's tier for a task: a plugin's prepared task's own `tier` (plugins spec §5.3), else the action's, else
+ * The manifest's tier for a task: a mod's prepared task's own `tier`, else the action's, else
  * the free questions'. The person's choice in Settings › Models still wins (resolveProfile).
  */
 export function manifestTier(harness: { actions: Record<string, { tier?: Tier }>; questions?: { tier?: Tier } }, action: string | undefined, tier?: Tier): Tier | undefined {

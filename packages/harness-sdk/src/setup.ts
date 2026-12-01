@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Collection } from "./data";
 import { type InputField, type InputSpec, inputFields } from "./input";
-import { PLUGIN_LOCAL_ID } from "./plugin";
+import { LOCAL_ID } from "./patterns";
 import { SECRETS_MAX } from "./secrets";
 import { type HarnessSettings, inferSetting } from "./settings";
 
@@ -52,7 +52,7 @@ export const setupStepSchema = z.discriminatedUnion("kind", [
     ...common,
     kind: z.literal("connect"),
     /** The declared secrets this step asks for (tools spec §9). */
-    secrets: z.array(z.string().regex(PLUGIN_LOCAL_ID)).min(1).max(SECRETS_MAX),
+    secrets: z.array(z.string().regex(LOCAL_ID)).min(1).max(SECRETS_MAX),
     /** A tool of this harness that takes no required params: "Test connection" runs it once with {} (tools spec §9). */
     test: z.string().min(1).optional(),
   }),

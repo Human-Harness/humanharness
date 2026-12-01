@@ -607,6 +607,51 @@ describe("the board host (parallel spec §6, §7)", () => {
   });
 });
 
+describe("a mod's new task on the board (ctx.tasks.start)", () => {
+  /** Task "First" open and on screen; `got` is what the window gets from then on, notices and events in order. */
+  async function withOpenTask() {
+    const got: unknown[] = [];
+    const t = host({ tasks: 2, taskDeps: { taskTurn: (n) => void got.push(n) } });
+    await t.h.interrupt();
+    const a = t.h.board.start("write", "First");
+    await until(() => t.turns.length === 1);
+    t.turns[0].end();
+    await a;
+    const push = t.window.push.bind(t.window);
+    t.window.push = (...e: Event[]) => (got.push(...e), push(...e));
+    const start = () => t.h.board.startPrepared({ prompt: "The prompt", display: "Explain", mod: "starter" });
+    return { t, got, start, first: t.h.board.focusedId() };
+  }
+
+  it("the window gets the new lane's start notice before its first event", async () => {
+    const { t, got, start, first } = await withOpenTask();
+    const done = start();
+    await until(() => t.turns.length === 2);
+    const id = t.turns[1].slot;
+    t.turns[1].emit({ type: "text", delta: "In 1913." });
+    expect(id).not.toBe(first);
+    expect(t.h.board.focusedId()).toBe(id);
+    expect(got).toEqual([{ task: id, kind: "start", title: "Explain" }, { type: "text", delta: "In 1913." }]);
+    t.turns[1].end();
+    await done;
+    expect(t.h.board.focusedId()).toBe(id);
+  });
+
+  it("a first turn that fails leaves the start view, so the failure stays on screen; the open task stays open", async () => {
+    const { t, got, start, first } = await withOpenTask();
+    const done = start();
+    await until(() => t.turns.length === 2);
+    const failed: Event = { type: "done", ok: false, error: { code: "agent-crashed" } };
+    t.turns[1].end([failed]);
+    await done;
+    await t.h.board.idle();
+    await flush();
+    expect(got.at(-1)).toEqual(failed);
+    expect(t.h.board.focusedId()).toBeNull();
+    expect(t.h.board.laneIds()).toEqual([first]);
+  });
+});
+
 describe("conflicts and tokens per task (parallel spec §5.3, §9.1)", () => {
   const usage = (input: number, output: number): Event => ({ type: "usage", inputTokens: input, outputTokens: output, cacheReadTokens: 1000, cacheWriteTokens: 500 });
   const attribution = (conflicts: TurnAttribution["conflicts"]): TurnAttribution => ({ owned: [], shared: conflicts.map((c) => c.path), with: [], conflicts });

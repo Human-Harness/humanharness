@@ -14,6 +14,9 @@ describe("mods config", () => {
     expect(isModOn("echo", "harness", { on: { echo: false } })).toBe(false);
     expect(isModOn("echo", "local", undefined)).toBe(false);
     expect(isModOn("echo", "local", { on: { echo: true } })).toBe(true);
+    // A harness folder the manifest doesn't declare ships off.
+    expect(isModOn("extra", "undeclared", undefined)).toBe(false);
+    expect(isModOn("extra", "undeclared", { on: { extra: true } })).toBe(true);
     expect(isModOn("echo", "harness", { on: { echo: true }, failed: { echo: "x" } })).toBe(false);
     expect(isModOn("core-x", "core", undefined)).toBe(false);
   });

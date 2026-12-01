@@ -10,7 +10,7 @@ import type { Event, ToolCallView } from "@humanharness/engines";
 import type { DataQuery, DataQueryResult } from "@humanharness/workspace";
 import type { AnswerPick, ReviewSummary } from "@humanharness/harness-sdk/review";
 import type { GeneratedStrings } from "@humanharness/i18n";
-import type { AppConfig, AppState, ApproveOptions, ApprovedText, AttentionTarget, AttentionView, BackendState, ChatLoad, CommentInput, DataChangeView, DataDiffView, DataOptions, DocumentRead, EngineApproveResult, EngineConfigView, EngineStatus, FileDiffResult, FileRestoreResult, FileTimelineResult, FocusState, FolderPick, HistoryTaskView, JobSummary, LanguageChoose, LanguageStart, LanguageState, LinkRefusalView, LinkedHistoryView, LinkedView, MaterialAddResult, MaterialChoice, MaterialResult, MaterialView, ModeChoice, ModeResult, ModeSwitch, LayoutView, HomeChange, ModReloaded, ModReview, ModsView, PanelAnswer, PanelCall, PhaseResult, PluginDataChange, PluginDetail, PluginPick, PluginResult, PluginSurfaceView, PluginTestResult, PluginWorkHours, PluginsView, ProfileResult, ProfilesState, ReviewResult, ReviewSendResult, ReviewView, RunningSetup, ScopeView, ScopesView, SendOptions, SettingsResult, SettingsState, SetupOutput, SetupResult, SetupStep, SetupStepResult, SetupStepsState, TaskTurnNotice, TaskView, TasksState, TestResult, TextSize, ToolCallResult, ToolsInfo, UsageSummary } from "./views";
+import type { AppConfig, AppState, ApproveOptions, ApprovedText, BackendState, ChatLoad, CommentInput, DataChangeView, DataDiffView, DataOptions, DocumentRead, EngineApproveResult, EngineConfigView, EngineStatus, FileDiffResult, FileRestoreResult, FileTimelineResult, FocusState, FolderPick, HistoryTaskView, JobSummary, LanguageChoose, LanguageStart, LanguageState, LinkRefusalView, LinkedHistoryView, LinkedView, MaterialAddResult, MaterialChoice, MaterialResult, MaterialView, ModeChoice, ModeResult, ModeSwitch, LayoutView, HomeChange, ModReloaded, ModReview, ModsView, PhaseResult, ProfileResult, ProfilesState, ReviewResult, ReviewSendResult, ReviewView, RunningSetup, ScopeView, ScopesView, SendOptions, SettingsResult, SettingsState, SetupOutput, SetupResult, SetupStep, SetupStepResult, SetupStepsState, TaskTurnNotice, TaskView, TasksState, TestResult, TextSize, ToolCallResult, ToolsInfo, UsageSummary } from "./views";
 
 /** `client.jobs`: a harness's background jobs (spec §9.1). Only with `state.jobs`: otherwise main refuses every call (D0). */
 export interface JobsClient {
@@ -302,56 +302,6 @@ export interface HarnessClient {
     call(id: string, name: string, payload?: unknown): Promise<unknown>;
     /** Hears mod `id`'s `ctx.push(name, value)`; returns the way to stop. */
     on(id: string, name: string, fn: (value: unknown) => void): () => void;
-  };
-  /**
-   * Plugins (plugins spec §7). Only with `state.plugins`: a main without them registers none of these channels (D0).
-   * Refusals come back as data.
-   */
-  plugins: {
-    get(): Promise<PluginsView | null>;
-    rescan(): Promise<PluginsView | null>;
-    setOn(id: string, on: boolean): Promise<PluginResult>;
-    /** Main shows the folder dialog itself; the renderer never sends a path. Pass the token to `add`, once, soon. */
-    pick(): Promise<PluginPick>;
-    add(token: string): Promise<PluginResult>;
-    /** Approves what the review showed: send its `distHash` back (a plugin that changed since is refused). */
-    approve(id: string, distHash: string): Promise<PluginResult>;
-    remove(id: string): Promise<PluginResult>;
-    detail(id: string): Promise<PluginDetail | null>;
-    setSetting(id: string, field: string, value: unknown): Promise<PluginResult>;
-    resetSettings(id: string): Promise<PluginResult>;
-    setWorkHours(id: string, wh: PluginWorkHours): Promise<PluginResult>;
-    /** Stores a key (at most 8,192 characters); its value never comes back, only whether it is stored (B6). */
-    setSecret(id: string, secret: string, value: string): Promise<PluginResult>;
-    deleteSecret(id: string, secret: string): Promise<PluginResult>;
-    setNotify(id: string, on: boolean): Promise<PluginResult>;
-    test(id: string): Promise<PluginTestResult[]>;
-    /** Runs a source now; one at a time per source and a few per minute. */
-    refresh(id: string, source: string): Promise<PluginResult>;
-    onChange(listener: (view: PluginsView) => void): () => void;
-    /** What the window draws for the running plugins: panels, chips, the prepared task (plugins part 2). */
-    surface(): Promise<PluginSurfaceView>;
-    /**
-     * A panel's call (Decision 7), sent by the PanelFrame that made the frame: `plugin` and `panel` are the frame's,
-     * never the message's. Main checks both again. A prepared task comes only from `requestAction` here.
-     */
-    panel(plugin: string, panel: string, call: PanelCall, args?: unknown): Promise<PanelAnswer>;
-    /** The person's Start on the prepared card: only its token goes; main starts what the card showed. */
-    startPrepared(token: string): Promise<PluginResult>;
-    cancelPrepared(token: string): Promise<void>;
-    onSurface(listener: (view: PluginSurfaceView) => void): () => void;
-    /** A run wrote these collections: a signal only, panels query again (Decision 8). */
-    onPluginData(listener: (change: PluginDataChange) => void): () => void;
-  };
-  /** The Attention inbox (plugins spec §6). Only with `state.plugins` (D0). */
-  attention: {
-    get(): Promise<AttentionView | null>;
-    dismiss(plugin: string, key: string): Promise<void>;
-    /** No arguments: every item; a plugin: its items; both: that one. */
-    read(plugin?: string, key?: string): Promise<void>;
-    /** A click on an item in the core's inbox: marks it read and answers what to open (Decision 12). */
-    open(plugin: string, key: string): Promise<AttentionTarget>;
-    onChange(listener: (view: AttentionView) => void): () => void;
   };
   /** The harness's tools (tools spec §5). Only with `state.tools`; without, every call rejects (D0). */
   tools: ToolsClient;

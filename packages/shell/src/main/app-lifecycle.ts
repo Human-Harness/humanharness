@@ -1,16 +1,12 @@
 import { APP_SCOPE, MAIN_SCOPE, flushFileIndexes, moveJournal, noteSlug, notesPrefix, readNotes, recoverMove, tasksFile, writeNote } from "@humanharness/workspace";
-import { BrowserWindow, Notification, app, dialog, ipcMain, nativeImage, nativeTheme, powerMonitor, protocol as electronProtocol, session, shell, type WebContents } from "electron";
+import { BrowserWindow, Notification, app, dialog, ipcMain, nativeImage, nativeTheme, protocol as electronProtocol, session, shell, type WebContents } from "electron";
 import { CORE_MODS } from "./mods/core-mods";
 import type { CoreAppParts } from "./mods/core-app";
 import { coreDocuments } from "./mods/core-documents";
 import type { FileRestoreService } from "./history-restore";
 import { ConfigStore, historyDir } from "./config";
-import { DEFAULT_LANGUAGE, PROFILE_COLLECTION, hasEnginePresets, hasJobs, contextPanelConfig, hasTools, languageName, pluginsAccepted, resolveInHarness } from "@humanharness/harness-sdk";
+import { DEFAULT_LANGUAGE, PROFILE_COLLECTION, hasEnginePresets, hasJobs, contextPanelConfig, hasTools, languageName, resolveInHarness } from "@humanharness/harness-sdk";
 import { MOD_SCHEME, withModSchemes } from "./mods/mod-scheme";
-import { PLUGIN_SCHEME, PluginBackendHost } from "./plugin-host";
-import { PLUGIN_STATE_DIR } from "./plugin-state";
-import { PluginPointers } from "./plugin-load";
-import { PluginsController, watchPluginFolder } from "./plugins";
 import { Profiles } from "./profiles";
 import { SettingsController } from "./settings";
 import { SetupSteps, recordSetup } from "./setup-steps";
@@ -31,7 +27,7 @@ import { cleanModels, pinnedBudget } from "./models";
 import defaultLayoutJson from "./mods/default-layout.json";
 import { devDockIcon } from "./dock-icon";
 import { devEngine } from "./test-hooks";
-import { engineCommand, loginShellPath, resolveBinary } from "./engine-command";
+import { engineCommand } from "./engine-command";
 import { promises as fs } from "node:fs";
 import { getEngine } from "@humanharness/engines";
 import { harnessLayer, writeLayers } from "./mods/home-folder";
@@ -43,8 +39,6 @@ import { manualFiles } from "./mods/manual";
 import os from "node:os";
 import path from "node:path";
 import { resolveReferences } from "./references";
-import { runFile } from "./plugin-exec";
-import { runningPlugins } from "./plugin-running";
 import { safeAtStart } from "./mods/safe";
 import { saveAppChange } from "./app-change";
 import { coreServices } from "./mods/core-services";
@@ -60,7 +54,7 @@ import type { LifecycleDeps } from "./index";
  * harness declares, the privileged schemes (Electron takes them only before "ready"). index.ts sets `harness` first.
  */
 export async function onLoaded(d: LifecycleDeps): Promise<void> {
-  const { activeScope, baseOf, boardHost, commandDeps, currentBase, currentHistory, dataStoreFor, hasNotice, here, hold, hooks, kickMaterial, materialStageDeps, ownCommits, personData, pickProfile, search, pluginLog, pluginPanels, readPhaseBrief, refreshDockBadge, runtime, scopeStoreFor, scoped, events, secretStore, sendToWindow, shellResources, switches, translateEngine, turnBlocked, validConfig, workReferences } = d;
+  const { activeScope, baseOf, commandDeps, currentHistory, dataStoreFor, hasNotice, here, hold, hooks, kickMaterial, materialStageDeps, ownCommits, personData, pickProfile, search, readPhaseBrief, runtime, scopeStoreFor, scoped, events, secretStore, sendToWindow, shellResources, switches, translateEngine, turnBlocked, validConfig, workReferences } = d;
   const harness = d.harness;
   // Electron's `protocol`, whose one registration also names the declared core mods' schemes (mods/mod-scheme.ts).
   const protocol = withModSchemes(electronProtocol, harness.mods);
@@ -102,7 +96,6 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
             config: () => d.config,
             userData: () => app.getPath("userData"),
             profilesCtl: () => d.profilesCtl,
-            pluginStateRoot: () => d.pluginStateRoot,
             trash: (p) => shell.trashItem(p),
             baseOf,
             standaloneHistory: d.standaloneHistory,
@@ -112,7 +105,6 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
         ),
       quitting: () => d.quitting,
       profilesCtl: () => d.profilesCtl,
-      pluginsCtl: () => d.pluginsCtl,
       host: () => d.host,
       tasks: () => d.tasks,
       moving: () => d.moving,
@@ -127,8 +119,6 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
       flushTurns: d.flushTurns,
       flushFileIndexes,
       closeRuntime: d.closeRuntime,
-      pluginLog,
-      rebasePlugins: d.rebasePlugins,
       appState: d.appState,
       dropDataStoresUnder: d.dropDataStoresUnder,
     });
@@ -240,101 +230,18 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
     },
   };
   d.appMods.setCoreApp(core);
-  // Board and single mode (parallel spec §9.2): one Attention store per base for the plugins, the waiting tasks and
-  // the jobs, with the plugins' tag key (outside every base, P5). A task's items show while it is an open lane; a job's
+  // Board and single mode (parallel spec §9.2): one Attention store per base for the waiting tasks and the jobs,
+  // with its own tag key (outside every base, where the agent can't reach it). A task's items show while it is an open lane; a job's
   // while the harness declares it; the harness tools' item while it has tools (tools Decision 7). Plain mode: none (D0).
   if (hostMode(harness) !== "plain") {
-    const stores = attentionStores({ tagKey: (create) => sourceTagKey(path.join(hooks.sharedDir ?? sharedConfigDir(), harness.id, "attention-key"), create), log: pluginLog });
+    const stores = attentionStores({ tagKey: (create) => sourceTagKey(path.join(hooks.sharedDir ?? sharedConfigDir(), harness.id, "attention-key"), create), log: (message, err) => console.error(`[attention] ${message}`, err ?? "") });
     stores.registerKnown("task", (id) => d.host?.board.laneIds().includes(id) ?? false);
     if (harness.jobs) stores.registerKnown("job", jobOriginKnown(harness.jobs));
     if (hasTools(harness)) stores.registerKnown("tool", (id) => id === harness.id);
     d.sharedAttention = stores;
   }
-  // Plugins (plugins spec): only a harness that takes them, or dev folders (HH_PLUGIN_DIRS, development builds). D0:
-  // otherwise no scheme, no controller, no window, no IPC handler and no file.
-  if (pluginsAccepted(harness) || (hooks.pluginDirs?.length ?? 0) > 0) {
-    // Before "ready" (spike S2): the backend windows' own scheme. Nothing else registers one.
-    protocol.registerSchemesAsPrivileged([MOD_SCHEME, PLUGIN_SCHEME]);
-    // The app's own per-harness folder (outside every base, B8/B13): pointers, approvals, keys, the inbox's tag key.
-    const appDir = path.join(hooks.sharedDir ?? sharedConfigDir(), harness.id);
-    const host = new PluginBackendHost({ resources: shellResources, devTools: !app.isPackaged, electron: { BrowserWindow, session, ipcMain }, log: pluginLog });
-    d.pluginHost = host;
-    d.pluginStateRoot = path.join(appDir, PLUGIN_STATE_DIR);
-    // Board mode: the inbox's store is shared with the waiting tasks (Decision 10). Plain mode passes nothing (D0).
-    const attentionShared = d.sharedAttention;
-    d.pluginsCtl = new PluginsController({
-      harness: { id: harness.id, name: harness.name, root: harness.root, ...(harness.plugins ? { plugins: harness.plugins } : {}), ...(harness.slots ? { slots: harness.slots } : {}) },
-      devDirs: hooks.pluginDirs ?? [],
-      pointers: new PluginPointers(path.join(appDir, "plugins.json")),
-      // Keys only where the OS encrypts them (Decision 17): never in the clear on a Linux without a keyring. The one
-      // store, shared with the harness's own secrets; never null here (this block runs only when it is built).
-      secrets: secretStore()!,
-      appDir,
-      base: currentBase,
-      host,
-      fetch: globalThis.fetch,
-      exec: {
-        resolve: async (cmd) => resolveBinary(cmd, await loginShellPath(commandDeps), commandDeps),
-        run: runFile,
-        // The controller keeps only PATH, HOME and LANG of this, and sets TERM=dumb (B7).
-        env: async () => ({ PATH: await loginShellPath(commandDeps), HOME: os.homedir(), LANG: process.env.LANG ?? "en_US.UTF-8" }),
-      },
-      userData: app.getPath("userData"),
-      // The inbox's HMAC key (Attention review): its own file, not a mod's, where the agent can't reach it.
-      tagKey: (create) => sourceTagKey(path.join(appDir, "attention-key"), create),
-      ...(attentionShared
-        ? {
-            attentionStoreFor: (b: string, create: boolean) => attentionShared.forBase(b, create),
-            registerKnown: (kind: "plugin", fn: (id: string) => boolean) => attentionShared.registerKnown(kind, fn),
-          }
-        : {}),
-      pickFolder: async () => {
-        if (!d.window || d.window.isDestroyed()) return null;
-        const r = await dialog.showOpenDialog(d.window, { properties: ["openDirectory"] });
-        return r.canceled ? null : (r.filePaths[0] ?? null);
-      },
-      notify: (title, body) => {
-        if (Notification.isSupported()) new Notification({ title, body }).show();
-      },
-      whenNoTask: (fn) => d.tasks.whenNoTask(fn),
-      // As the settings' (harness-settings D4): only from betweenTasks or a whenNoTask callback; peek, never get.
-      refreshInstructions: async () => {
-        const board = boardHost();
-        if (board) return board.refreshInstructions();
-        const rt = await runtime.peek()?.catch(() => null);
-        return rt ? rt.refreshInstructions() : false;
-      },
-      runLimitMs: hooks.pluginRunLimitMs ?? 120_000,
-      // Mock mode and HH_PLUGIN_FIXTURES: plugins run on their fixtures, never the network or the key store (P10).
-      ...(hooks.mock || hooks.pluginFixtures ? { fixtures: true } : {}),
-      // `plugin dev` (Decision 22): a dev plugin's dist/ rebuilt → its backend restarts and its panels remount.
-      ...(app.isPackaged
-        ? {}
-        : { watch: (dir: string, onChange: (name: string | null) => void) => watchPluginFolder(dir, onChange, (err) => pluginLog(`Stopped watching ${dir}`, err)) }),
-      changed: (view) => {
-        sendToWindow("hh:plugins", view);
-        // A plugin on, off, added or removed: its searchable records come or go (search spec §7). D0 inside. Any
-        // other change (a sync time, an error) leaves them as they are.
-        const on = runningPlugins(view);
-        if (on !== d.pluginsOn) events.dataChanged(null);
-        d.pluginsOn = on;
-      },
-      attentionChanged: (view) => {
-        sendToWindow("hh:attention", view);
-        d.pluginBadge = view.badge;
-        refreshDockBadge();
-      },
-      surfaceChanged: (view) => sendToWindow("hh:pluginSurface", view),
-      panelsNeeded: () => pluginPanels.needed(),
-      dataChanged: (plugin, collections) => {
-        sendToWindow("hh:pluginData", { plugin, collections });
-        events.dataChanged(null);
-      },
-      log: pluginLog,
-    });
-  }
-  // hh-mod (minimal-core 0b2): always, in the one call Electron takes; with plugins, theirs registers it.
-  if (!pluginsAccepted(harness) && (hooks.pluginDirs?.length ?? 0) === 0) protocol.registerSchemesAsPrivileged([MOD_SCHEME]);
+  // hh-mod (minimal-core 0b2): in the one call Electron takes, before "ready".
+  protocol.registerSchemesAsPrivileged([MOD_SCHEME]);
   // Only a harness with setup steps gets the controller: its reads may write `.harness/setup.json` (setup-steps D0).
   if (harness.setup) {
     const settings = d.settingsCtl;
@@ -415,7 +322,7 @@ export async function onLoaded(d: LifecycleDeps): Promise<void> {
 
 /** The primary instance (it holds the single-instance lock): "ready", the window, and the quit. */
 export function onPrimary(d: LifecycleDeps): void {
-  const { PAPER, QUIT_TEST_WAIT_MS, activeScope, announceCommits, checkTurn, closeRuntime, createWindow, currentBase, currentHistory, dropRuntime, emit, flushTurns, guards, harnessDir, hooks, interruptTasks, jobsReady, jobsWiring, kickMaterial, modsView, notifications, offered, plainTasks, pluginLog, prepareEngine, registerIpc, restores, runtime, runtimeOptions, safeMode, scoped, scopesChanged, events, sendToWindow, setDockBadge, settleScopes, shellResources, showNotice, singleMainSlot, singleParts, startHomeHistory, startModHost, taskDeps, taskStoreOptions, turnChatLog, turnDeps, turns, validConfig, watchUserLayouts, watchUserMods } = d;
+  const { PAPER, QUIT_TEST_WAIT_MS, activeScope, announceCommits, checkTurn, closeRuntime, createWindow, currentBase, currentHistory, dropRuntime, emit, flushTurns, guards, harnessDir, hooks, interruptTasks, jobsReady, jobsWiring, kickMaterial, modsView, notifications, offered, plainTasks, prepareEngine, registerIpc, restores, runtime, runtimeOptions, safeMode, scoped, scopesChanged, events, sendToWindow, setDockBadge, settleScopes, shellResources, showNotice, singleMainSlot, singleParts, startHomeHistory, startModHost, taskDeps, taskStoreOptions, turnChatLog, turnDeps, turns, validConfig, watchUserLayouts, watchUserMods } = d;
   const harness = d.harness;
   app.on("second-instance", () => {
     if (!d.window || d.window.isDestroyed()) return;
@@ -492,7 +399,7 @@ export function onPrimary(d: LifecycleDeps): void {
               focusTask: (id) => d.host?.board.focus(id),
               notifyOn: async () => (await d.config.load()).notifyWaiting === true,
               windowFocused: () => (d.window && !d.window.isDestroyed() ? d.window.isFocused() : false),
-              otherCount: () => d.pluginBadge + d.jobBadge,
+              otherCount: () => d.jobBadge,
             })),
         },
         await d.config.load(),
@@ -588,12 +495,6 @@ export function onPrimary(d: LifecycleDeps): void {
         else d.control = c;
       })
       .catch((err: unknown) => console.error("Could not start the control channel", err));
-    // The plugins of the current base (none before setup); a computer that slept runs the sources that came due.
-    if (d.pluginsCtl) {
-      const plugins = d.pluginsCtl;
-      void plugins.start().catch((err: unknown) => pluginLog("Could not start the plugins", err));
-      powerMonitor.on("resume", () => plugins.resumed());
-    }
     // The window is open: a mod's eager start of the harness's code waits for this (`harnessCode.windowOpen`).
     d.windowOpened();
     // Jobs: the `start` runs and `every` timers, once the app is set up (now, or when setup or a profile finishes).
@@ -639,9 +540,6 @@ export function onPrimary(d: LifecycleDeps): void {
       // A folder move under way finishes (or undoes itself) first: it is never cut short on purpose.
       await d.moving?.catch(() => undefined);
       await Promise.all([setupStopped, testStopped, modsStopped, controlStopped]);
-      // Every plugin backend stops (and its window closes) before the agent goes.
-      await d.pluginsCtl?.stop().catch((err: unknown) => pluginLog("Could not stop the plugins", err));
-      await d.pluginHost?.stopAll().catch((err: unknown) => pluginLog("Could not close the plugin windows", err));
       try {
         if (boardClosed) await boardClosed;
         await (d.host ? closeRuntime() : dropRuntime());

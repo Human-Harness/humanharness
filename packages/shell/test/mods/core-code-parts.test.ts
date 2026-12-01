@@ -149,8 +149,8 @@ describe("the rest a mod that runs the harness's code needs", () => {
     expect(code.devTools).toBe(true);
     expect(code.fetch).toBe(globalThis.fetch);
     expect(await code.isPublicHost("127.0.0.1")).toBe(false);
-    expect(code.exec.run).toBeTypeOf("function");
-    expect(Object.keys(code.shell).sort()).toEqual(["Broker", "approxTokens", "brokerChecks", "expectsMissRecord", "plainLine", "pluginProtocol", "preRecord", "readFixtureFiles"]);
+    expect(Object.keys(code.exec).sort()).toEqual(["env", "resolve"]);
+    expect(Object.keys(code.shell).sort()).toEqual(["expectsMissRecord", "plainLine", "preRecord"]);
     for (const value of Object.values(code.shell)) expect(value).toBeDefined();
   });
 

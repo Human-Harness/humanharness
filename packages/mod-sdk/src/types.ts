@@ -101,7 +101,7 @@ export interface AgentTool {
   /** What the agent calls: letters, digits, `_` and `-`; never a block's, the app's or an earlier mod's tool name. */
   name: string;
   description: string;
-  /** The arguments' JSON Schema, of `type: "object"`, in the subset a plugin's schemas take. Undeclared keys are dropped. */
+  /** The arguments' JSON Schema, of `type: "object"`, in the app's JSON Schema subset. Undeclared keys are dropped. */
   inputSchema: Record<string, unknown>;
   /** Only in a task's session: a background job can't ask the person. */
   tasksOnly?: boolean;
@@ -157,7 +157,19 @@ export interface MainCtx<C = undefined> {
   readonly focus: { set(taskId: string, on: boolean): void };
   /** A session of the mod's own, on a tier, outside the work folder, without tools; usage is tagged with the mod's id. */
   readonly engine: { run(tier: Tier, prompt: string, opts?: { signal?: AbortSignal }): Promise<EngineRunResult> };
-  readonly tasks: { running(): Promise<TaskRef | null> };
+  readonly tasks: {
+    running(): Promise<TaskRef | null>;
+    /**
+     * Starts a free question for the person with this exact `prompt`, on `tier` (absent: as a question they type);
+     * `title` is what the chat shows for it. The open task closes first, with its note, and the new task's commits
+     * carry `Mod: <id>`. Resolves once the app has taken it, not when its turns end; rejects, starting nothing, when
+     * the mod is off, the app can't start a task now, or the prompt is over the question limit. Call it from something
+     * the person just did. Optional in the type, as every member added to a published ctx; the app always gives it.
+     */
+    start?(task: { title: string; prompt: string; tier?: Tier }): Promise<void>;
+  };
+  /** True when the app runs on sample data (its test modes): a mod then uses fixtures and calls no outside service. */
+  readonly fixtures?: boolean;
   readonly notes: { titles(scope?: string): Promise<string[]> };
   /** App-private JSON state, outside the work folder. */
   readonly storage: { get<T = unknown>(key: string): Promise<T | undefined>; set(key: string, value: unknown): Promise<void> };

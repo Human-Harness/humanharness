@@ -3,10 +3,6 @@ import os from "node:os";
 import path from "node:path";
 import type { ToolMeta } from "@humanharness/harness-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Broker } from "../../../shell/src/main/broker/broker";
-import * as brokerChecks from "../../../shell/src/main/broker/broker-checks";
-import { readFixtureFiles } from "../../../shell/src/main/plugin-fixture-files";
-import * as pluginProtocol from "../../../shell/src/main/plugin-protocol";
 import { plainLine } from "../../../shell/src/main/jobs/one-line";
 import { expectsMissRecord, preRecord } from "../../../shell/src/main/usage-log";
 import mod from "../src/main";
@@ -125,10 +121,10 @@ function wire(o: { actions?: Record<string, unknown>; tools?: Record<string, str
       devTools: false,
       electron: electron.electron,
       windowOpen: o.windowOpen ?? (() => Promise.resolve()),
-      exec: { resolve: async () => null, run: () => Promise.reject(new Error("no")), env: async () => ({ PATH: "", HOME: "", LANG: "" }) },
+      exec: { resolve: async () => null, env: async () => ({ PATH: "", HOME: "", LANG: "" }) },
       fetch: () => Promise.reject(new Error("no network")),
       isPublicHost: async () => false,
-      shell: { Broker, brokerChecks, pluginProtocol, readFixtureFiles, plainLine, preRecord, expectsMissRecord },
+      shell: { plainLine, preRecord, expectsMissRecord },
     }),
   };
   const ctx = {

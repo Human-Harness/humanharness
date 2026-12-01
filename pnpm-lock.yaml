@@ -184,6 +184,9 @@ importers:
       '@humanharness/harness-sdk':
         specifier: workspace:*
         version: link:../../packages/harness-sdk
+      '@humanharness/mod-sdk':
+        specifier: workspace:*
+        version: link:../../packages/mod-sdk
       '@humanharness/ui':
         specifier: workspace:*
         version: link:../../packages/ui

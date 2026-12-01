@@ -2,7 +2,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { MOD_ID } from "@humanharness/mod-sdk";
 import { CORE_MOD_LIST } from "./core-mod-list";
-import type { ResolvedMod } from "./resolve";
+import { type ResolvedMod, entryFile } from "./resolve";
 
 /**
  * `hh-mod://<id>/ui.js`: a mod's built ui part, for the window (minimal-core 0b2). Registered before "ready"; no
@@ -42,7 +42,7 @@ const notFound = () => new Response("Not found", { status: 404, headers: { "cont
 
 /**
  * Answers one `hh-mod` request: the built ui of mod `<id>` when it is on and not a core mod (the core's ui ships with
- * the window), from the user layer's build or else the mod folder's `ui` file. Anything else is 404.
+ * the window), from the user layer's build, the harness's build or the mod folder's `ui` file. Anything else is 404.
  */
 export async function serveModUi(url: string, d: { mod(id: string): SchemeMod | undefined; buildDir(id: string): string }): Promise<Response> {
   let u: URL;
@@ -59,8 +59,8 @@ export async function serveModUi(url: string, d: { mod(id: string): SchemeMod | 
   if (!MOD_ID.test(id)) return notFound();
   const m = d.mod(id);
   if (!m || !m.on || m.mod.shipped === "core" || m.mod.json.id !== id || m.mod.json.ui === undefined) return notFound();
-  // `ui` is checked inside the folder by mod.json's schema; the user layer's build has a fixed name.
-  const file = m.mod.user ? path.join(d.buildDir(id), "ui.js") : path.join(m.mod.dir, m.mod.json.ui);
+  // `ui` is checked inside the folder by mod.json's schema; a build's file has a fixed name.
+  const file = m.mod.user ? path.join(d.buildDir(id), "ui.js") : entryFile(m.mod, "ui")!.file;
   try {
     const body = await fs.readFile(file);
     return new Response(body, { status: 200, headers: { "content-type": "text/javascript", "cache-control": "no-store", "access-control-allow-origin": "*" } });

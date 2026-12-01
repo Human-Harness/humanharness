@@ -3,8 +3,8 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { HARNESS_ID } from "@humanharness/harness-sdk";
 import { CliError, type Io, UsageError, parseCommand } from "./cli";
-import { agentsFile, readGuide, skillFile } from "./guide";
-import { CORE_DIR, cliDirOf, guideFileOf, templateDirOf } from "./paths";
+import { agentsFile, modAgentsSection, modSkillFile, readGuide, skillFile } from "./guide";
+import { CORE_DIR, cliDirOf, guideFileOf, modGuideFileOf, templateDirOf } from "./paths";
 import { TEMPLATE_ID } from "./template";
 
 export interface InitOptions {
@@ -59,9 +59,9 @@ export async function initHarness(o: InitOptions): Promise<{ dir: string; id: st
   await fs.writeFile(path.join(dir, "package.json"), `${JSON.stringify(await packageJson(dir, id, core), null, 2)}\n`);
   await fs.writeFile(path.join(dir, ".gitignore"), "node_modules/\n");
   const guide = await readGuide(guideFileOf(core));
-  await fs.mkdir(path.join(dir, ".claude", "skills", "new-harness"), { recursive: true });
-  await fs.writeFile(path.join(dir, ".claude", "skills", "new-harness", "SKILL.md"), skillFile(guide));
-  await fs.writeFile(path.join(dir, "AGENTS.md"), agentsFile(id, guide));
+  await writeSkill(dir, "new-harness", skillFile(guide));
+  await writeSkill(dir, "new-mod", modSkillFile(await readGuide(modGuideFileOf(core))));
+  await fs.writeFile(path.join(dir, "AGENTS.md"), `${agentsFile(id, guide)}\n${modAgentsSection()}`);
 
   if (o.install === false) await linkCli(dir, cliDir);
   else await setUp(dir, o.run ?? runIn);
@@ -93,6 +93,13 @@ async function setUp(dir: string, run: Runner): Promise<void> {
       );
     }
   }
+}
+
+/** `.claude/skills/<name>/SKILL.md`, where Claude Code finds the skill. */
+async function writeSkill(dir: string, name: string, text: string): Promise<void> {
+  const folder = path.join(dir, ".claude", "skills", name);
+  await fs.mkdir(folder, { recursive: true });
+  await fs.writeFile(path.join(folder, "SKILL.md"), text);
 }
 
 const utf8 = new TextDecoder("utf-8", { fatal: true });

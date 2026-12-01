@@ -5,6 +5,7 @@
   "type": "module",
   "dependencies": {
     "@humanharness/harness-sdk": "workspace:*",
+    "@humanharness/mod-sdk": "workspace:*",
     "@humanharness/ui": "workspace:*",
     "react": "^19.3.0",
     "react-i18next": "^17.0.16",

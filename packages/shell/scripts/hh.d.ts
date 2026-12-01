@@ -234,7 +234,7 @@ declare module "@humanharness/mod-sdk/_internal/src/types" {
       /** What the agent calls: letters, digits, `_` and `-`; never a block's, the app's or an earlier mod's tool name. */
       name: string;
       description: string;
-      /** The arguments' JSON Schema, of `type: "object"`, in the subset a plugin's schemas take. Undeclared keys are dropped. */
+      /** The arguments' JSON Schema, of `type: "object"`, in the app's JSON Schema subset. Undeclared keys are dropped. */
       inputSchema: Record<string, unknown>;
       /** Only in a task's session: a background job can't ask the person. */
       tasksOnly?: boolean;
@@ -307,7 +307,21 @@ declare module "@humanharness/mod-sdk/_internal/src/types" {
       };
       readonly tasks: {
           running(): Promise<TaskRef | null>;
+          /**
+           * Starts a free question for the person with this exact `prompt`, on `tier` (absent: as a question they type);
+           * `title` is what the chat shows for it. The open task closes first, with its note, and the new task's commits
+           * carry `Mod: <id>`. Resolves once the app has taken it, not when its turns end; rejects, starting nothing, when
+           * the mod is off, the app can't start a task now, or the prompt is over the question limit. Call it from something
+           * the person just did. Optional in the type, as every member added to a published ctx; the app always gives it.
+           */
+          start?(task: {
+              title: string;
+              prompt: string;
+              tier?: Tier;
+          }): Promise<void>;
       };
+      /** True when the app runs on sample data (its test modes): a mod then uses fixtures and calls no outside service. */
+      readonly fixtures?: boolean;
       readonly notes: {
           titles(scope?: string): Promise<string[]>;
       };
@@ -688,7 +702,7 @@ declare module "@humanharness/ui/_internal/src/guide/Tabs" {
       waiting?: boolean;
   }
   /**
-   * Open things of the same kind (style guide §3, 40 high): parallel tasks, the panels of one plugin.
+   * Open things of the same kind (style guide §3, 40 high): parallel tasks.
    * Roving focus: the selected tab is the only tab stop; arrows, Home and End select and focus the next one.
    * With `id`, each tab gets `${id}-tab-${i}` and the selected one `aria-controls="${id}-panel"`.
    */
@@ -880,7 +894,7 @@ declare module "@humanharness/ui/_internal/src/guide/settings" {
   }): import("react").JSX.Element;
   /**
    * Settings rows that belong together. By default a card: an optional 16 title with only a tag on its right, then the
-   * rows with a hairline between them. `loose` is a list (profiles, plugins, usage): a 12 grey title over bordered rows,
+   * rows with a hairline between them. `loose` is a list (profiles, mods, usage): a 12 grey title over bordered rows,
    * no card, whose children are `Row as="li"`; its 24 side padding matches the cards' so the text lines up. Never inside another group.
    */
   export function Group({ title, tag, loose, flush, titleId, titleRef, hint, after, children, "data-setting": setting, }: {

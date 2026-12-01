@@ -156,7 +156,6 @@ const RAIL_ICONS: Record<RailEntry, IconName> = {
   inbox: "inbox",
   jobs: "jobs",
   notes: "files",
-  plugins: "plugins",
   settings: "settings",
   "task-notes": "files",
   "task-history": "history",

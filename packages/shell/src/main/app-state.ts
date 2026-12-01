@@ -8,7 +8,6 @@ import {
   hasSecrets,
   hasTools,
   inputSpecs,
-  pluginsAccepted,
   profileFormSpec,
   settingsView,
   documentsConfig,
@@ -33,8 +32,6 @@ export interface AppStateDeps {
   harness(): LoadedHarness;
   config(): ConfigStore;
   hooks: TestHooks;
-  /** The plugins, or null without them. */
-  pluginsCtl(): unknown;
   /** The mod host, which serves setup step kinds and says which feature mods are off; null before it exists. */
   modHost?(): (Pick<ModHost, "setupStep"> & ModsOfState) | null;
   /** The engines this build offers. */
@@ -202,8 +199,6 @@ export function createAppState(d: AppStateDeps): () => Promise<AppState> {
       ...(harness.profiles ? { profiles: { label: harness.profiles.label, form: profileFormSpec(harness) } } : {}),
       // Only a harness with material sends what it takes (material D0).
       ...materialAppState(harness),
-      // Only a harness that takes plugins (or dev folders) sends this: the Plugins tab and the inbox (plugins D0).
-      ...(d.pluginsCtl() ? { plugins: { local: pluginsAccepted(harness) && (harness.plugins?.local ?? false) } } : {}),
       // Only a harness that declares `parallel` sends this: caps, the task inbox (parallel D7).
       ...(parallel ? { parallel } : {}),
       // Only a harness that declares jobs sends them: the Jobs tab and the inbox's Jobs section (part 3 D0).

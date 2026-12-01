@@ -49,7 +49,6 @@ describe("folderChanged", () => {
       harness: () => ({ actions: {}, data: {} }) as never,
       config: () => ({ load: async () => ({ folder: "/old", engineId: "claude" }) }) as never,
       validation: () => ({}) as never,
-      pluginsCtl: () => null,
       setupCtl: () => null,
       settingsCtl: () => null,
       host: () => null,
@@ -95,7 +94,6 @@ describe("windowClosed", () => {
       paper: { light: "#fff", dark: "#000" },
       window: null,
       modHost: withHost ? { windowClosed: async (id: number) => void heard.push(id) } : null,
-      pluginsCtl: null,
       devUrl: undefined,
       rendererFile: "/app/index.html",
     } as never);

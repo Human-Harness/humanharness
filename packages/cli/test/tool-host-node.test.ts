@@ -3,12 +3,12 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { runFile } from "@humanharness/shell/plugins";
+import { runFile } from "@humanharness/mod-tools/cli";
 import { type CliToolsOptions, TOOL_P12_NOTE, cliTools, nodeToolHost, toolContext } from "../src/tool-host-node";
 import { buildTools } from "../src/tool-build";
 
 // The terminal's tool host (tools spec §11; slice 5 threat row A1): the built tools of test/fixtures/tools-mini run
-// through the app's own registry and broker, in a vm context with plugin-run.ts's globals and nothing more. Every
+// through the app's own registry and broker, in a vm context with the host's few globals and nothing more. Every
 // fetch goes to a fake transport: api.example.test is never asked.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MINI = path.resolve(HERE, "fixtures/tools-mini");

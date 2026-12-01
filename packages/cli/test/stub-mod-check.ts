@@ -22,7 +22,7 @@ function folderHash(dir: string): string | null {
 const TEMPLATE_HASH = folderHash(TEMPLATE_MOD);
 
 /**
- * For tests about something other than mods (check rules, dev, run, plugins): the template's untouched sample mod
+ * For tests about something other than mods (check rules, dev, run): the template's untouched sample mod
  * passes without its bundles and render. A real `checkMod` builds the ui runtime once per process (~5–10 s), and every
  * harness made with `init` has the mod, so under a parallel run those tests crossed their timeouts. Any other mod
  * folder gets the real check. check-mods.test.ts and init.test.ts never use this: they check the template's mod for

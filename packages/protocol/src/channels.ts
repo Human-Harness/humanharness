@@ -1,14 +1,13 @@
 // The IPC channels between the window's preload and main (replaceable parts §5.3, D6): a renamed or mistyped
 // channel fails at compile time. `Invoke`: what the preload asks with ipcRenderer.invoke — the wire arguments and
 // what main answers. `Push`: what main sends with webContents.send — the payload. Channel names never change here.
-// The plugin and tool realms (hh-plugin:rpc, hh-tools:rpc) have their own preloads and are not in this table.
+// The tool realm (hh-tools:rpc) has its own preload and is not in this table.
 import type { DataRecord } from "@humanharness/harness-sdk";
 import type { Event } from "@humanharness/engines";
 import type { DataQueryResult, DataRequest } from "@humanharness/workspace";
 import type { EngineConfigClient, HarnessClient, JobsClient, MaterialClient, TasksClient } from "./client";
 import type {
   ApproveOptions,
-  AttentionView,
   DataChangeView,
   DataOptions,
   FileRestoreAnswer,
@@ -20,9 +19,6 @@ import type {
   LayoutView,
   ModReloaded,
   ModsView,
-  PluginDataChange,
-  PluginSurfaceView,
-  PluginsView,
   ProfileResult,
   ProfilesState,
   ReviewResult,
@@ -43,8 +39,6 @@ type Files = H["files"];
 type Scopes = H["scopes"];
 type Settings = H["settings"];
 type Mods = H["mods"];
-type Plugins = H["plugins"];
-type Attention = H["attention"];
 type SetupSteps = H["setupSteps"];
 type Profiles = H["profiles"];
 
@@ -134,30 +128,6 @@ export interface Invoke {
   "hh:modRemoveLocal": Mods["removeLocal"];
   /** A mod's ui calling its own main by name (`mods.call`): `payload` always goes (undefined when none). */
   "hh:modCall": (id: string, name: string, payload: unknown) => unknown;
-  "hh:pluginsGet": Plugins["get"];
-  "hh:pluginsRescan": Plugins["rescan"];
-  "hh:pluginsSetOn": Plugins["setOn"];
-  "hh:pluginsPick": Plugins["pick"];
-  "hh:pluginsAdd": Plugins["add"];
-  "hh:pluginsApprove": Plugins["approve"];
-  "hh:pluginsRemove": Plugins["remove"];
-  "hh:pluginsDetail": Plugins["detail"];
-  "hh:pluginsSetSetting": Plugins["setSetting"];
-  "hh:pluginsResetSettings": Plugins["resetSettings"];
-  "hh:pluginsSetWorkHours": Plugins["setWorkHours"];
-  "hh:pluginsSetSecret": Plugins["setSecret"];
-  "hh:pluginsDeleteSecret": Plugins["deleteSecret"];
-  "hh:pluginsSetNotify": Plugins["setNotify"];
-  "hh:pluginsTest": Plugins["test"];
-  "hh:pluginsRefresh": Plugins["refresh"];
-  "hh:pluginsSurface": Plugins["surface"];
-  "hh:pluginsPanel": Plugins["panel"];
-  "hh:pluginsStartPrepared": Plugins["startPrepared"];
-  "hh:pluginsCancelPrepared": Plugins["cancelPrepared"];
-  "hh:attentionGet": Attention["get"];
-  "hh:attentionDismiss": Attention["dismiss"];
-  "hh:attentionRead": Attention["read"];
-  "hh:attentionOpen": Attention["open"];
   "hh:tasksList": TasksClient["list"];
   "hh:tasksFocus": TasksClient["focus"];
   "hh:tasksCancelQueued": TasksClient["cancelQueued"];
@@ -213,10 +183,6 @@ export interface Push {
   "hh:modPush": ModPush;
   "hh:homeHistoryChanged": HomeChange | null;
   "hh:safeModeEntered": true;
-  "hh:plugins": PluginsView;
-  "hh:pluginSurface": PluginSurfaceView;
-  "hh:pluginData": PluginDataChange;
-  "hh:attention": AttentionView;
   "hh:tasksChange": TasksState;
   "hh:jobsChange": JobSummary[];
   "hh:setupSteps": SetupStepsState;

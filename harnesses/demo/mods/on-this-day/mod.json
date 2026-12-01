@@ -1,0 +1,1 @@
+{ "id": "on-this-day", "name": "On this day", "version": "0.1.0", "apiVersion": 1, "main": "src/main.ts", "ui": "src/ui.tsx" }

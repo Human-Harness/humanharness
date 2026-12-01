@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 import { type LoadedHarness, type ToolMeta, type ToolsJson, loadHarness, resolveInHarness, toolsJsonSchema } from "@humanharness/harness-sdk";
 import { CliError } from "./cli";
 import { MANIFEST } from "./paths";
-import { type Toolchain, bundleError, common, toolchain, writeDist } from "./plugin-build";
+import { type Toolchain, bundleError, common, toolchain, writeDist } from "./tool-toolchain";
 
 /** One tool that didn't build: its file (relative to the harness folder) and why. */
 export interface ToolBuildProblem {
@@ -80,7 +80,7 @@ async function sandboxBundle(t: Toolchain, dir: string, id: string, abs: string,
 
 /**
  * The tool's `tools.json` entry: the file bundled for Node with `toolMeta` (one zod copy, so `instanceof` and
- * `z.toJSONSchema` agree), run from a temp `.mjs` that is removed after, as `plugin build` reads plugin.config.ts.
+ * `z.toJSONSchema` agree), run from a temp `.mjs` that is removed after.
  */
 async function metadata(t: Toolchain, dir: string, id: string, rel: string): Promise<ToolMeta> {
   const entry = [

@@ -53,7 +53,7 @@ How a prompt job's run ends:
 | A `job_result` | its status | its summary |
 | No `job_result` | `failed` | "No result" |
 | Past `JOB_RUN_MAX_MS` (15 minutes, Decision 8) | `failed` | "Timed out" |
-| Cancelled (engine switch, profile switch, folder move, plugin change, quit) | `failed` | "Cancelled" |
+| Cancelled (engine switch, profile switch, folder move, quit) | `failed` | "Cancelled" |
 | The gate couldn't get ready, or the turn threw | `failed` | "Could not run" |
 
 The time limit counts from the first setup step, so a slot that never opens can't hold the jobs' slot either.
@@ -153,7 +153,7 @@ jobs: {
 
 **Stopping** (Decision 11):
 - engine switch (`dropRuntime`): `cancelRuns()` aborts the runs queued or running; in single mode the gate's queue empties too. Timers stay;
-- profile switch, folder move, plugin catalogue change (`closeRuntime`): `cancelAndSettle()` cancels the runs and waits until they settle, before the workspace closes: a running one logs "Cancelled", a queued one is dropped (nothing logged);
+- profile switch, folder move (`closeRuntime`): `cancelAndSettle()` cancels the runs and waits until they settle, before the workspace closes: a running one logs "Cancelled", a queued one is dropped (nothing logged);
 - quit: `stopAll()` cancels the runs, clears the timers, and nothing fires again. `start` jobs run again at the next start.
 
 ## What a job can't do
@@ -168,8 +168,8 @@ jobs: {
 
 ## Results the person sees
 
-- **Attention item.** A `needs-you` run raises `{ kind: "job", id: <job>:<scope> }`, key `result`, severity `action`, in the base's shared Attention store (the plugins' and the tasks' store). Its title is the summary, cut to the store's limit by UTF-16 units without splitting a pair (the whole summary in the body when cut), and its target is `{ action, vars: { scope } }` when the run named a declared action. The item follows the job and scope's last run: any later result, a failed or cancelled one too, resolves it (PR decision). Only declared jobs' origins show (`jobOriginKnown`). Nothing raises an OS notification for a job.
-- **Dock badge.** Board mode: the waiting tasks, the plugins' count and the jobs' needs-you count. Single mode: the plugins' count and the jobs'. A job turned off, or an archived or gone scope, doesn't count (`needsYou()`). Plain mode never sets it.
+- **Attention item.** A `needs-you` run raises `{ kind: "job", id: <job>:<scope> }`, key `result`, severity `action`, in the base's shared Attention store (the tasks' store too). Its title is the summary, cut to the store's limit by UTF-16 units without splitting a pair (the whole summary in the body when cut), and its target is `{ action, vars: { scope } }` when the run named a declared action. The item follows the job and scope's last run: any later result, a failed or cancelled one too, resolves it (PR decision). Only declared jobs' origins show (`jobOriginKnown`). Nothing raises an OS notification for a job.
+- **Dock badge.** Board mode: the waiting tasks and the jobs' needs-you count. Single mode: the jobs' needs-you count. A job turned off, or an archived or gone scope, doesn't count (`needsYou()`). Plain mode never sets it.
 - **The inbox's Jobs section** (board mode, `Inbox.tsx`, `useJobs.ts`): one row per job × active scope (one app-wide row for `scope: "none"`): label, scope, "Running" or the last status ("OK", "Needs you", "Failed"), "Last run" and "Next run" times, "Paused until tomorrow" or "Turned off", the summary, "Run now" for a manual job and "Start" for a needs-you result's action. Start runs the action through the chat's own start path in the row's scope; it doesn't resolve the item. A refused Start or Run now keeps the list open and says "Couldn't start it now." or "Couldn't run it now.". The inbox count is the waiting tasks plus the needs-you rows of jobs that aren't off.
 - **Settings › Jobs** (`JobsTab.tsx`, only with `state.jobs`, before Usage): per job an "On" checkbox, for an `every` job "Every {interval}" and a "Daily token cap" field (at least 1,000 in the field; saved on blur or Enter; empty removes it), and the runs per scope as in the inbox, with Run now and Start. In single mode this tab is where a needs-you result is seen and started (there is no inbox); Start works while the chat is on screen. Saved as `config.jobs[id] = { off?: true, dailyTokens? }` (`cleanJobs`: only declared ids, `off` only `true`, a cap a whole number ≥ 1, empty entries dropped). Saves go through `useLatestConfig`, so a quick second change never wipes the first.
 - **History**: a job run's row is labelled "Job · {label}" from its commits' `Job:` trailer (`historyView` → `jobId`); a job the harness no longer has shows "A background job".

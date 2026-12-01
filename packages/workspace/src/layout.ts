@@ -1,5 +1,5 @@
 import path from "node:path";
-import { COLLECTION_NAME, PLUGIN_ID } from "@humanharness/harness-sdk";
+import { COLLECTION_NAME } from "@humanharness/harness-sdk";
 
 // Every path under `<base>/.harness/` comes from here. `base` is the configured folder today; the profiles
 // plan makes it the active profile's folder (scopes-and-data spec §7.1) by changing only what callers pass.
@@ -13,6 +13,9 @@ export const MAIN_SCOPE = "main";
 export const APP_SCOPE = "_app";
 /** A scope id: a slug of its title. */
 export const SCOPE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+/** A mod's id, as a commit's `Mod:` trailer and tasks.json keep it: mod.json's shape (mod-sdk's own, kept equal by a test). */
+export const MOD_ID = /^[a-z][a-z0-9-]{0,39}$/;
 
 export const isScopeId = (v: unknown): v is string => typeof v === "string" && SCOPE_ID.test(v);
 /** A scope id or `_app`: the name of a scope's folder or file. */
@@ -126,15 +129,5 @@ export const MATERIAL_KEEP = {
   depth: 1,
 } as const;
 
-/** `id` when it is a plugin id; throws otherwise (it names a folder). */
-function pluginId(id: string): string {
-  if (!PLUGIN_ID.test(id)) throw new Error(`Invalid plugin: "${id}"`);
-  return id;
-}
-
-/** A plugin's on/off, approval, settings and error log (plugins spec §3.3). Never tracked. */
-export const pluginStateDir = (base: string, id: string): string => path.join(base, ".harness", "plugins", pluginId(id));
-/** A plugin's data: a rebuildable cache (plugins spec D10). Never tracked. */
-export const pluginDataDir = (base: string, id: string): string => path.join(base, ".harness", "plugin-data", pluginId(id));
-/** The Attention inbox (plugins spec §6). Never tracked. */
+/** The Attention inbox. Never tracked. */
 export const attentionFile = (base: string): string => path.join(base, ".harness", "attention.json");

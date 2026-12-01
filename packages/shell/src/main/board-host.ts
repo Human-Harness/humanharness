@@ -188,8 +188,6 @@ export function createBoardHost(d: BoardHostDeps, initial: { engineId: string | 
   const sleeps = new Map<string, Promise<void>>();
   /** A refresh was refused because a turn ran: the next `betweenTasks` waits for a gap. */
   let refreshRefused = false;
-  /** The plugin catalogue changed while lanes were open (Decision 13): the workspace closes once none is. */
-  let workspaceStale = false;
 
   // tasks.json of the current base. `file` names it, so every writer of that file (the lanes, the board's focus, the
   // engine change's TaskStore) shares one write chain (withTasksFile).
@@ -422,7 +420,9 @@ export function createBoardHost(d: BoardHostDeps, initial: { engineId: string | 
       },
       // A phase separator or wrap-up line belongs in this task's chat: only the window that shows it draws one.
       taskTurn: (notice) => {
-        if (board.isFocused(id)) d.taskDeps.taskTurn?.(notice);
+        if (!board.isFocused(id)) return;
+        if (notice.kind === "start") board.startDrawn(id);
+        d.taskDeps.taskTurn?.(notice);
       },
     };
     const deps = Object.defineProperties({}, { ...Object.getOwnPropertyDescriptors(d.taskDeps), ...Object.getOwnPropertyDescriptors(overrides) }) as TaskDeps;
@@ -621,7 +621,6 @@ export function createBoardHost(d: BoardHostDeps, initial: { engineId: string | 
   async function refreshSoon(fn: () => Promise<void>): Promise<void> {
     refreshRefused = false;
     await fn();
-    if (workspaceStale && board.laneIds().length === 0) await closeWorkspace();
     if (!refreshRefused) return;
     const release = gate.hold(REFRESH_HOLD_MS);
     try {
@@ -661,7 +660,6 @@ export function createBoardHost(d: BoardHostDeps, initial: { engineId: string | 
 
   /** Closes the workspace (every lane's slot); the lanes stay open and their next turns open new slots. */
   async function closeWorkspace(): Promise<void> {
-    workspaceStale = false;
     for (const l of lanes.values()) l.slot.clear();
     const ws = await workspace.peek()?.catch(() => null);
     workspace.clear();
@@ -695,7 +693,7 @@ export function createBoardHost(d: BoardHostDeps, initial: { engineId: string | 
       return ws ? ws.runningPaths() : [];
     },
     /**
-     * The settings' and plugins' AGENTS.md rewrite. True when it wrote; false when unchanged or no workspace is open
+     * The settings' AGENTS.md rewrite. True when it wrote; false when unchanged or no workspace is open
      * (the next one writes it afresh). A refusal because a turn runs throws, so the caller keeps its change stale.
      */
     async refreshInstructions(): Promise<boolean> {
@@ -707,14 +705,6 @@ export function createBoardHost(d: BoardHostDeps, initial: { engineId: string | 
         throw new Error("A turn is running: AGENTS.md waits for a gap");
       }
       return wrote;
-    },
-    /** The plugin collections changed (Decision 13): the workspace closes now if no task is open, else once none is. */
-    async runtimeStale(): Promise<void> {
-      if (board.laneIds().length === 0 && !board.isBusy()) await closeWorkspace();
-      else {
-        workspaceStale = true;
-        console.error("The plugin collections changed: the agent gets them once no task is open");
-      }
     },
     /** At start, after a profile switch or a folder change: every task left open ends unfinished. */
     async interrupt(): Promise<void> {

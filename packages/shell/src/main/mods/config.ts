@@ -3,6 +3,8 @@ import { MOD_ID } from "@humanharness/mod-sdk";
 import type { ModsConfig } from "@humanharness/protocol";
 
 export type ModOrigin = "core" | "harness" | "local";
+/** What the on/off rule reads: who shipped the mod, or "undeclared", a harness folder its manifest doesn't declare. */
+export type ModRule = ModOrigin | "undeclared";
 /**
  * `config.json` → `mods` as the shell keeps it: the protocol's fields and `trusted`, the user-layer mods the person
  * reviewed and accepted (minimal-core 0b2); one of those turns on without another review.
@@ -37,7 +39,7 @@ export function cleanModsConfig(v: unknown): ModsSettings | undefined {
  * On when not failed, and then the person's switch, else on if the harness declares it or it is a core mod that is
  * on by default (`coreOn`, from `CORE_MODS`).
  */
-export function isModOn(id: string, origin: ModOrigin, c: ModsConfig | undefined, coreOn = false): boolean {
+export function isModOn(id: string, origin: ModRule, c: ModsConfig | undefined, coreOn = false): boolean {
   if (c?.failed?.[id] !== undefined) return false;
   const own = c?.on?.[id];
   if (own !== undefined) return own;

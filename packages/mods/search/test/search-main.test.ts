@@ -33,7 +33,6 @@ function fakeCtx() {
     collections: () => collections,
     scopes: async () => [],
     store: () => store,
-    plugins: () => null,
   };
   const ctx = {
     id: "search",

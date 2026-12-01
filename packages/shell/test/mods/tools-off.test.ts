@@ -21,7 +21,6 @@ const deps = (modHost: unknown, h: LoadedHarness = harness) =>
     modHost: () => modHost as ModHost | null,
     hooks: {},
     settingsCtl: () => null,
-    pluginsCtl: () => null,
     linked: () => null,
     jobsHost: () => null,
     tasks: () => ({ runningTask: async () => null }),

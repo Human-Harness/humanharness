@@ -19,12 +19,8 @@ export interface TestHooks {
   suggestedFolder?: string;
   /** How long a time-box minute lasts (HH_TEST_MINUTE_MS, 10..60000): tests and mock mode run a time box fast. */
   minuteMs?: number;
-  /** Plugin folders loaded as `dev` plugins, on and without review (HH_PLUGIN_DIRS, plugins Decision 20). */
-  pluginDirs?: string[];
-  /** A plugin run's time limit in ms (HH_TEST_PLUGIN_RUN_LIMIT_MS, 100..600000) instead of 2 minutes. */
-  pluginRunLimitMs?: number;
-  /** Plugins run on their fixtures, never the network or the key store (HH_PLUGIN_FIXTURES=1: `plugin dev`, e2e; P10). */
-  pluginFixtures?: boolean;
+  /** Mods answer with their sample data (`ctx.fixtures`), never an outside service (HH_TEST_FIXTURES=1: e2e). */
+  fixtures?: boolean;
   /** Keys are stored with a reversible test crypto, never the Keychain (HH_TEST_FAKE_SECRETS=1: e2e; tools S6). */
   fakeSecrets?: boolean;
   /** Every fake engine reports this missing step (HH_TEST_ENGINE_PROBLEM), so e2e can show the engine step's cards. */
@@ -41,8 +37,8 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 
 /**
  * End-to-end test settings from the environment: HH_TEST_USER_DATA, HH_TEST_SHARED_DIR,
- * HH_TEST_SUGGESTED_FOLDER, HH_TEST_MOCK ("1"), HH_TEST_MINUTE_MS (a time-box minute in ms), HH_PLUGIN_DIRS (absolute
- * plugin folders, `path.delimiter`-separated), HH_TEST_PLUGIN_RUN_LIMIT_MS, HH_PLUGIN_FIXTURES ("1"), HH_TEST_FAKE_SECRETS ("1"), HH_TEST_BACKGROUND ("1"), HH_TEST_ENGINE_PROBLEM (one of TEST_ENGINE_PROBLEMS) and HH_TEST_ENGINES (JSON: engine id → { command, env }). Development builds only: a packaged app ignores them. Engine environments keep only HH_FAKE_* variables, so no credential or auth variable
+ * HH_TEST_SUGGESTED_FOLDER, HH_TEST_MOCK ("1"), HH_TEST_MINUTE_MS (a time-box minute in ms),
+ * HH_TEST_FIXTURES ("1"), HH_TEST_FAKE_SECRETS ("1"), HH_TEST_BACKGROUND ("1"), HH_TEST_ENGINE_PROBLEM (one of TEST_ENGINE_PROBLEMS) and HH_TEST_ENGINES (JSON: engine id → { command, env }). Development builds only: a packaged app ignores them. Engine environments keep only HH_FAKE_* variables, so no credential or auth variable
  * can be passed this way.
  */
 export function readTestHooks(env: Record<string, string | undefined>, packaged: boolean): TestHooks {
@@ -58,11 +54,7 @@ export function readTestHooks(env: Record<string, string | undefined>, packaged:
   if (env.HH_TEST_MOCK === "1") hooks.mock = true;
   const minute = Number(env.HH_TEST_MINUTE_MS);
   if (env.HH_TEST_MINUTE_MS && Number.isInteger(minute) && minute >= 10 && minute <= 60_000) hooks.minuteMs = minute;
-  const pluginDirs = (env.HH_PLUGIN_DIRS ?? "").split(path.delimiter).filter((d) => d && path.isAbsolute(d));
-  if (pluginDirs.length > 0) hooks.pluginDirs = pluginDirs;
-  const runLimit = Number(env.HH_TEST_PLUGIN_RUN_LIMIT_MS);
-  if (env.HH_TEST_PLUGIN_RUN_LIMIT_MS && Number.isInteger(runLimit) && runLimit >= 100 && runLimit <= 600_000) hooks.pluginRunLimitMs = runLimit;
-  if (env.HH_PLUGIN_FIXTURES === "1") hooks.pluginFixtures = true;
+  if (env.HH_TEST_FIXTURES === "1") hooks.fixtures = true;
   if (env.HH_TEST_FAKE_SECRETS === "1") hooks.fakeSecrets = true;
   if (env.HH_TEST_BACKGROUND === "1") hooks.background = true;
   const problem = TEST_ENGINE_PROBLEMS.find((p) => p === env.HH_TEST_ENGINE_PROBLEM);

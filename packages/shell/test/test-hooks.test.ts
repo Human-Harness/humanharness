@@ -27,20 +27,14 @@ describe("readTestHooks", () => {
     expect(readTestHooks({ HH_TEST_MINUTE_MS: "1000" }, true)).toEqual({});
   });
 
-  it("reads plugin folders (HH_PLUGIN_DIRS, absolute only) and a short plugin run limit, in development only", () => {
-    const env = { HH_PLUGIN_DIRS: ["/a", "rel", "", "/b"].join(path.delimiter), HH_TEST_PLUGIN_RUN_LIMIT_MS: "2000" };
-    expect(readTestHooks(env, false)).toEqual({ pluginDirs: ["/a", "/b"], pluginRunLimitMs: 2000 });
-    expect(readTestHooks(env, true)).toEqual({});
-    expect(readTestHooks({ HH_PLUGIN_DIRS: "rel" }, false)).toEqual({});
-    for (const v of ["99", "600001", "1.5", "x"]) expect(readTestHooks({ HH_TEST_PLUGIN_RUN_LIMIT_MS: v }, false)).toEqual({});
-    expect(readTestHooks({ HH_TEST_PLUGIN_RUN_LIMIT_MS: "100" }, false)).toEqual({ pluginRunLimitMs: 100 });
-    expect(readTestHooks({ HH_TEST_PLUGIN_RUN_LIMIT_MS: "600000" }, false)).toEqual({ pluginRunLimitMs: 600_000 });
+  it("HH_TEST_FIXTURES=1 → mods answer with sample data (`ctx.fixtures`), in development only", () => {
+    expect(readTestHooks({ HH_TEST_FIXTURES: "1" }, false)).toEqual({ fixtures: true });
+    expect(readTestHooks({ HH_TEST_FIXTURES: "1" }, true)).toEqual({});
+    for (const v of ["0", "true", "", "yes"]) expect(readTestHooks({ HH_TEST_FIXTURES: v }, false)).toEqual({});
   });
 
-  it("HH_PLUGIN_FIXTURES=1 → plugins run on their fixtures, in development only", () => {
-    expect(readTestHooks({ HH_PLUGIN_FIXTURES: "1" }, false)).toEqual({ pluginFixtures: true });
-    expect(readTestHooks({ HH_PLUGIN_FIXTURES: "1" }, true)).toEqual({});
-    for (const v of ["0", "true", "", "yes"]) expect(readTestHooks({ HH_PLUGIN_FIXTURES: v }, false)).toEqual({});
+  it("reads none of the hooks that went with the plugin runtime", () => {
+    expect(readTestHooks({ HH_PLUGIN_DIRS: "/a", HH_TEST_PLUGIN_RUN_LIMIT_MS: "2000", HH_PLUGIN_FIXTURES: "1" }, false)).toEqual({});
   });
 
   it("HH_TEST_BACKGROUND=1 → the window opens without taking focus, in development only", () => {

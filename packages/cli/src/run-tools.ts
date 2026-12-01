@@ -4,10 +4,9 @@ import os from "node:os";
 import path from "node:path";
 import type { Writable } from "node:stream";
 import type { LoadedHarness } from "@humanharness/harness-sdk";
-import { type FixtureExchange, hideSecrets } from "@humanharness/harness-sdk/plugin-fixtures";
-import type { BrokerDataOp, runFile } from "@humanharness/shell/plugins";
+import { type FixtureExchange, hideSecrets } from "@humanharness/harness-sdk/fixtures";
 import { PREPARE_FAILED, type TaskDeps, type UsageLog, dataWriteQueue, preRecord, toolDataRequests } from "@humanharness/shell/tasks";
-import { ToolTrace, type TraceEntry, prepareTask, readToolsJson } from "@humanharness/mod-tools/cli";
+import { type BrokerDataOp, ToolTrace, type TraceEntry, prepareTask, readToolsJson, type runFile } from "@humanharness/mod-tools/cli";
 import { APP_SCOPE, type DataStore, MAIN_SCOPE, type ScopeStore } from "@humanharness/workspace";
 import { CliError } from "./cli";
 import type { ToolExchange } from "./record";
@@ -31,7 +30,7 @@ const NO_TASK = "No task is running in this session";
 /** A refused start's reason is cut here: it goes to stderr as one short line. */
 const FAILED_CHARS = 300;
 
-/** The broker's cap on a response body (FETCH_LIMITS.maxBytes), as `plugin record` reads it. */
+/** The broker's cap on a response body (FETCH_LIMITS.maxBytes). */
 const MAX_BODY = 10 * 1024 * 1024;
 
 /** The body as text, read up to the broker's own cap (10 MB): past it the read stops and the request fails. */
@@ -54,7 +53,7 @@ async function cappedText(res: Response): Promise<string> {
 }
 
 /**
- * `run --record`'s transport for one tool (tools Decision 8), as `plugin record`'s recordingTransport: each completed
+ * `run --record`'s transport for one tool (tools Decision 8): each completed
  * fetch and exec is kept as the broker made it (keys already filled in) and as the service answered, for
  * `writeToolRecordings` to strip and write. The broker's checks run before it is called.
  */

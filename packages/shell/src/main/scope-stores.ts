@@ -30,7 +30,6 @@ export interface ScopeStoresDeps {
   jobsReady(): Promise<void>;
   kickMaterial(): void;
   interruptTasks(): Promise<void>;
-  rebasePlugins(): Promise<void>;
   /** The mod host, told when the profile's base arrives (core mods' `onRefresh`). Absent or null: no mods (D0). */
   modHost?(): { refresh(): Promise<void> } | null;
 }
@@ -128,8 +127,6 @@ export function createScopeStores(d: ScopeStoresDeps) {
    * read afresh, the scopes migrate and are sent, and the setup steps and tasks of the new folder reach the window.
    */
   async function arrivedInProfile(): Promise<void> {
-    // Before anything reads the new base: the old profile's plugins stop, and nothing of theirs reaches the new one.
-    await d.rebasePlugins();
     await d.events().baseLeave?.();
     // Another profile is another folder: the reader's watches were checked against the old one.
     d.events().folderChanged();

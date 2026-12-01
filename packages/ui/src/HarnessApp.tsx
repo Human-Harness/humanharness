@@ -1,4 +1,4 @@
-import { type ComponentType, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ComponentType, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SafeNotice } from "./mods/SafeNotice";
 import { I18nextProvider } from "react-i18next";
 import type { i18n } from "i18next";
@@ -229,9 +229,9 @@ export function HarnessApp({ client, blocks = {}, stateBlocks = [], renderSide, 
     };
   }, [client]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!i18n) return;
-    // The language the text is shown in: the saved one once its translation is loaded.
+    // The language the text is shown in: the saved one once its translation is loaded, set in the same commit.
     const apply = () => {
       document.documentElement.lang = shownLanguage(i18n);
     };

@@ -23,9 +23,8 @@ interface Runtime {
 let runtime: Promise<Runtime> | undefined;
 
 /**
- * React, react-dom/server and `@humanharness/ui` as one ESM file for node: the ui package imports CSS and fonts,
- * which node can't load, so they are bundled away. Built once per process. Not `server.browser`: loading it opens a
- * MessageChannel that keeps the process alive for good; `server.edge` has the same renderToString without it.
+ * React, react-dom/server and `@humanharness/ui` as one ESM file for node (it bundles away the CSS and fonts), built
+ * once per process. `server.edge`, not `server.browser`, whose open MessageChannel keeps the process alive for good.
  */
 function loadRuntime(): Promise<Runtime> {
   runtime ??= (async () => {

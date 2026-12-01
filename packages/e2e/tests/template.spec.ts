@@ -23,13 +23,15 @@ test("a harness made with init builds with dev, opens, and runs its example task
   try {
     // The template's layout names no `overlay`: the palette comes with the app's.
     await expect(page.getByRole("button", { name: "Start my-harness" })).toBeVisible();
+    // The block of the template's mod (mods/example), which its layout puts in the header of home.
+    await expect(page.getByRole("heading", { name: "This harness is made of mods" })).toBeVisible();
     await page.keyboard.press(process.platform === "darwin" ? "Meta+k" : "Control+k");
     await expect(page.getByRole("dialog", { name: "Search" })).toBeVisible();
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Start my-harness" }).click();
     await page.getByRole("region", { name: "Where do we start?" }).getByRole("button", { name: /Example/ }).click();
     await expect(page.getByRole("main").getByText("Hola, este harness todavía se está armando.")).toBeVisible();
-    await expect(page.getByRole("article", { name: "Idea" }).getByText("Una idea")).toBeVisible();
+    await expect(page.getByRole("main").getByText("Una idea: algo que vale la pena guardar.")).toBeVisible();
     await expect(page.getByRole("radio", { name: "Profundizar" })).toBeVisible();
   } finally {
     await closeAndClean(app, s);

@@ -107,15 +107,14 @@ export const codexScript: AcpScript = {
   turns: [[{ update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Se guarda en .harness/chats." } } }, { stop: "end_turn" }]],
 };
 
-/** Claude: the template's example task, answered with its card and one choice. */
+/** Claude: the template's example task, answered as its brief asks: the idea in a paragraph, then one choice. */
 export const templateScript: ClaudeScript = {
   steps: [...claudeTextLines("Listo."), result],
   turns: [
     {
       match: "# Task: example",
       steps: [
-        ...claudeTextLines("Hola, este harness todavía se está armando."),
-        ui("show_example_card", { title: "Una idea", body: "Algo que vale la pena guardar." }),
+        ...claudeTextLines("Hola, este harness todavía se está armando.\n\nUna idea: algo que vale la pena guardar."),
         ui("show_choices", { options: [{ label: "Profundizar", followUp: "Contame más de esa idea." }] }),
         result,
       ],

@@ -967,6 +967,26 @@ describe("HarnessApp language on demand (plan 5b)", () => {
     }
   });
 
+  it("sets <html lang> in the commit that shows the translated text, not one turn later", async () => {
+    const client = new FakeClient({ ...ready, languageOffered: true });
+    client.state.config.language = "es";
+    client.languageStrings.es = { "core:home.start": "Empezar {{name}}" };
+    document.documentElement.lang = "en";
+    // A MutationObserver runs right after the task that changed the DOM: what it reads is what that commit left.
+    let first: string | undefined;
+    const observer = new MutationObserver(() => {
+      if (first === undefined && document.body.textContent?.includes("Empezar Demo")) first = document.documentElement.lang;
+    });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    try {
+      render(<HarnessApp client={client} locales={{ en: { title: "Notes" } }} />);
+      await screen.findByRole("button", { name: "Empezar Demo" });
+    } finally {
+      observer.disconnect();
+    }
+    expect(first).toBe("es");
+  });
+
   it("a failed strings answer starts in English", async () => {
     const client = new FakeClient({ ...ready, language: "es" });
     client.language.strings = async () => Promise.reject(new Error("gone"));

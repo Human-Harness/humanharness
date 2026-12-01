@@ -281,7 +281,7 @@ function diskMod(id: string, tools: () => AgentTool[]): ResolvedMod {
 async function diskHost(mods: ResolvedMod[]) {
   vi.spyOn(console, "error").mockImplementation(() => {});
   const on = Object.fromEntries(mods.map((m) => [m.json.id, true]));
-  const h = new ModHost({ config: { load: async () => ({ on }), saveFailed: async () => {} }, services: () => ({}), notice: vi.fn(), changed: vi.fn(), hookMs: 1_000 });
+  const h = new ModHost({ config: { load: async () => ({ on }), saveFailed: async () => {} }, services: () => ({}), notice: vi.fn(), changed: vi.fn() });
   await h.start(mods);
   withDocuments(h);
   return h;

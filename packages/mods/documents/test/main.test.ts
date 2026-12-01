@@ -82,8 +82,15 @@ describe("the documents mod's main", () => {
     const m = run();
     const id = (await m.call("hh:watchDocument", "plan.md")) as number;
     expect(typeof id).toBe("number");
-    fs.writeFileSync(path.join(root, "plan.md"), "# Plan\n");
-    await vi.waitFor(() => expect(m.pushed).toContainEqual(["hh:documentChanged", id]), { timeout: 5000 });
+    // A write made right after fs.watch() starts can be lost for good, so write again until the push arrives. The pause
+    // is longer than the watcher's quiet time (150 ms): writes closer than that would hold the push back for ever.
+    await vi.waitFor(
+      () => {
+        if (m.pushed.length === 0) fs.writeFileSync(path.join(root, "plan.md"), "# Plan\n");
+        expect(m.pushed).toContainEqual(["hh:documentChanged", id]);
+      },
+      { timeout: 5000, interval: 500 },
+    );
     m.pushed.length = 0;
     await m.hooks.get("folderChanged")!();
     expect(m.pushed).toEqual([["hh:documentWatchEnded", id]]);
